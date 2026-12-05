@@ -1,0 +1,175 @@
+# Build Dnevnika brze pošte na GitHub-u.
+# - Svaki push na main (i ručno pokretanje): testovi + build za Windows x86/x64 i macOS arm64/x64,
+#   dijagnostika zapakovanog programa; fajlovi su dostupni kao "artifacts" u Actions.
+# - Tag v0.x.y: isto + GitHub Release označen kao pre-release (v0 = verzije pre 1.0).
+#
+# Napomena: Windows mašine na GitHub-u su 64-bitne. 32-bitni program se tamo gradi i pokreće
+# (kao 32-bitni proces na 64-bitnom Windows-u), ali to NE zamenjuje test na stvarnom
+# Windows 10 32-bit računaru (docs/04-protokol-testa-windows.md).
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v0.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Verzija iz src/dnevnik/__init__.py
+        run: |
+          VERSION=$(python3 -c "import re; print(re.search(r'__version__ = \"(.+?)\"', open('src/dnevnik/__init__.py').read()).group(1))")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME ne odgovara verziji u kodu (v$VERSION)."
+            exit 1
+          fi
+          if [[ "$VERSION" != 0.* ]]; then
+            echo "::error::Ovaj workflow pravi samo v0 verzije (pre 1.0)."
+            exit 1
+          fi
+
+  windows:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64]
+    runs-on: windows-2025
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          architecture: ${{ matrix.arch }}
+      - name: Inno Setup (ako nije već instaliran)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -and -not (Test-Path "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Build skriptom packaging\build_windows_${{ matrix.arch }}.bat (testovi + PyInstaller + instaler)
+        shell: cmd
+        run: |
+          set BASE_PYTHON=%pythonLocation%\python.exe
+          call packaging\build_windows_${{ matrix.arch }}.bat > build-log.txt 2>&1
+          set RC=%ERRORLEVEL%
+          type build-log.txt
+          exit /b %RC%
+      - name: Rezultat testova
+        if: always()
+        shell: pwsh
+        run: |
+          $line = Select-String -Path build-log.txt -Pattern '(passed|failed|error)' | Select-Object -Last 1
+          if ($line) { Write-Output "::notice title=pytest ${{ matrix.arch }}::$($line.Line.Trim())" }
+      - name: Dijagnostika zapakovanog programa
+        shell: pwsh
+        run: |
+          $exe = "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste\DnevnikBrzePoste.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList '--dijagnostika', "$PWD\dijagnostika" -Wait -PassThru
+          Get-Content dijagnostika\dijagnostika.txt
+          $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Python:|REZULTAT|Najve)'
+          foreach ($l in $sel) { Write-Output "::notice title=Dijagnostika ${{ matrix.arch }}::$($l.Line)" }
+          if ($p.ExitCode -ne 0) { Write-Output "::error::Dijagnostika nije prošla (exit $($p.ExitCode))"; exit 1 }
+      - name: Pakovanje
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item "build\installer\DnevnikBrzePoste-$env:VERSION-${{ matrix.arch }}-setup.exe" out\
+          Compress-Archive -Path "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste" -DestinationPath "out\DnevnikBrzePoste-$env:VERSION-windows-${{ matrix.arch }}-portable.zip"
+          Copy-Item dijagnostika\dijagnostika.txt "out\dijagnostika-windows-${{ matrix.arch }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: out/*
+
+  macos:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+      - name: Zavisnosti
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+      - name: Testovi
+        run: |
+          python -m pytest -q -p no:cacheprovider 2>&1 | tee pytest.txt
+          echo "::notice title=pytest macos-${{ matrix.arch }}::$(tail -1 pytest.txt)"
+      - name: PyInstaller build
+        run: pyinstaller --noconfirm --clean --distpath build/dist --workpath build/work packaging/DnevnikBrzePoste.spec
+      - name: Dijagnostika zapakovanog programa
+        run: |
+          set +e
+          build/dist/DnevnikBrzePoste.app/Contents/MacOS/DnevnikBrzePoste --dijagnostika "$PWD/dijagnostika"
+          RC=$?
+          cat dijagnostika/dijagnostika.txt
+          grep -E '^(Procesor|Python:|REZULTAT|Najve)' dijagnostika/dijagnostika.txt | while read -r l; do echo "::notice title=Dijagnostika macos-${{ matrix.arch }}::$l"; done
+          exit $RC
+      - name: Pakovanje
+        run: |
+          mkdir -p out
+          ditto -c -k --keepParent build/dist/DnevnikBrzePoste.app "out/DnevnikBrzePoste-$VERSION-macos-${{ matrix.arch }}.zip"
+          cp dijagnostika/dijagnostika.txt "out/dijagnostika-macos-${{ matrix.arch }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: out/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v0.')
+    needs: [version, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: GitHub Release (pre-release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'EOF'
+          **Razvojna verzija (v0) — nije gotova aplikacija.** Sadrži trenutno stanje razvoja; podaci i funkcije se mogu menjati do verzije 1.0.
+
+          | Fajl | Za |
+          |---|---|
+          | `DnevnikBrzePoste-*-x86-setup.exe` | Windows 32-bit (radi i na 64-bit) — instaler |
+          | `DnevnikBrzePoste-*-x64-setup.exe` | Windows 64-bit — instaler |
+          | `*-windows-*-portable.zip` | Windows bez instalacije (raspakovati i pokrenuti `DnevnikBrzePoste.exe`) |
+          | `*-macos-arm64.zip` / `*-macos-x64.zip` | macOS Apple Silicon / Intel |
+          | `dijagnostika-*.txt` | rezultat tehničke provere na GitHub-ovim mašinama |
+
+          Napomene:
+          - Programi nisu digitalno potpisani: Windows SmartScreen i macOS mogu upozoriti pri prvom pokretanju.
+          - Windows 32-bit je proveren na GitHub-u samo kao 32-bitni proces na 64-bitnom Windows-u; potvrda na stvarnom Windows 10 32-bit računaru se radi po `docs/04-protokol-testa-windows.md`.
+          EOF
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Dnevnik brze pošte $TAG (razvojna verzija)" --notes-file notes.md

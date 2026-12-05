@@ -38,6 +38,8 @@ Promenljiva `DNEVNIK_DATA_DIR` zadaje drugi folder (za testove).
 
 Postupak testiranja na Windows-u: `docs/04-protokol-testa-windows.md`.
 
+**Automatski build na GitHub-u:** svaki push na `main` pravi programe za sve platforme (Actions → Artifacts), a tag `v0.x.y` pravi razvojno izdanje (pre-release) na stranici *Releases*. Detalji: `docs/06-github-build-i-verzije.md`.
+
 ## Tehnička provera (dijagnostika)
 
 `DnevnikBrzePoste --dijagnostika <folder>` (ili `python -m dnevnik --dijagnostika <folder>`) pravi posebnu test bazu u tom folderu. Meri rad sa 50.000 zapisa, PDF, Excel, backup i glavni prozor, pa upisuje `dijagnostika.txt`. Korisnička baza se ne dira.

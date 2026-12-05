@@ -68,6 +68,7 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 - Pokretanje: `PYTHONPATH=src .venv/bin/python -m dnevnik`. Dijagnostika: `... -m dnevnik --dijagnostika <folder>`.
 - Build-ovi su u `build/` (ne čuvaju se u Git-u).
 - GitHub: prvi commit (FAZA 0 prototip) poslat na `main` u `cuparac/Dnevnik-brze-poste`.
+- GitHub Actions (`.github/workflows/build.yml`, `docs/06-github-build-i-verzije.md`): build za Windows x86/x64 i macOS arm64/x64 na svaki push; tag `v0.x.y` pravi pre-release. Vlasnik je 2026-12-05 tražio v0 izdanja dok projekat ne bude kompletan.
 
 ## Istorija sesija
 
