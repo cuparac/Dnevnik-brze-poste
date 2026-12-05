@@ -110,3 +110,66 @@ def test_app_configuration_used_at_startup(app):
     configure_app(app)
     assert app.GetAppName() == "Dnevnik brze pošte"
     assert app.locale.IsOk()
+
+
+def test_date_field_is_day_month_year(frame, db):
+    from datetime import date
+
+    _add_company(frame, db, "Firma D")
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    assert dlg.sent.GetValue() == date.today().strftime("%d.%m.%Y.")
+    dlg.sent.SetValue("3.4.2026")
+    dlg.recipient.SetValue("Primalac D")
+    dlg.postage.SetValue("100")
+    assert dlg.save()
+    dlg.Destroy()
+    frame.reload_choices()
+    frame.refresh()
+    from dnevnik.ui.shipment_table import COLUMNS
+
+    col = [c.key for c in COLUMNS].index("sent_date")
+    assert frame.grid.GetCellValue(0, col) == "03.04.2026."
+
+
+def test_invalid_date_is_rejected(frame, db, monkeypatch):
+    _add_company(frame, db, "Firma E")
+    shown = []
+    monkeypatch.setattr(dialogs, "show_errors", lambda parent, errors: shown.extend(errors))
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    dlg.sent.SetValue("31.02.2026")
+    dlg.recipient.SetValue("X")
+    dlg.postage.SetValue("100")
+    assert not dlg.save()
+    dlg.Destroy()
+    assert any("ne postoji" in e for e in shown)
+
+
+def test_city_express_prefix_choice(frame, db):
+    _add_company(frame, db, "Firma F")
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    names = [c[1] for c in dlg.couriers]
+    dlg.courier.SetSelection(names.index("City Express"))
+    dlg._update_prefixes()
+    assert dlg.prefix.IsShown()
+    assert [dlg.prefix.GetString(i) for i in range(dlg.prefix.GetCount())] == ["688001", "688002", "688005"]
+    dlg.prefix.SetSelection(2)
+    dlg.tracking.SetValue("123 456")
+    assert dlg.tracking_number() == "688005123456"
+    dlg.tracking.SetValue("688002999")  # ceo broj ukucan: početak se ne dodaje dvaput
+    assert dlg.tracking_number() == "688002999"
+    dlg.courier.SetSelection(names.index("BEX"))
+    dlg._update_prefixes()
+    assert not dlg.prefix.IsShown()
+    dlg.tracking.SetValue("BX 1")
+    assert dlg.tracking_number() == "BX1"
+    dlg.Destroy()
+
+
+def test_calendar_dialog_starts_on_current_date(frame):
+    from datetime import date
+
+    from dnevnik.ui.dialogs import CalendarDialog
+
+    dlg = CalendarDialog(frame, date(2026, 3, 7))
+    assert dlg.pick() == date(2026, 3, 7)
+    dlg.Destroy()

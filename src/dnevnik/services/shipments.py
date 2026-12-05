@@ -93,6 +93,15 @@ def _optional_amount(text: str, label: str, errors: list[str]) -> Decimal | None
     return amount
 
 
+def normalize_tracking(text: str | None) -> str:
+    """Broj pošiljke bez razmaka (npr. „688 001 123“ → „688001123“)."""
+    return "".join((text or "").split())
+
+
+def _or_list(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " ili " + items[-1]
+
+
 def create_shipment(session: Session, data: ShipmentInput) -> Shipment:
     errors: list[str] = []
     company = session.get(Company, data.company_id) if data.company_id else None
@@ -111,6 +120,11 @@ def create_shipment(session: Session, data: ShipmentInput) -> Shipment:
     cod = _optional_amount(data.cod_amount, "Otkup", errors)
     if data.postage_payer == PostagePayer.SENDER and postage is None and not errors:
         errors.append("Poštarina je obavezna kada je plaća pošiljalac.")
+    tracking = normalize_tracking(data.tracking_number)
+    if tracking and courier is not None and courier.prefixes and not tracking.startswith(tuple(courier.prefixes)):
+        errors.append(
+            f"Broj pošiljke za {courier.name} mora počinjati sa {_or_list(courier.prefixes)}."
+        )
     if errors:
         raise ValidationError(errors)
 
@@ -125,7 +139,7 @@ def create_shipment(session: Session, data: ShipmentInput) -> Shipment:
         postage_payer=data.postage_payer.value,
         postage=postage,
         cod_amount=cod if cod is not None else ZERO,
-        tracking_number=(data.tracking_number or "").strip() or None,
+        tracking_number=tracking or None,
         picked_up=False,
         delivery_status=DeliveryStatus.IN_TRANSIT.value,
     )
@@ -151,6 +165,7 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
                 Shipment.recipient_phone.ilike(like),
                 Shipment.article.ilike(like),
                 Shipment.tracking_number.ilike(like),
+                Shipment.tracking_number.ilike(f"%{normalize_tracking(text)}%"),
             )
         )
     return stmt

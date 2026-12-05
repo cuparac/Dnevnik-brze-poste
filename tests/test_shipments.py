@@ -141,3 +141,36 @@ def test_50000_shipments_performance(db, session, two_companies, city_express):
     assert t.count == 50_000 and t.postage_sender == Decimal("17500000.00")
     assert [r.recipient_name for r in search] == ["Primalac 12345"]
     assert load_all_s < 10, "učitavanje 50.000 redova traje predugo"
+
+
+def test_city_express_has_tracking_prefixes(city_express, session):
+    from dnevnik.services.couriers import list_couriers
+
+    assert city_express.prefixes == ["688001", "688002", "688005"]
+    assert all(c.prefixes == [] for c in list_couriers(session) if c.name != "City Express")
+
+
+@pytest.mark.parametrize("number", ["688001123456", "688 002 123456", "688005/99"])
+def test_city_express_accepts_allowed_prefixes(session, two_companies, city_express, today, number):
+    s = _new(session, two_companies[0], city_express, today, tracking=number)
+    assert s.tracking_number == "".join(number.split())
+
+
+@pytest.mark.parametrize("number", ["688003123456", "123456", "68800"])
+def test_city_express_rejects_other_prefixes(session, two_companies, city_express, today, number):
+    with pytest.raises(ValidationError) as err:
+        _new(session, two_companies[0], city_express, today, tracking=number)
+    assert "Broj pošiljke za City Express mora počinjati sa 688001, 688002 ili 688005." in err.value.errors
+
+
+def test_other_courier_has_no_prefix_rule_and_empty_number_is_allowed(session, two_companies, city_express, today):
+    from dnevnik.services.couriers import list_couriers
+
+    bex = next(c for c in list_couriers(session) if c.name == "BEX")
+    assert _new(session, two_companies[0], bex, today, tracking="123 ABC").tracking_number == "123ABC"
+    assert _new(session, two_companies[0], city_express, today, tracking="").tracking_number is None
+
+
+def test_search_finds_tracking_number_typed_with_spaces(session, two_companies, city_express, today):
+    _new(session, two_companies[0], city_express, today, tracking="688005777888")
+    assert len(list_rows(session, ShipmentFilter(search="688 005 777"))) == 1

@@ -63,6 +63,12 @@ class Courier(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Dozvoljeni početci broja pošiljke, razdvojeni zarezom (npr. City Express: 688001,688002,688005).
+    tracking_prefixes: Mapped[str | None] = mapped_column(String(200))
+
+    @property
+    def prefixes(self) -> list[str]:
+        return [p.strip() for p in (self.tracking_prefixes or "").split(",") if p.strip()]
 
 
 class Shipment(Base):

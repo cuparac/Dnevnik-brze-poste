@@ -26,3 +26,6 @@ backups/
 Thumbs.db
 .idea/
 .vscode/
+
+# Folder dijagnostike (test podaci, ne čuva se u Git-u)
+DnevnikBrzePoste-dijagnostika/
