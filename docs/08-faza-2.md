@@ -254,7 +254,7 @@ prevlačenje; sortira se tek pri puštanju dugmeta, i to samo ako kolona nije pr
 **Testovi:** stari test samo sa događajem zamenjen sa dva testa koja šalju prave događaje miša zaglavlju (pritisak,
 pomeranje, puštanje) i koje obrađuje sam wx Grid: prevlačenje premešta kolonu, ne sortira i redosled ostaje posle
 ponovnog otvaranja; klik sortira i ne premešta. Test prevlačenja pada na kodu iz 0.2.1 (kolona ostaje na mestu), a
-prolazi posle ispravke. Ukupno **163 testa prolaze**. wx Grid je isti (generički) kod na Windows-u i macOS-u.
+prolazi posle ispravke. Ukupno **163 testa prolaze**. wx Grid je isti (generički) kod na Windows-u i macOS-u. GitHub izdanje `v0.2.2` (run 47576952449): 163/163 na sve 4 platforme, test prevlačenja prošao i na Windows x86 i x64.
 
 ## Izveštaj o FAZI 2 (stanje 2026-12-05)
 

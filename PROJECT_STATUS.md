@@ -22,7 +22,7 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 2 — Finansije i izveštaji (v0.2.1 provereno na Windows 10 32-bit; ispravka 0.2.2 za korak 9 spremna lokalno)
+## Trenutna faza: FAZA 2 — Finansije i izveštaji (izdanje v0.2.2; čeka se provera koraka 9 kod vlasnika)
 
 **Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2: svi delovi (2a–2e) urađeni i objavljeni kao izdanje `v0.2.0`** (GitHub build uspešan na sve 4 platforme). **v0.2.0 se ruši pri pokretanju na vlasnikovom Windows 10 32-bit** (numpy u paketu traži procesor sa SSE4.2); ispravka **v0.2.1 objavljena** (numpy isključen iz paketa; GitHub build uspešan na sve 4 platforme). Za kraj faze: provera vlasnika na Windows 10 32-bit i potvrda. Izveštaj: kraj `docs/08-faza-2.md`. Plan i detalji: `docs/08-faza-2.md`.
 
@@ -43,7 +43,8 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Testovi
 
-- **Vlasnik, v0.2.1 na Windows 10 32-bit (virtuelna mašina, procesor bez SSE4.1/SSE4.2):** program se pokreće; koraci 1–8, 10 i 11 rade; dijagnostika sve provere prošle, 179 MB (`docs/rezultati/dijagnostika-windows10-32bit-v0.2.1.txt`). **Korak 9: zaglavlje kolone nije htelo da se pomeri** — greška u programu (pritisak na zaglavlje je trošilo sortiranje), ispravljeno u 0.2.2 (lokalno, 163 testa prolaze).
+- **Vlasnik, v0.2.1 na Windows 10 32-bit (virtuelna mašina, procesor bez SSE4.1/SSE4.2):** program se pokreće; koraci 1–8, 10 i 11 rade; dijagnostika sve provere prošle, 179 MB (`docs/rezultati/dijagnostika-windows10-32bit-v0.2.1.txt`). **Korak 9: zaglavlje kolone nije htelo da se pomeri** — greška u programu (pritisak na zaglavlje je trošilo sortiranje), ispravljeno u **v0.2.2** (objavljeno).
+- GitHub Actions, izdanje `v0.2.2` (run 47576952449): 163/163 na sve 4 platforme — test prevlačenja zaglavlja pravim događajima miša prošao i na Windows x86 i x64; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 320 MB, arm64 350 MB).
 - GitHub Actions, izdanje `v0.2.1` (run 47573148377): 162/162 na sve 4 platforme; dijagnostika prošla svuda, uključujući „Paket bez numpy“: Windows x86 (32-bitni proces) 178 MB, x64 271 MB, macOS Intel 321 MB, arm64 349 MB.
 - Dijagnostika vlasnika sa v0.2.0 (Windows 10 32-bit): jedina greška pad numpy-ja; ostalo prošlo, 175 MB. Nova virtuelna mašina (procesor bez SSE4.2); vremena se ne porede sa testovima na ranijim mašinama.
 - Ispravka 0.2.1: `pytest` **162 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
@@ -60,8 +61,8 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Otvoreni problemi / blokeri
 
-1. Nema blokera. v0.2.0 se nije pokretao na procesorima bez SSE4.2 — ispravljeno u v0.2.1 i potvrđeno kod vlasnika. Prevlačenje kolona nije radilo — ispravka 0.2.2 lokalna, čeka odobrenje za push.
-2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.2.1 (`main` na 5096cdf). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
+1. Nema blokera. v0.2.0 se nije pokretao na procesorima bez SSE4.2 — ispravljeno u v0.2.1 i potvrđeno kod vlasnika. Prevlačenje kolona nije radilo — ispravljeno u v0.2.2, čeka potvrdu vlasnika.
+2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.2.2 (`main` na 5e31ae8). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
 3. City Express: 8 cifara posle početka — vlasnik potvrdio (2026-12-05).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
 4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, širina kolona se ne pamti.
@@ -69,16 +70,15 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Uz odobrenje vlasnika: push i tag `v0.2.2`, praćenje build-a.
-2. Vlasnik: korak 9 na v0.2.2 (prevući zaglavlje „Primalac“, zatvoriti i ponovo pokrenuti program — redosled ostaje; klik na zaglavlje i dalje sortira).
-3. Posle potvrde vlasnika: kraj FAZE 2 i odobrenje FAZE 3 (kurirske integracije).
+1. Vlasnik: korak 9 na v0.2.2 (prevući zaglavlje „Primalac“, zatvoriti i ponovo pokrenuti program — redosled ostaje; klik na zaglavlje i dalje sortira).
+2. Posle potvrde vlasnika: kraj FAZE 2 i odobrenje FAZE 3 (kurirske integracije).
 
 ## Kako nastaviti u novoj sesiji
 
 - Okruženje: `.venv` (Python 3.15, arm64) i `build/venv-x86_64` (Rosetta). Testovi: `.venv/bin/python -m pytest -q`.
 - Pokretanje: `PYTHONPATH=src .venv/bin/python -m dnevnik`. Dijagnostika: `... -m dnevnik --dijagnostika <folder>`.
 - Build-ovi su u `build/` (ne čuvaju se u Git-u). Lokalni macOS build: `.venv/bin/python -m PyInstaller --noconfirm --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec`.
-- GitHub: `origin/main` je na 5096cdf (izdanje `v0.2.1`; pre toga `v0.2.0` na 38d034a). `gh` nije instaliran — build se prati preko GitHub API-ja (curl). Praćenje build-a: GitHub API za run po SHA i tagu. Ranije: **izdanje `v0.0.2`** (run 47545061653: svi poslovi uspešni, macOS 75/75, Windows testovi prošli jer build skripta inače prekida build; dijagnostika x86 176 MB, x64 265 MB). Ranije: **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
+- GitHub: `origin/main` je na 5e31ae8 (izdanje `v0.2.2`; ranije `v0.2.1` na 5096cdf, `v0.2.0` na 38d034a). `gh` nije instaliran — build se prati preko GitHub API-ja (curl). Praćenje build-a: GitHub API za run po SHA i tagu. Ranije: **izdanje `v0.0.2`** (run 47545061653: svi poslovi uspešni, macOS 75/75, Windows testovi prošli jer build skripta inače prekida build; dijagnostika x86 176 MB, x64 265 MB). Ranije: **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
 - GitHub Actions (`.github/workflows/build.yml`, `docs/06-github-build-i-verzije.md`): build za Windows x86/x64 i macOS arm64/x64 na svaki push; tag `v0.x.y` pravi pre-release. Vlasnik je 2026-12-05 tražio v0 izdanja dok projekat ne bude kompletan.
 
 ## Istorija sesija
@@ -97,4 +97,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-05 (12):** Vlasnik odobrio slanje: verzija 0.2.0 poslata i tagovana; GitHub build 156/156 na sve 4 platforme (Windows x86 180 MB). Čeka se provera na Windows 10 32-bit i potvrda kraja FAZE 2.
 - **2026-12-05 (13):** Vlasnik prijavio pad v0.2.0 pri pokretanju na Windows 10 32-bit (numpy 2.x traži SSE4.2). Ispravka 0.2.1: numpy isključen iz paketa, provera u dijagnostici, podaci o sistemu pre učitavanja biblioteka, 6 testova; 162 testa prolaze, lokalni build proveren. Vlasnik odobrio slanje: `v0.2.1` poslata i tagovana; GitHub build 162/162 na sve 4 platforme, dijagnostika x86 178 MB. Čeka se provera na vlasnikovoj virtuelnoj mašini (Windows 10 32-bit bez SSE4.2).
 - **2026-12-05 (14):** Vlasnik proverio v0.2.1 na Windows 10 32-bit (VM, bez SSE4.1/4.2): pokreće se, svi koraci osim 9 rade, dijagnostika prošla (179 MB). Korak 9: kolona nije htela da se pomeri.
-- **2026-12-05 (15):** Uzrok koraka 9: obrađen pritisak na zaglavlje (sortiranje) sprečavao je wx Grid da započne prevlačenje. Ispravka 0.2.2: sortiranje pri puštanju dugmeta ako kolona nije premeštena; testovi sa pravim događajima miša (pada na starom kodu). 163 testa prolaze. Lokalni commit; čeka se odobrenje za push i `v0.2.2`.
+- **2026-12-05 (15):** Uzrok koraka 9: obrađen pritisak na zaglavlje (sortiranje) sprečavao je wx Grid da započne prevlačenje. Ispravka 0.2.2: sortiranje pri puštanju dugmeta ako kolona nije premeštena; testovi sa pravim događajima miša (pada na starom kodu). 163 testa prolaze. Vlasnik odobrio slanje: `v0.2.2` poslata i tagovana; GitHub build 163/163 na sve 4 platforme (test prevlačenja prošao i na Windows-u). Čeka se provera koraka 9 kod vlasnika.
