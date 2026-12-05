@@ -24,13 +24,14 @@ Android i iOS nisu deo projekta.
 
 ## Trenutna faza: FAZA 0 — Tehnička provera
 
-**Stanje: macOS potvrđen; Windows 32-bit NIJE potvrđen — čeka test vlasnika na stvarnom računaru.**
+**Stanje: build i testovi prolaze na sve 4 platforme (GitHub Actions); 32-bitni program radi kao 32-bitni proces na 64-bitnom Windows-u. Stvarni Windows 10 32-bit računar NIJE testiran — čeka test vlasnika.**
 
 Završeno:
 - Provera 32-bitnih Windows paketa za sve zavisnosti, uključujući stvarno razrešavanje preko `pip download --platform win32 --python-version 3.15` (sve uspešno).
 - Prototip (`src/dnevnik/`): glavni prozor sa izborom firme („Sve firme“) i godine, pretragom, virtuelnom tabelom (sortiranje, promena širine i redosleda kolona), forme „Nova firma“ i „Nova pošiljka“ (validacija, Enter za sledeće polje, logika ko plaća poštarinu), SQLite baza sa Alembic migracijom pri prvom pokretanju, PDF i Excel izvoz, rezervna kopija sa proverom integriteta, režim `--dijagnostika`.
 - 44 automatska testa (pytest): svi prolaze na macOS arm64 i x86_64.
 - PyInstaller build-ovi: macOS arm64 i x86_64 (Rosetta). Oba zapakovana programa prolaze dijagnostiku i normalno startuju.
+- GitHub Actions build (run 47539113090, commit 524560c): Windows x86, Windows x64, macOS arm64 i macOS Intel (stvarni Intel runner) — svuda 44/44 testa i dijagnostika zapakovanog programa prošla. Windows x86: proces 32-bitni, vrh memorije 176 MB.
 - Windows: `packaging/build_windows_x86.bat`, `build_windows_x64.bat` (pokreću testove pa build) prave **jedan portable `.exe`, bez instalacije** (odluka vlasnika); uz njega ide `packaging/pokreni-dijagnostiku.bat`.
 - Dokumentacija: `docs/04-protokol-testa-windows.md` (šta vlasnik testira) i `docs/05-rezultati-faze-0.md` (rezultati, ispravljeni problemi, ograničenja). `README.md` napisan.
 
@@ -47,17 +48,20 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 
 - `pytest`: **44 passed** (macOS arm64, Python 3.15.2; isto i u x86_64 okruženju).
 - Dijagnostika zapakovanog programa: sve provere prošle (macOS arm64 i x86_64).
-- Windows: nije testirano.
+- GitHub Actions: 44/44 i dijagnostika prošla na Windows x86 (32-bitni proces na 64-bitnom Windows Server-u), Windows x64, macOS arm64 i macOS Intel.
+- Prvi CI pokušaj: 4 UI testa padala na Windows-u (modalni dijalozi). Ispravljeno: forme imaju `save()`, testovi ga zovu direktno.
+- Ispravljeno posle toga: dijagnostika na Windows x64 prikazivala „0 MB“ memorije (ctypes bez zadatih tipova za 64-bitni HANDLE). Ispravka još nije proverena na GitHub-u (čeka push).
+- Stvarni Windows 10 32-bit: nije testirano.
 
 ## Otvoreni problemi / blokeri
 
 1. **Test na Windows 10 32-bit (blokira kraj FAZE 0):** vlasnik pravi build na Windows računaru i testira ga po `docs/04-protokol-testa-windows.md`, pa šalje `dijagnostika.txt`, snimak prozora i popunjenu tabelu provera.
 2. Memorija: dijagnostika ima vrh oko 470 MB na macOS-u. Aplikacija sa 50.000 zapisa troši oko 315 MB, od čega je oko 164 MB osnovna potrošnja wxPython-a na macOS-u. Stvarni broj za 32-bitni Windows daje dijagnostika (granica procesa je 2 GB).
-3. Ograničenja iz `docs/05-rezultati-faze-0.md`: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, Intel Mac proveren samo preko Rosetta-e.
+3. Ograničenja iz `docs/05-rezultati-faze-0.md`: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi.
 
 ## Sledeći koraci
 
-1. Vlasnik (potvrdio 2026-12-05 da ima i Windows računar za build i stvarni Windows 10 32-bit računar): Windows build i test po protokolu (32-bit obavezno, 64-bit poželjno). Paket za prenos: `build/prenos/DnevnikBrzePoste-FAZA0-za-Windows.zip`. Build skripte primaju `BASE_PYTHON` ako `py` launcher ne postoji.
+1. Vlasnik (potvrdio 2026-12-05 da ima i Windows računar za build i stvarni Windows 10 32-bit računar): Windows build i test po protokolu (32-bit obavezno, 64-bit poželjno). Najlakše: preuzeti `DnevnikBrzePoste-…-windows-x86.exe` i `pokreni-dijagnostiku.bat` sa GitHub-a (Artifacts ili Releases kad se napravi tag `v0.0.1`). Ručni build: skripte primaju `BASE_PYTHON` ako `py` launcher ne postoji.
 2. Ako test prođe: konačni predlog wxPython-a, izveštaj o kraju FAZE 0 i zahtev za odobrenje FAZE 1.
 3. Ako ne prođe: analiza `dijagnostika.txt`/grešaka; ispravka ili prelazak na Tkinter (menja se samo `ui`) i novi test.
 4. FAZA 1 (posle odobrenja): po `docs/03-plan-razvoja.md`.
@@ -67,10 +71,11 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 - Okruženje: `.venv` (Python 3.15, arm64) i `build/venv-x86_64` (Rosetta). Testovi: `.venv/bin/python -m pytest -q`.
 - Pokretanje: `PYTHONPATH=src .venv/bin/python -m dnevnik`. Dijagnostika: `... -m dnevnik --dijagnostika <folder>`.
 - Build-ovi su u `build/` (ne čuvaju se u Git-u).
-- GitHub: prvi commit (FAZA 0 prototip) poslat na `main` u `cuparac/Dnevnik-brze-poste`.
+- GitHub: `main` u `cuparac/Dnevnik-brze-poste` je na 524560c; lokalni commit sa ispravkom memorije (Windows x64) i ažuriranim dokumentima još nije poslat. Tag `v0.0.1` još nije napravljen (čeka odobrenje vlasnika).
 - GitHub Actions (`.github/workflows/build.yml`, `docs/06-github-build-i-verzije.md`): build za Windows x86/x64 i macOS arm64/x64 na svaki push; tag `v0.x.y` pravi pre-release. Vlasnik je 2026-12-05 tražio v0 izdanja dok projekat ne bude kompletan.
 
 ## Istorija sesija
 
 - **2026-12-05 (1):** Pravila projekta. Tri promene specifikacije (.NET/Avalonia → PWA → Python desktop za jednog korisnika); raniji predlozi napušteni pre pisanja koda (`docs/00-dnevnik-odluka.md`). PySide6 isključen zbog Windows 32-bit.
-- **2026-12-05 (2):** FAZA 0 prototip sa wxPython-om: 44 testa, macOS arm64 i x86_64 build-ovi rade, Windows skripte, instaler i protokol spremni. Ispravljeni: pad zapakovanog programa pri startu (`wx.UILocale`) i velika memorija Excel izvoza. Čeka se test na Windows 10 32-bit.
+- **2026-12-05 (2):** FAZA 0 prototip sa wxPython-om: 44 testa, macOS arm64 i x86_64 build-ovi rade, Windows skripte i protokol spremni. Ispravljeni: pad zapakovanog programa pri startu (`wx.UILocale`) i velika memorija Excel izvoza. Čeka se test na Windows 10 32-bit.
+- **2026-12-05 (3):** GitHub repo i GitHub Actions build za 4 platforme; Windows kao jedan portable `.exe` (instaler uklonjen); v0 pre-release na tag. Svi build-ovi prolaze; ispravljeni Windows UI testovi i merenje memorije na Windows x64.

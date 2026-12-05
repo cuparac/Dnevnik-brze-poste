@@ -6,10 +6,10 @@ _Datum: 2026-12-05. Razvojni računar: Mac Apple Silicon, macOS 27.2.1, Python 3
 
 | Platforma | Build | Automatski testovi | Dijagnostika | Normalno pokretanje | Status |
 |---|---|---|---|---|---|
-| **Windows 10 32-bit** | ⏳ skripta spremna, nije pokrenuta | ⏳ | ⏳ | ⏳ | **NIJE POTVRĐENO** — čeka test na stvarnom računaru (`04-protokol-testa-windows.md`) |
-| Windows 64-bit | ⏳ skripta spremna, nije pokrenuta | ⏳ | ⏳ | ⏳ | NIJE POTVRĐENO |
+| **Windows 32-bit (x86)** | ✅ portable `.exe` (GitHub Actions) | ✅ 44/44 | ✅ sve prošlo, 32-bitni proces, 176 MB | ⏳ | Radi kao 32-bitni proces na 64-bitnom Windows Server-u. **Stvarni Windows 10 32-bit NIJE POTVRĐEN** — čeka test (`04-protokol-testa-windows.md`) |
+| Windows 64-bit | ✅ portable `.exe` (GitHub Actions) | ✅ 44/44 | ✅ sve prošlo | ⏳ | Potvrđeno na GitHub-ovom Windows Server-u; ručno pokretanje nije provereno |
 | macOS Apple Silicon | ✅ PyInstaller `.app`, 86 MB | ✅ 44/44 | ✅ sve prošlo | ✅ otvara se, pravi bazu | Potvrđeno |
-| macOS Intel (x86_64) | ✅ PyInstaller `.app` | ✅ 44/44 | ✅ sve prošlo | ✅ | Potvrđeno **preko Rosetta-e** na Apple Silicon-u (ne na stvarnom Intel Mac-u) |
+| macOS Intel (x86_64) | ✅ PyInstaller `.app` | ✅ 44/44 | ✅ sve prošlo | ✅ | Potvrđeno preko Rosetta-e i na stvarnom Intel runner-u na GitHub-u (44/44, dijagnostika prošla, 315 MB) |
 
 ## Šta je potvrđeno za Windows 32-bit bez Windows računara
 
@@ -49,7 +49,9 @@ REZULTAT: SVE PROVERE SU PROŠLE
 
 1. **Memorija:** prva verzija dijagnostike je imala vrh od 663 MB. Excel izvoz je prebačen na pisanje red po red (write-only), redovi tabele koriste `slots`, test zapisi se upisuju u delovima. Dijagnostika sada: oko 470 MB (macOS arm64, više koraka sa 50.000 zapisa u istom procesu). Sama aplikacija sa 50.000 zapisa: oko 315 MB na macOS-u, od čega je oko 164 MB osnovna potrošnja wxPython-a na macOS-u. Na 32-bitnom Windows-u očekuje se manje; **stvarni broj daje dijagnostika na tom računaru** (granica 32-bitnog procesa je 2 GB).
 2. **Pad pri pokretanju zapakovanog programa:** `wx.UILocale` ne postoji u wxPython 4.3.2. Ispravljeno na `wx.Locale(wx.LANGUAGE_DEFAULT)` i dodat automatski test za podešavanje aplikacije pri startu. Otkriveno samo zato što je zapakovani program pokrenut ručno, ne samo dijagnostika.
-3. **Test za PDF font:** ReportLab ugrađuje font pod pravim imenom (Arial); test je ispravljen da proverava ugrađen TrueType font.
+3. **UI testovi na Windows-u (GitHub):** 4 testa su visila/padala jer su otvarala modalne dijaloge. Forme sada imaju `save()` koji testovi zovu direktno; posle toga 44/44 na svim platformama.
+4. **Memorija na Windows x64:** dijagnostika je prikazivala „0 MB“ jer ctypes poziv nije imao zadate tipove za 64-bitni HANDLE. Ispravljeno; čeka potvrdu na sledećem GitHub build-u.
+5. **Test za PDF font:** ReportLab ugrađuje font pod pravim imenom (Arial); test je ispravljen da proverava ugrađen TrueType font.
 
 ## Poznata ograničenja i rizici
 
@@ -59,9 +61,9 @@ REZULTAT: SVE PROVERE SU PROŠLE
 | 2 | PDF koristi sistemski font (Windows: Arial/Tahoma/Segoe UI; macOS: Arial) | Ako fonta nema, PDF javlja grešku umesto pogrešnih slova | Na standardnom Windows 10 Arial uvek postoji; u FAZI 1 razmotriti ugrađen font slobodne licence |
 | 3 | Windows program je jedan portable `.exe`: pri svakom pokretanju se raspakuje u privremeni folder, pa je start nešto sporiji nego kod instalirane verzije | Mali | Izmeriti na 32-bitnom računaru; ako je start spor, alternativa je portable folder (zip) umesto jednog fajla |
 | 4 | macOS build nije potpisan (Apple Developer nalog) | Na drugom Mac-u sistem upozorava pri prvom pokretanju | Potpisivanje u završnoj fazi, ako postoji nalog |
-| 5 | Intel Mac proveren samo preko Rosetta-e | Mali rizik | Test na stvarnom Intel Mac-u ako je dostupan |
+| 5 | Intel Mac proveren preko Rosetta-e i na GitHub Intel runner-u, ne na ličnom računaru | Mali | — |
 | 6 | Program nije digitalno potpisan | Windows SmartScreen upozorava pri prvom pokretanju | Potpisivanje sertifikatom u završnoj fazi, ako vlasnik nabavi sertifikat |
 
 ## Zaključak
 
-Na macOS-u (arm64 i x86_64) prototip radi kao samostalna aplikacija. Za Windows 32-bit su spremni build skripta (jedan portable `.exe`), GitHub build i protokol testa, a sve zavisnosti postoje kao 32-bitni paketi. **Konačni izbor wxPython-a se predlaže tek posle uspešnog testa na stvarnom Windows 10 32-bit računaru.** Ako test ne prođe, rezerva je Tkinter (menja se samo paket `ui`).
+Na macOS-u (arm64 i x86_64) prototip radi kao samostalna aplikacija. GitHub pravi portable `.exe` za Windows 32 i 64-bit; 32-bitni program prolazi testove i dijagnostiku kao 32-bitni proces na 64-bitnom Windows-u (176 MB). **Konačni izbor wxPython-a se predlaže tek posle uspešnog testa na stvarnom Windows 10 32-bit računaru.** Ako test ne prođe, rezerva je Tkinter (menja se samo paket `ui`).

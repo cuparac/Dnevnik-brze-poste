@@ -63,8 +63,13 @@ def _peak_memory_mb() -> str:
                             ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
             pmc = PMC()
             pmc.cb = ctypes.sizeof(PMC)
-            handle = ctypes.windll.kernel32.GetCurrentProcess()
-            ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb)
+            kernel32, psapi = ctypes.windll.kernel32, ctypes.windll.psapi
+            # Tipovi moraju biti zadati: na 64-bitnom Windows-u HANDLE je 64-bitni.
+            kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+            psapi.GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(PMC), ctypes.c_ulong]
+            psapi.GetProcessMemoryInfo.restype = ctypes.c_int
+            if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
+                return "nepoznato"
             return f"{pmc.PeakWorkingSetSize / 1024 / 1024:.0f} MB"
         import resource
 
