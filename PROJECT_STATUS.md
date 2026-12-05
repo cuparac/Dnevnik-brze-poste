@@ -22,7 +22,7 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 3 — Kurirske integracije (v0.3.0 provereno: koraci 1, 2, 4 prošli; ispravka 0.3.1 za korak 3 spremna lokalno)
+## Trenutna faza: FAZA 3 — Kurirske integracije (v0.3.0 provereno: koraci 1, 2, 4 prošli; ispravka v0.3.1 za korak 3 objavljena; čeka se provera vlasnika)
 
 **FAZA 3:** istraživanje i plan u `docs/09-faza-3.md`. Zvanična javna dokumentacija: Pošta Srbije / Post Express (WSP WebAPI, praćenje jedne i grupe pošiljaka; pristup posle registracije na `b2b@posta.rs`) i delimično BEX (`ShipmentHistory`; ugovor + ključ sa `api@bex.rs`). City Express, D Express, AKS: dokumentacija samo na zahtev. Vlasnik nema API pristup ni kod jednog kurira. **Urađeno lokalno (0.3.0): 3a** — polje „Stranica za praćenje“ u kurirskim službama (migracija `0007` upisuje zvanične adrese), „Otvori stranicu za praćenje“ kopira broj i otvara stranicu; **3b** — prozor „Provera statusa kod kurira…“ za označene pošiljke, pošiljku po pošiljku, ručni upis statusa sa izvorom u istoriji. Bez servisa treće strane i bez automatskog čitanja stranica (pravilo 16). 3c–3e (adapteri) čekaju API pristup. Servisi treće strane provereni 2026-12-06 — **vlasnik odlučio da program ostaje bez API-ja**.
 
@@ -52,6 +52,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - GitHub Actions, izdanje `v0.2.1` (run 47573148377): 162/162 na sve 4 platforme; dijagnostika prošla svuda, uključujući „Paket bez numpy“: Windows x86 (32-bitni proces) 178 MB, x64 271 MB, macOS Intel 321 MB, arm64 349 MB.
 - Dijagnostika vlasnika sa v0.2.0 (Windows 10 32-bit): jedina greška pad numpy-ja; ostalo prošlo, 175 MB. Nova virtuelna mašina (procesor bez SSE4.2); vremena se ne porede sa testovima na ranijim mašinama.
 - **Vlasnik, v0.3.0 na Windows 10 32-bit (VM):** koraci 1, 2 i 4 prošli; korak 3 — greška „OpenClipboard Failed“ u prozoru provere (broj se kopirao dvaput zaredom). Ispravka 0.3.1 lokalno: jedno kopiranje, ponovni pokušaji, bez prozora sa greškom; `pytest` **176 passed**, lokalni build i dijagnostika prošli. Dijagnostika vlasnika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.3.0.txt`).
+- GitHub Actions, izdanje `v0.3.1` (run 47582974764): 176/176 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 179 MB, x64 272 MB, macOS Intel 322 MB, arm64 348 MB).
 - GitHub Actions, izdanje `v0.3.0` (run 47580313014): 173/173 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 323 MB, arm64 350 MB).
 - FAZA 3a/3b (0.3.0): `pytest` **173 passed**; lokalni macOS build — dijagnostika zapakovanog programa prošla (492 MB); nadogradnja kopije stvarne baze sa 50.000 zapisa 0006 → 0007: 0,01 s, integritet u redu.
 - Ispravka 0.2.1: `pytest` **162 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
@@ -69,7 +70,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera. v0.2.0 se nije pokretao na procesorima bez SSE4.2 — ispravljeno u v0.2.1 i potvrđeno kod vlasnika. Prevlačenje kolona nije radilo — ispravljeno u v0.2.2 i potvrđeno kod vlasnika.
-2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.3.0 (`main` na 162b075). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
+2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.3.1 (`main` na cf577a7). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
 3. City Express: 8 cifara posle početka — vlasnik potvrdio (2026-12-05).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
 4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, širina kolona se ne pamti.
@@ -77,16 +78,15 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Uz odobrenje vlasnika: push i tag `v0.3.1`, praćenje build-a.
-2. Vlasnik: ponoviti korak 3 na v0.3.1 (prozor „Provera statusa kod kurira“ bez greške clipboard-a; status se upisuje).
-3. Posle potvrde: kraj FAZE 3 sa 3a/3b (adapteri 3c–3e ostaju za kasnije, kada vlasnik dobije API pristup) ili dalje po odluci vlasnika.
+1. Vlasnik: ponoviti korak 3 na v0.3.1 (prozor „Provera statusa kod kurira“ bez greške clipboard-a; status se upisuje).
+2. Posle potvrde: kraj FAZE 3 sa 3a/3b (adapteri 3c–3e ostaju za kasnije, kada vlasnik dobije API pristup) ili dalje po odluci vlasnika.
 
 ## Kako nastaviti u novoj sesiji
 
 - Okruženje: `.venv` (Python 3.15, arm64) i `build/venv-x86_64` (Rosetta). Testovi: `.venv/bin/python -m pytest -q`.
 - Pokretanje: `PYTHONPATH=src .venv/bin/python -m dnevnik`. Dijagnostika: `... -m dnevnik --dijagnostika <folder>`.
 - Build-ovi su u `build/` (ne čuvaju se u Git-u). Lokalni macOS build: `.venv/bin/python -m PyInstaller --noconfirm --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec`.
-- GitHub: `origin/main` je na 162b075 (izdanje `v0.3.0`; ranije `v0.2.2` na 5e31ae8; ranije `v0.2.1` na 5096cdf, `v0.2.0` na 38d034a). `gh` nije instaliran — build se prati preko GitHub API-ja (curl). Praćenje build-a: GitHub API za run po SHA i tagu. Ranije: **izdanje `v0.0.2`** (run 47545061653: svi poslovi uspešni, macOS 75/75, Windows testovi prošli jer build skripta inače prekida build; dijagnostika x86 176 MB, x64 265 MB). Ranije: **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
+- GitHub: `origin/main` je na cf577a7 (izdanje `v0.3.1`; ranije `v0.3.0` na 162b075; ranije `v0.2.2` na 5e31ae8; ranije `v0.2.1` na 5096cdf, `v0.2.0` na 38d034a). `gh` nije instaliran — build se prati preko GitHub API-ja (curl). Praćenje build-a: GitHub API za run po SHA i tagu. Ranije: **izdanje `v0.0.2`** (run 47545061653: svi poslovi uspešni, macOS 75/75, Windows testovi prošli jer build skripta inače prekida build; dijagnostika x86 176 MB, x64 265 MB). Ranije: **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
 - GitHub Actions (`.github/workflows/build.yml`, `docs/06-github-build-i-verzije.md`): build za Windows x86/x64 i macOS arm64/x64 na svaki push; tag `v0.x.y` pravi pre-release. Vlasnik je 2026-12-05 tražio v0 izdanja dok projekat ne bude kompletan.
 
 ## Istorija sesija
@@ -112,3 +112,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-06 (19):** Provereni besplatni API servisi treće strane (17TRACK, Ship24, AfterShip, TrackingMore, Track123) — nijedan trajno besplatan, nijedan ne pokriva D Express i AKS. Vlasnik: ostaje bez API-ja.
 - **2026-12-06 (20):** Vlasnik odobrio slanje: `v0.3.0` poslata i tagovana; GitHub build 173/173 na sve 4 platforme, dijagnostika x86 178 MB. Čeka se provera 3a/3b na Windows 10 32-bit.
 - **2026-12-06 (21):** Vlasnik: v0.3.0 koraci 1, 2, 4 prošli, korak 3 greška clipboard-a. Uzrok: dvostruko kopiranje; ispravka 0.3.1 (jedno kopiranje, ponovni pokušaji, bez prozora sa greškom), 3 nova testa, 176 prolaze. Lokalni commit; čeka se odobrenje za push.
+- **2026-12-06 (22):** Vlasnik odobrio slanje: `v0.3.1` poslata i tagovana; GitHub build 176/176 na sve 4 platforme, dijagnostika x86 179 MB. Čeka se ponovljena provera koraka 3.

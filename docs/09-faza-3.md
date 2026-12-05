@@ -155,7 +155,8 @@ greškom. Upis statusa nije zavisio od clipboard-a: status se upisivao pre prela
 **Testovi (+3, ukupno 176):** jedno kopiranje po pošiljci (pri otvaranju, posle „Upiši i sledeća“, klik na red);
 zauzet clipboard — ponovni pokušaji i isključene wx poruke; trajno zauzet clipboard — poruka sa brojem, bez prozora
 sa greškom, stranica se otvara, upis radi. Proba je pokazala dvostruko kopiranje u 0.3.0 i jedno posle ispravke.
-Lokalni macOS build i dijagnostika prošli.
+Lokalni macOS build i dijagnostika prošli. GitHub izdanje `v0.3.1` (run 47582974764): 176/176 i dijagnostika
+uspešni na sve 4 platforme.
 
 ## Izvori
 
