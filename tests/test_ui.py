@@ -618,3 +618,66 @@ def test_statistics_dialog_opens_filtered_list(frame, db, no_dialogs):
     assert [r.id for r in frame.table.rows] == [a]
     assert frame.view_choice.GetStringSelection() == "Otkupi nisu isplaćeni"
     assert frame.delivery_choice.GetSelection() == 0  # ranije postavljen filter je poništen
+
+
+def test_app_icon(frame):
+    from dnevnik.paths import icon_path
+    from dnevnik.ui.widgets import set_app_icon
+
+    assert icon_path().exists()
+    bundle = wx.IconBundle(str(icon_path()), wx.BITMAP_TYPE_ICO)
+    assert bundle.GetIconCount() >= 4
+    assert set_app_icon(frame)
+
+
+# --- izveštaji i uvoz -------------------------------------------------------------------
+def test_columns_dialog_and_report(frame, db, no_dialogs, tmp_path):
+    from openpyxl import load_workbook
+
+    from dnevnik.ui.data_io import ColumnsDialog
+
+    _add_company(frame, db, "Firma Iz")
+    _add_shipment(frame, db, "Prvi")
+    frame.set_column_visible(col("note"), False)
+    keys = frame.visible_column_keys()
+    assert "note" not in keys and "invoice_status" in keys
+    dlg = ColumnsDialog(frame, "Kolone", keys)
+    labels = [dlg.list.GetString(i) for i in range(dlg.list.GetCount())]
+    assert not dlg.list.IsChecked(labels.index("Napomena"))
+    dlg.set_all(False)
+    dlg.list.Check(labels.index("Primalac"))
+    dlg.list.Check(labels.index("Fakturisanje"))
+    assert dlg.chosen() == ["rb", "recipient_name", "invoice_status"]
+    dlg.Destroy()
+    assert frame.write_report("xlsx", tmp_path / "r.xlsx", ["rb", "recipient_name", "invoice_status"])
+    ws = load_workbook(tmp_path / "r.xlsx").active
+    assert [c.value for c in ws[5] if c.value] == ["Rb.", "Primalac", "Fakturisanje"]
+    assert ws.cell(row=6, column=3).value == "Nije fakturisano"
+    assert frame.write_report("pdf", tmp_path / "r.pdf", keys)
+    assert (tmp_path / "r.pdf").read_bytes().startswith(b"%PDF")
+
+
+def test_import_dialog(frame, db, no_dialogs, tmp_path):
+    from openpyxl import Workbook
+
+    from dnevnik.ui.data_io import ImportDialog
+
+    _add_company(frame, db, "Firma Uv")
+    wb = Workbook()
+    wb.active.append(["Datum slanja", "Kurir", "Primalac", "Poštarina"])
+    wb.active.append(["01.12.2026", "BEX", "Uvezeni Primalac", "250"])
+    wb.active.append(["01.12.2026", "Nepoznat", "Loš red", "250"])
+    wb.save(tmp_path / "u.xlsx")
+    dlg = ImportDialog(frame, db, frame.current_company_id())
+    assert dlg.load(tmp_path / "u.xlsx")
+    assert dlg.grid.GetNumberRows() == 2
+    assert dlg.grid.GetCellValue(0, 1) == "Novo" and dlg.grid.GetCellValue(1, 1) == "Greška"
+    assert "novo: 1" in dlg.info.GetLabel() and "greške: 1" in dlg.info.GetLabel()
+    assert dlg.import_button.IsEnabled()
+    assert dlg.on_import()
+    assert dlg.result.created == 1 and dlg.imported
+    assert dlg.grid.GetCellValue(0, 1) == "Duplikat"  # posle upisa
+    assert not dlg.import_button.IsEnabled()
+    dlg.Destroy()
+    frame.after_change([])
+    assert "Uvezeni Primalac" in [r.recipient_name for r in frame.table.rows]

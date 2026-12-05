@@ -236,8 +236,11 @@ def _link_recipient(session: Session, data: ShipmentInput, values: dict) -> int:
     return recipient.id
 
 
-def create_shipment(session: Session, data: ShipmentInput) -> Shipment:
-    """Čuva novu pošiljku odmah u bazu; novi primalac se automatski dodaje u bazu primalaca."""
+def create_shipment(session: Session, data: ShipmentInput, commit: bool = True) -> Shipment:
+    """Čuva novu pošiljku odmah u bazu; novi primalac se automatski dodaje u bazu primalaca.
+
+    `commit=False` koristi uvoz iz Excel-a: svi redovi se upisuju u jednoj transakciji.
+    """
     values = _validate(session, data, None)
     values["recipient_id"] = _link_recipient(session, data, values)
     shipment = Shipment(
@@ -249,7 +252,10 @@ def create_shipment(session: Session, data: ShipmentInput) -> Shipment:
     )
     session.add(shipment)
     finance.recompute_statuses(session, shipment, None)
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return shipment
 
 
@@ -260,8 +266,9 @@ def _get_active(session: Session, shipment_id: int) -> Shipment:
     return shipment
 
 
-def update_shipment(session: Session, shipment_id: int, data: ShipmentInput) -> Shipment:
-    """Izmena pošiljke; promene statusa preuzimanja i isporuke se upisuju u istoriju."""
+def update_shipment(session: Session, shipment_id: int, data: ShipmentInput, commit: bool = True,
+                    source: str = "rucno") -> Shipment:
+    """Izmena pošiljke; promene statusa preuzimanja i isporuke se upisuju u istoriju (izvor: ručno ili uvoz)."""
     shipment = _get_active(session, shipment_id)
     values = _validate(session, data, shipment)
     values["recipient_id"] = _link_recipient(session, data, values)
@@ -275,9 +282,12 @@ def update_shipment(session: Session, shipment_id: int, data: ShipmentInput) -> 
         setattr(shipment, key, value)
     shipment.updated_at = datetime.now()
     finance.recompute_statuses(session, shipment, finance.SOURCE_SHIPMENT)
-    _change_pickup(session, shipment, bool(data.picked_up))
-    _change_delivery(session, shipment, DeliveryStatus(data.delivery_status))
-    session.commit()
+    _change_pickup(session, shipment, bool(data.picked_up), source)
+    _change_delivery(session, shipment, DeliveryStatus(data.delivery_status), source)
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return shipment
 
 
@@ -331,28 +341,29 @@ def delete_shipments(session: Session, shipment_ids: list[int]) -> int:
     return count
 
 
-def _record(session: Session, shipment: Shipment, kind: StatusKind, old: str, new: str) -> None:
+def _record(session: Session, shipment: Shipment, kind: StatusKind, old: str, new: str,
+            source: str = "rucno") -> None:
     session.add(StatusChange(
         shipment_id=shipment.id, kind=kind.value, old_value=old, new_value=new,
-        changed_at=datetime.now(), source="rucno",
+        changed_at=datetime.now(), source=source,
     ))
 
 
-def _change_pickup(session: Session, shipment: Shipment, picked_up: bool) -> bool:
+def _change_pickup(session: Session, shipment: Shipment, picked_up: bool, source: str = "rucno") -> bool:
     if bool(shipment.picked_up) == picked_up:
         return False
     old = PickupStatus.from_bool(bool(shipment.picked_up)).value
     shipment.picked_up = picked_up
-    _record(session, shipment, StatusKind.PICKUP, old, PickupStatus.from_bool(picked_up).value)
+    _record(session, shipment, StatusKind.PICKUP, old, PickupStatus.from_bool(picked_up).value, source)
     return True
 
 
-def _change_delivery(session: Session, shipment: Shipment, status: DeliveryStatus) -> bool:
+def _change_delivery(session: Session, shipment: Shipment, status: DeliveryStatus, source: str = "rucno") -> bool:
     if shipment.delivery_status == status.value:
         return False
     old = shipment.delivery_status
     shipment.delivery_status = status.value
-    _record(session, shipment, StatusKind.DELIVERY, old, status.value)
+    _record(session, shipment, StatusKind.DELIVERY, old, status.value, source)
     return True
 
 
@@ -372,6 +383,7 @@ def set_delivery_status(session: Session, shipment_ids: list[int], status: Deliv
 
 SOURCE_LABELS = {
     "rucno": "Ručno",
+    "uvoz": "Uvoz iz Excel-a",
     finance.SOURCE_INVOICE: "Faktura",
     finance.SOURCE_PAYOUT: "Isplata otkupa",
     finance.SOURCE_SHIPMENT: "Izmena pošiljke",

@@ -243,3 +243,18 @@ def fit_to_screen(win: wx.Window, width: int, height: int, margin: int = 40) -> 
     h = min(wanted.height, area.height - margin)
     win.SetSize((w, h))
     return wanted.width > area.width - margin or wanted.height > area.height - margin
+
+
+def set_app_icon(frame: wx.TopLevelWindow) -> bool:
+    """Ikona u naslovnoj traci i traci zadataka (Windows); na macOS-u ikonu daje .app paket."""
+    from dnevnik.paths import icon_path
+
+    path = icon_path()
+    if not path.exists():
+        return False
+    bundle = wx.IconBundle(str(path), wx.BITMAP_TYPE_ICO)
+    if bundle.IsEmpty():
+        return False
+    frame.SetIcons(bundle)
+    return True
+

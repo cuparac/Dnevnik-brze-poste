@@ -17,7 +17,14 @@ from dnevnik.services import ValidationError
 from dnevnik.services.backup import BackupError, create_backup
 from dnevnik.services.companies import list_companies
 from dnevnik.services.couriers import list_couriers
-from dnevnik.services.exports import FontNotFoundError, ReportInfo, export_pdf, export_xlsx
+from dnevnik.services.exports import (
+    FontNotFoundError,
+    ReportInfo,
+    export_pdf,
+    export_recipients_xlsx,
+    export_xlsx,
+)
+from dnevnik.services.importer import export_import_template
 from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.shipments import (
     NOT_DELIVERED,
@@ -35,10 +42,11 @@ from dnevnik.services.shipments import (
 )
 from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm, show_errors
 from dnevnik.ui.finance import DocumentDialog, DocumentsDialog, ShipmentFinanceDialog
+from dnevnik.ui.data_io import ColumnsDialog, ImportDialog
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
-from dnevnik.ui.widgets import DateField, fit_to_screen
+from dnevnik.ui.widgets import DateField, fit_to_screen, set_app_icon
 
 HEADER_BG = wx.Colour(31, 58, 95)  # tamnoplava poslovna boja
 ALL_COMPANIES = "Sve firme"
@@ -70,6 +78,7 @@ class MainFrame(wx.Frame):
         self.years: list[int | None] = [None]
         self.sort_key, self.sort_desc, self.sort_col = "id", True, -1
         self._search_timer = wx.Timer(self)
+        set_app_icon(self)
 
         root = wx.Panel(self)
         root.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
@@ -216,6 +225,8 @@ class MainFrame(wx.Frame):
     def _build_menu(self) -> None:
         bar = wx.MenuBar()
         m_file = wx.Menu()
+        self._menu(m_file, "Uvoz pošiljaka iz Excel-a…", self.on_import)
+        m_file.AppendSeparator()
         self._menu(m_file, "Rezervna kopija…", self.on_backup)
         m_file.AppendSeparator()
         item = m_file.Append(wx.ID_EXIT, "Izlaz")
@@ -247,6 +258,9 @@ class MainFrame(wx.Frame):
         m_rep.AppendSeparator()
         self._menu(m_rep, "PDF izveštaj…", lambda e: self._export("pdf"))
         self._menu(m_rep, "Excel izvoz…", lambda e: self._export("xlsx"))
+        m_rep.AppendSeparator()
+        self._menu(m_rep, "Izvoz primalaca u Excel…", self.on_export_recipients)
+        self._menu(m_rep, "Šablon za uvoz pošiljaka…", self.on_import_template)
         bar.Append(m_file, "Datoteka")
         bar.Append(m_ship, "Pošiljke")
         bar.Append(m_fin, "Finansije")
@@ -736,10 +750,19 @@ class MainFrame(wx.Frame):
                            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
             return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
 
+    def visible_column_keys(self) -> list[str]:
+        return [c.key for i, c in enumerate(COLUMNS) if c.key and self.grid.IsColShown(i)]
+
     def _export(self, kind: str) -> None:
         if not self.table.rows:
             wx.MessageBox("Nema pošiljaka za izvoz u trenutnom prikazu.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return
+        # Ponuđene su kolone koje su vidljive u tabeli; mogu se promeniti pre izvoza.
+        with ColumnsDialog(self, "PDF izveštaj — kolone" if kind == "pdf" else "Excel izvoz — kolone",
+                           self.visible_column_keys()) as dlg:
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+            columns = dlg.chosen()
         stamp = date.today().strftime("%Y%m%d")
         if kind == "pdf":
             path = self._ask_save_path("PDF (*.pdf)|*.pdf", f"posiljke_{stamp}.pdf")
@@ -747,19 +770,59 @@ class MainFrame(wx.Frame):
             path = self._ask_save_path("Excel (*.xlsx)|*.xlsx", f"posiljke_{stamp}.xlsx")
         if path is None:
             return
+        self.write_report(kind, path, columns)
+
+    def write_report(self, kind: str, path: Path, columns: list[str] | None = None) -> bool:
         flt = self.current_filter()
         try:
             with wx.BusyInfo("Pravim izveštaj..."):
                 with self.db.session() as s:
                     t = totals(s, flt)
                 if kind == "pdf":
-                    export_pdf(self.table.rows, t, self._report_info(), path)
+                    export_pdf(self.table.rows, t, self._report_info(), path, columns)
                 else:
-                    export_xlsx(self.table.rows, t, self._report_info(), path)
+                    export_xlsx(self.table.rows, t, self._report_info(), path, columns)
         except (OSError, FontNotFoundError) as err:
             wx.MessageBox(f"Izvoz nije uspeo:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
-            return
+            return False
         wx.MessageBox(f"Sačuvano:\n{path}", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+        return True
+
+    def on_export_recipients(self, _event) -> None:
+        path = self._ask_save_path("Excel (*.xlsx)|*.xlsx", f"primaoci_{date.today().strftime('%Y%m%d')}.xlsx")
+        if path is None:
+            return
+        try:
+            with self.db.session() as s:
+                count = export_recipients_xlsx(s, path)
+        except OSError as err:
+            wx.MessageBox(f"Izvoz nije uspeo:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
+            return
+        wx.MessageBox(f"Izvezeno primalaca: {count}\n{path}", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+
+    def on_import_template(self, _event) -> None:
+        path = self._ask_save_path("Excel (*.xlsx)|*.xlsx", "sablon_uvoz_posiljaka.xlsx")
+        if path is None:
+            return
+        try:
+            with self.db.session() as s:
+                export_import_template(s, path)
+        except OSError as err:
+            wx.MessageBox(f"Šablon nije sačuvan:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
+            return
+        wx.MessageBox(f"Šablon je sačuvan:\n{path}", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+
+    def on_import(self, _event) -> None:
+        with self.db.session() as s:
+            has_company = bool(list_companies(s))
+        if not has_company:
+            wx.MessageBox("Prvo dodajte firmu (Šifarnici → Firme).", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            return
+        with ImportDialog(self, self.db, self.current_company_id()) as dlg:
+            dlg.ShowModal()
+            imported = dlg.imported
+        if imported:
+            self.after_change([])
 
     def on_backup(self, _event) -> None:
         with wx.DirDialog(self, "Izaberite folder za rezervnu kopiju", style=wx.DD_DEFAULT_STYLE) as dlg:

@@ -31,3 +31,8 @@ def database_path() -> Path:
 def resource_dir() -> Path:
     """Folder paketa `dnevnik` (radi i u PyInstaller build-u)."""
     return Path(__file__).resolve().parent
+
+
+def icon_path() -> Path:
+    """Ikona prozora (više veličina u jednom .ico fajlu)."""
+    return resource_dir() / "resources" / "icon.ico"

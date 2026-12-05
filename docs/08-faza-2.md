@@ -9,8 +9,8 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
 |---|---|---|
 | 2a | Finansijska evidencija: fakture kurira za poštarinu, isplate otkupa, delimično fakturisanje i delimične isplate, statusi fakturisanja i isplate otkupa, istorija finansijskih izmena, filteri, pregledi, kolone, zbirovi | ✅ urađeno (lokalno) |
 | 2b | Statistika (dashboard): ukupno, isporučeno, čeka preuzimanje, poštarina/nefakturisano, otkup/isplaćeno/neisplaćeno; po firmi, godini, mesecu, kurirskoj službi, statusu; klik otvara filtriranu listu | ✅ urađeno (lokalno) |
-| 2c | PDF (izbor kolona, zaglavlje sa firmom, period, numeracija, statusi, zbirni finansijski pregled) i Excel (izvoz, šablon, uvoz sa pregledom, proverom grešaka i duplikata pre upisa; izvoz primalaca) | sledeće |
-| 2d | Backup i restore: vraćanje baze iz kopije (provera fajla, kopija trenutne baze pre zamene), automatska kopija pri zatvaranju prema podešavanju, evidencija kopija | čeka |
+| 2c | PDF (izbor kolona, zaglavlje sa firmom, period, numeracija, statusi, zbirni finansijski pregled) i Excel (izvoz, šablon, uvoz sa pregledom, proverom grešaka i duplikata pre upisa; izvoz primalaca) | ✅ urađeno (lokalno) |
+| 2d | Backup i restore: vraćanje baze iz kopije (provera fajla, kopija trenutne baze pre zamene), automatska kopija pri zatvaranju prema podešavanju, evidencija kopija | sledeće |
 
 ## 2a — Finansijska evidencija (urađeno)
 
@@ -85,4 +85,56 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
   (svaki red otvara tačno onoliko pošiljaka koliko piše u redu), prazna baza.
 - `tests/test_ui.py` (+1): prozor statistike, promena prikaza, otvaranje reda i zbirne vrednosti u glavnoj tabeli.
 - Ukupno **126 testova, svi prolaze**.
+
+## 2c — PDF, Excel, uvoz i ikona programa (urađeno)
+
+### PDF i Excel izveštaj
+- Pre izvoza se bira koje kolone ulaze u izveštaj (ponuđene su kolone vidljive u tabeli; dugmad „Sve“ i „Nijedna“).
+  Na raspolaganju su sve kolone tabele, uključujući statuse preuzimanja, isporuke, fakturisanja i isplate otkupa.
+- PDF: A4 položeno, zaglavlje (naslov, firma, period, vreme izrade), podnožje sa firmom i brojem strane, kolone se
+  srazmerno uklapaju u širinu strane (sa mnogo kolona manja slova), nazivi kolona se prelamaju.
+- Na kraju PDF-a i Excel-a je **zbirni finansijski pregled**: broj pošiljaka; poštarina koju plaća pošiljalac,
+  od toga fakturisano i nefakturisano; poštarina koju plaća primalac (kada je poznata); ukupan otkup, od toga
+  isplaćeno i neisplaćeno. Poštarina i otkup se ne sabiraju.
+- Excel: datumi su Excel datumi, iznosi su brojevi sa formatom (mogu se sabirati); zaglavlje tabele je zaključano.
+- Godišnja evidencija: filter „Godina“ + izvoz.
+
+### Izvoz primalaca
+- Izveštaji → „Izvoz primalaca u Excel…“: svi primaoci sa svim podacima, brojem pošiljaka i datumom poslednje pošiljke.
+
+### Uvoz pošiljaka iz Excel-a
+- Datoteka → „Uvoz pošiljaka iz Excel-a…“ → „Izaberi fajl…“. Program prvo prikazuje **pregled svakog reda**:
+  Novo (zeleno), Izmena (plavo), Duplikat (žuto), Greška (crveno, sa razlogom). **Ništa se ne upisuje** dok se
+  ne klikne „Uvezi“ i potvrdi broj novih i izmenjenih pošiljaka.
+- **Prepoznavanje kolona** po nazivu (bez obzira na redosled, velika/mala slova i kvačice), u prvih 30 redova; radi i sa
+  fajlom iz Excel izvoza programa. Obavezne kolone: Datum slanja, Kurir, Primalac. Firma se uzima iz kolone „Firma“
+  ili iz firme izabrane u prozoru uvoza. Kolone koje program ne poznaje se navode i ne uvoze.
+- **Provera podataka:** ista pravila kao forma (datum, iznosi, poštarina obavezna kada plaća pošiljalac, broj
+  pošiljke prema pravilima kurira, arhivirana firma), plus postojanje firme i kurira, vrednosti za platioca i isporuku.
+- **Duplikati:** isti kurir i broj pošiljke kao postojeća pošiljka ili raniji red u fajlu; bez broja pošiljke — ista
+  firma, kurir, datum, primalac, poštarina i otkup. Duplikati se preskaču.
+- **Ažuriranje uz kontrolu:** samo ako se uključi „Izmeni postojeće pošiljke (isti kurir i broj pošiljke)“; menjaju se
+  samo kolone koje postoje u fajlu; promene statusa se upisuju u istoriju sa izvorom „Uvoz iz Excel-a“; finansijska
+  pravila važe (npr. poštarina ne može ispod fakturisanog).
+- **Sve ili ništa:** svi redovi se upisuju u jednoj transakciji; ako bilo koji red ne prođe, ništa se ne upisuje.
+- **Šablon:** Izveštaji → „Šablon za uvoz pošiljaka…“: list „Pošiljke“ sa nazivima kolona (bez primera podataka) i list
+  „Uputstvo“ sa opisom kolona i spiskom firmi i kurirskih službi iz programa.
+- Iznosi iz Excel ćelija sa brojem se pretvaraju u Decimal preko teksta (nikad kao float).
+
+### Ikona programa
+- Iz slike vlasnika (`packaging/icons/izvor-ikone.png`) napravljene su ikone: Windows `.ico` (16–256 px, za `.exe`),
+  macOS `.icns` (za `.app`) i ikona prozora (`src/dnevnik/resources/icon.ico`). Bela pozadina oko zaobljenog
+  kvadrata je providna. Ikone se ponovo prave skriptom `packaging/make_icons.py` (Pillow, koji već dolazi sa
+  ReportLab-om — nije nova zavisnost).
+- Lokalni macOS build: `.app` ima ikonu, dijagnostika iz zapakovane aplikacije prošla. Windows `.exe` sa ikonom
+  pravi GitHub build (nije još pokrenut).
+
+### Testovi
+- `tests/test_import.py` (7): pregled i uvoz (prepoznavanje zaglavlja, greške, duplikati u fajlu, firma iz prozora),
+  izmena postojećih samo kada je izabrano, duplikat bez broja, sve-ili-ništa, pogrešni fajlovi, ponovni uvoz
+  fajla iz izvoza programa, šablon.
+- `tests/test_exports_backup.py` (+3): izabrane kolone u Excel-u, PDF sa svim kolonama, izvoz primalaca; Excel izvoz
+  proverava statuse i zbirni pregled.
+- `tests/test_ui.py` (+3): izbor kolona i izveštaj, prozor uvoza (pregled, uvoz, posle uvoza duplikati), ikona.
+- Ukupno **139 testova, svi prolaze**. Pregledani su prva strana PDF-a i prozor uvoza (i u tamnom režimu).
 

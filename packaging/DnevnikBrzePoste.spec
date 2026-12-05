@@ -12,12 +12,16 @@ SRC = ROOT / "src"
 a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
     pathex=[str(SRC)],
-    datas=[(str(SRC / "dnevnik" / "migrations"), "dnevnik/migrations")],
+    datas=[
+        (str(SRC / "dnevnik" / "migrations"), "dnevnik/migrations"),
+        (str(SRC / "dnevnik" / "resources"), "dnevnik/resources"),  # ikona prozora
+    ],
     hiddenimports=["dnevnik.diagnostics", "sqlalchemy.dialects.sqlite", "logging.config"],
     excludes=["tkinter", "pytest"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
+ICONS = ROOT / "packaging" / "icons"  # pravi ih packaging/make_icons.py iz izvor-ikone.png
 
 if sys.platform == "win32":
     # Jedan fajl: pri pokretanju se raspakuje u privremeni folder i po izlasku briše.
@@ -30,6 +34,7 @@ if sys.platform == "win32":
         name="DnevnikBrzePoste",
         console=False,  # klasična aplikacija, bez konzolnog prozora
         upx=False,
+        icon=str(ICONS / "DnevnikBrzePoste.ico"),
     )
 else:
     exe = EXE(
@@ -46,5 +51,6 @@ else:
         coll,
         name="DnevnikBrzePoste.app",
         bundle_identifier="rs.dnevnikbrzeposte.app",
+        icon=str(ICONS / "DnevnikBrzePoste.icns"),
         info_plist={"CFBundleDisplayName": "Dnevnik brze pošte", "NSHighResolutionCapable": True},
     )

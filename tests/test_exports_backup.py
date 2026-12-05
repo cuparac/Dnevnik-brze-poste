@@ -51,11 +51,40 @@ def test_excel_export(tmp_path, filled):
     path = export_xlsx(rows, t, INFO, tmp_path / "izvoz.xlsx")
     ws = load_workbook(path).active
     assert ws["A1"].value == "Pregled pošiljaka"
-    assert ws.cell(row=5, column=1).value == "Rb."
-    assert ws.cell(row=6, column=5).value.startswith("Đorđe Čavić")
-    assert ws.cell(row=6, column=9).value == 350
-    assert ws.cell(row=6, column=9).number_format == "#,##0.00"
+    header = [c.value for c in ws[5]]
+    assert header[0] == "Rb." and "Fakturisanje" in header and "Isplata otkupa" in header
+    assert ws.cell(row=6, column=header.index("Primalac") + 1).value.startswith("Đorđe Čavić")
+    postage = ws.cell(row=6, column=header.index("Poštarina") + 1)
+    assert postage.value == 350 and postage.number_format == "#,##0.00"
+    assert ws.cell(row=6, column=header.index("Fakturisanje") + 1).value == "Nije fakturisano"
     assert ws.max_row >= 5 + 120
+    labels = [ws.cell(row=r, column=1).value for r in range(1, ws.max_row + 1)]
+    assert "Zbirni finansijski pregled" in labels and "— nefakturisano" in labels
+
+
+def test_excel_export_chosen_columns(tmp_path, filled):
+    rows, t = filled
+    path = export_xlsx(rows, t, INFO, tmp_path / "izbor.xlsx", columns=["recipient_name", "cod_amount"])
+    ws = load_workbook(path).active
+    assert [c.value for c in ws[5] if c.value] == ["Rb.", "Primalac", "Otkup"]
+
+
+def test_pdf_export_many_columns(tmp_path, filled):
+    from dnevnik.services.exports import REPORT_COLUMNS
+
+    rows, t = filled
+    path = export_pdf(rows[:10], t, INFO, tmp_path / "sve.pdf", columns=[c.key for c in REPORT_COLUMNS])
+    assert path.read_bytes().startswith(b"%PDF")
+
+
+def test_recipients_export(tmp_path, session, filled):
+    from dnevnik.services.exports import export_recipients_xlsx
+
+    count = export_recipients_xlsx(session, tmp_path / "primaoci.xlsx")
+    ws = load_workbook(tmp_path / "primaoci.xlsx").active
+    assert count == 120 and ws.max_row == 121
+    assert ws["A1"].value == "Ime i prezime / naziv"
+    assert ws["J2"].value == 1  # broj pošiljaka
 
 
 def test_backup_creates_valid_copy(db, filled, tmp_path):
