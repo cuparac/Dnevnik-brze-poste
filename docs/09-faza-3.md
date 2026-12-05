@@ -133,6 +133,30 @@ status i upiše ga u programu — sa pregledom svih označenih pošiljaka redom 
    „Provera statusa kod kurira“.
 4. Pošiljka bez broja ili kurir „Ostalo“: poruka umesto otvaranja stranice.
 
+## 6. Ispravka 0.3.1 — greška clipboard-a u prozoru provere (korak 3)
+
+**Prijava vlasnika (v0.3.0, Windows 10 32-bit, virtuelna mašina):** koraci 1, 2 i 4 prošli. U koraku 3, pri otvaranju
+prozora „Provera statusa kod kurira“ i posle „Upiši i sledeća“, pojavljuje se greška „Failed to put data on the
+clipboard (error -2147221040: OpenClipboard Failed)“; posle „OK“ program nastavlja. Dijagnostika prošla
+(`docs/rezultati/dijagnostika-windows10-32bit-v0.3.0.txt`).
+
+**Uzrok:** prozor je broj pošiljke kopirao **dvaput zaredom** — `select()` označava red u spisku, a to šalje događaj
+izbora koji je ponovo pozivao `select()`. Na Windows-u clipboard posle upisa kratko drži drugi program (u virtuelnoj
+mašini deljenje clipboard-a sa računarom domaćinom), pa drugi pokušaj ne uspeva, a wx tada prikazuje prozor sa
+greškom. Upis statusa nije zavisio od clipboard-a: status se upisivao pre prelaska na sledeću pošiljku.
+
+**Ispravka (`ui/status_check.py`, `ui/main_window.py`):**
+- Broj se kopira **jednom** po pošiljci (događaj izbora se zanemaruje kada je red već izabran).
+- Kopiranje pokušava do 5 puta (60 ms razmaka) ako je clipboard zauzet; wx poruke o grešci su isključene.
+- Ako clipboard ostane zauzet: bez prozora sa greškom — u prozoru provere i u statusnoj traci piše „Clipboard je
+  zauzet, broj nije kopiran — prepišite ga ručno: …“; stranica se ipak otvara, upis radi.
+- Isto važi i za „Kopiraj broj pošiljke“ u glavnom prozoru.
+
+**Testovi (+3, ukupno 176):** jedno kopiranje po pošiljci (pri otvaranju, posle „Upiši i sledeća“, klik na red);
+zauzet clipboard — ponovni pokušaji i isključene wx poruke; trajno zauzet clipboard — poruka sa brojem, bez prozora
+sa greškom, stranica se otvara, upis radi. Proba je pokazala dvostruko kopiranje u 0.3.0 i jedno posle ispravke.
+Lokalni macOS build i dijagnostika prošli.
+
 ## Izvori
 
 - Pošta Srbije, WSP WebAPI: https://www.posta.rs/wsp-help/uvod/uvod.aspx,

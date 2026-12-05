@@ -944,3 +944,81 @@ def test_courier_dialog_tracking_page_field(frame, db, no_dialogs):
     edit.tracking_url.SetValue("kurir.rs")
     assert not edit.save()
     edit.Destroy()
+
+
+class _BusyClipboard:
+    """Clipboard koji je zauzet prvih `busy` pokušaja (kao kada ga drži drugi program na Windows-u)."""
+
+    def __init__(self, busy):
+        self.busy, self.opens, self.data, self.log_enabled = busy, 0, None, []
+
+    def Open(self):  # noqa: N802 - isti nazivi kao wx.Clipboard
+        self.opens += 1
+        return self.opens > self.busy
+
+    def SetData(self, obj):  # noqa: N802
+        self.log_enabled.append(wx.Log.IsEnabled())  # wx poruke o grešci moraju biti isključene
+        self.data = obj.GetText()
+        return True
+
+    def Flush(self):  # noqa: N802
+        return True
+
+    def Close(self):  # noqa: N802
+        pass
+
+
+def test_status_check_copies_number_once_per_shipment(frame, db, no_dialogs, monkeypatch):
+    """v0.3.0 je kopirao dvaput zaredom; na Windows-u je drugi pokušaj nalazio zauzet clipboard i javljao grešku."""
+    from dnevnik.ui import status_check as status_check_ui
+
+    _add_company(frame, db, "Firma U")
+    ids = [_add_shipment(frame, db, n, tracking=t) for n, t in [("Ana", "44444444"), ("Bojan", "55555555")]]
+    copies = []
+    real = status_check_ui.copy_to_clipboard
+    monkeypatch.setattr(status_check_ui, "copy_to_clipboard", lambda text: copies.append(text) or real(text))
+    dlg = status_check_ui.StatusCheckDialog(frame, db, ids)
+    assert copies == ["68800144444444"]
+    dlg.save_current()
+    assert copies == ["68800144444444", "68800155555555"]
+    dlg.list.Select(0)  # klik na red u spisku
+    assert copies[-1] == "68800144444444" and len(copies) == 3
+    dlg.Destroy()
+
+
+def test_busy_clipboard_is_retried_without_error(app, monkeypatch):
+    from dnevnik.ui import status_check as status_check_ui
+
+    monkeypatch.setattr(status_check_ui, "CLIPBOARD_WAIT_MS", 0)
+    clip = _BusyClipboard(busy=2)
+    monkeypatch.setattr(status_check_ui, "_clipboard", lambda: clip)
+    assert status_check_ui.copy_to_clipboard("688001")
+    assert clip.opens == 3 and clip.data == "688001" and clip.log_enabled == [False]
+    always = _BusyClipboard(busy=99)
+    monkeypatch.setattr(status_check_ui, "_clipboard", lambda: always)
+    assert not status_check_ui.copy_to_clipboard("688001")
+    assert always.opens == status_check_ui.CLIPBOARD_TRIES
+
+
+def test_status_check_with_busy_clipboard_shows_number_without_error(frame, db, no_dialogs, opened_pages,
+                                                                    monkeypatch):
+    from dnevnik.ui import status_check as status_check_ui
+
+    messages = []
+    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    monkeypatch.setattr(status_check_ui, "CLIPBOARD_WAIT_MS", 0)
+    monkeypatch.setattr(status_check_ui, "_clipboard", lambda: _BusyClipboard(busy=99))
+    _add_company(frame, db, "Firma V")
+    sid = _add_shipment(frame, db, "Ana", tracking="66666666")
+    dlg = status_check_ui.StatusCheckDialog(frame, db, [sid])
+    assert "prepišite ga ručno: 68800166666666" in dlg.hint.GetLabel()
+    assert dlg.open_page() and "ručno" in dlg.hint.GetLabel()  # stranica se ipak otvara
+    dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
+    assert dlg.save_current() == 1  # upis ne zavisi od clipboard-a
+    assert messages == []
+    dlg.Destroy()
+    frame.refresh()
+    frame.select_rows([0])
+    assert frame.open_tracking_page() and "ručno" in frame.status.GetStatusText(0)
+    assert frame.copy_tracking_numbers() == "" and "zauzet" in frame.status.GetStatusText(0)
+    assert messages == []

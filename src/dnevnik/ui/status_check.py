@@ -14,32 +14,57 @@ from dnevnik.db.session import Database
 from dnevnik.services.status_check import CheckItem, apply_check, check_items
 from dnevnik.ui.widgets import fit_to_screen
 
-# Zamenjivo u testovima (da se pregledač ne otvara).
+# Zamenjivo u testovima (da se pregledač ne otvara, odnosno da se simulira zauzet clipboard).
 launch_browser = wx.LaunchDefaultBrowser
+CLIPBOARD_TRIES = 5
+CLIPBOARD_WAIT_MS = 60
+
+
+def _clipboard() -> wx.Clipboard:
+    return wx.TheClipboard
 
 
 def copy_to_clipboard(text: str) -> bool:
-    if not wx.TheClipboard.Open():
-        return False
-    try:
-        return wx.TheClipboard.SetData(wx.TextDataObject(text))
-    finally:
-        wx.TheClipboard.Close()
+    """Kopira tekst; vraća False ako clipboard ostane zauzet.
+
+    Na Windows-u clipboard može kratko da drži drugi program (npr. deljenje clipboard-a virtuelne mašine ili
+    menadžer clipboard-a), pa se pokušava nekoliko puta. wx poruke o grešci se ne prikazuju (LogNull): umesto
+    prozora sa greškom korisnik dobija obaveštenje da broj kopira ručno (v0.3.0 je prikazivao grešku).
+    """
+    clip = _clipboard()
+    with wx.LogNull():
+        for attempt in range(CLIPBOARD_TRIES):
+            if attempt:
+                wx.MilliSleep(CLIPBOARD_WAIT_MS)
+            if not clip.Open():
+                continue
+            try:
+                if clip.SetData(wx.TextDataObject(text)):
+                    clip.Flush()  # tekst ostaje u clipboard-u i posle zatvaranja programa
+                    return True
+            finally:
+                clip.Close()
+    return False
 
 
-def open_tracking_page(parent: wx.Window, item: CheckItem) -> bool:
-    """Kopira broj pošiljke i otvara zvaničnu stranicu kurira; poruka ako nije moguće."""
+def copied_text(number: str, ok: bool) -> str:
+    if ok:
+        return f"Broj {number} je kopiran — nalepite ga na stranici kurira (Ctrl+V)."
+    return f"Clipboard je zauzet, broj nije kopiran — prepišite ga ručno: {number}"
+
+
+def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
+    """Kopira broj pošiljke i otvara zvaničnu stranicu kurira; vraća (otvorena, kopiran broj)."""
     problem = item.page_problem()
     if problem:
         wx.MessageBox(problem, "Stranica za praćenje", wx.OK | wx.ICON_INFORMATION, parent)
-        return False
-    copy_to_clipboard(item.page_number)
+        return False, False
+    copied = copy_to_clipboard(item.page_number)
     if not launch_browser(item.tracking_url):
         wx.MessageBox(f"Pregledač nije mogao da se otvori.\nAdresa: {item.tracking_url}\n"
-                      f"Broj pošiljke {item.page_number} je kopiran.", "Stranica za praćenje",
-                      wx.OK | wx.ICON_WARNING, parent)
-        return False
-    return True
+                      + copied_text(item.page_number, copied), "Stranica za praćenje", wx.OK | wx.ICON_WARNING, parent)
+        return False, copied
+    return True, copied
 
 
 COLUMNS = [("Datum slanja", 95), ("Primalac", 190), ("Kurir", 110), ("Broj pošiljke", 150),
@@ -61,7 +86,7 @@ class StatusCheckDialog(wx.Dialog):
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         for i, (label, width) in enumerate(COLUMNS):
             self.list.InsertColumn(i, label, width=self.FromDIP(width))
-        self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e: self.select(e.GetIndex()))
+        self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, self._on_list_select)
 
         box = wx.StaticBoxSizer(wx.VERTICAL, self, "Izabrana pošiljka")
         sb = box.GetStaticBox()
@@ -136,6 +161,12 @@ class StatusCheckDialog(wx.Dialog):
     def _update_info(self) -> None:
         self.info.SetLabel(f"Pošiljaka: {len(self.items)} | promenjeno: {len(set(self.changed_ids))}")
 
+    def _on_list_select(self, event: wx.ListEvent) -> None:
+        # select() i sam označava red u spisku, što šalje ovaj događaj; tada se ništa ne ponavlja
+        # (inače bi se broj kopirao dvaput zaredom — na Windows-u drugi put clipboard može biti zauzet).
+        if event.GetIndex() != self.index:
+            self.select(event.GetIndex())
+
     @property
     def current(self) -> CheckItem | None:
         return self.items[self.index] if 0 <= self.index < len(self.items) else None
@@ -157,15 +188,19 @@ class StatusCheckDialog(wx.Dialog):
         if problem:
             self.hint.SetLabel(problem)
         else:
-            copy_to_clipboard(item.page_number)
-            self.hint.SetLabel(f"Broj {item.page_number} je kopiran — nalepite ga na stranici kurira (Ctrl+V).")
+            self.hint.SetLabel(copied_text(item.page_number, copy_to_clipboard(item.page_number)))
         self.picked_up.SetValue(item.picked_up)
         self.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus(item.delivery_status)))
         self.Layout()
 
     # --- radnje -------------------------------------------------------------------
     def open_page(self) -> bool:
-        return bool(self.current) and open_tracking_page(self, self.current)
+        if self.current is None:
+            return False
+        opened, copied = open_tracking_page(self, self.current)
+        if opened:
+            self.hint.SetLabel(copied_text(self.current.page_number, copied))
+        return opened
 
     def next(self) -> None:
         if self.index + 1 < len(self.items):

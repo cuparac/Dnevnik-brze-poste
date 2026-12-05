@@ -679,9 +679,9 @@ class MainFrame(wx.Frame):
         if not text:
             wx.MessageBox("Označene pošiljke nemaju broj pošiljke.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return ""
-        if wx.TheClipboard.Open():
-            wx.TheClipboard.SetData(wx.TextDataObject(text))
-            wx.TheClipboard.Close()
+        if not status_check_ui.copy_to_clipboard(text):
+            self.status.SetStatusText("Clipboard je zauzet, broj nije kopiran — pokušajte ponovo.", 0)
+            return ""
         self.status.SetStatusText("Broj pošiljke je kopiran." if "\n" not in text else "Brojevi su kopirani.", 0)
         return text
 
@@ -695,11 +695,10 @@ class MainFrame(wx.Frame):
             items = check_items(s, ids)
         if not items:
             return False
-        if not status_check_ui.open_tracking_page(self, items[0]):
-            return False
-        self.status.SetStatusText(f"Broj {items[0].page_number} je kopiran — nalepite ga na stranici kurira (Ctrl+V).",
-                                  0)
-        return True
+        opened, copied = status_check_ui.open_tracking_page(self, items[0])
+        if opened:
+            self.status.SetStatusText(status_check_ui.copied_text(items[0].page_number, copied), 0)
+        return opened
 
     def on_status_check(self) -> list[int]:
         """Provera statusa označenih pošiljaka na stranicama kurira, jedna po jedna."""
