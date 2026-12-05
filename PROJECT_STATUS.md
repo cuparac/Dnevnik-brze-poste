@@ -24,7 +24,7 @@ Android i iOS nisu deo projekta.
 
 ## Trenutna faza: FAZA 1 — Osnovna aplikacija
 
-**Stanje: FAZA 1 implementirana (verzija 0.1.0, lokalno). 106 testova prolazi na macOS-u, dijagnostika i zapakovana macOS aplikacija rade. Nije još poslato na GitHub (čeka odobrenje za push), pa nema Windows build-a ni provere vlasnika na Windows 10 32-bit. Za kraj faze potrebni su GitHub build, provera vlasnika i njegova potvrda.**
+**Stanje: FAZA 1 implementirana i objavljena kao izdanje `v0.1.0` (pre-release). GitHub build: 106/106 testova i dijagnostika prošli na Windows x86 (32-bitni proces, 178 MB), Windows x64 (272 MB), macOS arm64 i Intel. Za kraj faze potrebni su provera vlasnika na Windows 10 32-bit i njegova potvrda.**
 
 FAZA 0 je završena 2026-12-05: test na stvarnom Windows 10 32-bit prošao (v0.0.1: dijagnostika sve OK, 173 MB; v0.0.2 vlasnik potvrdio da radi), wxPython odobren.
 
@@ -51,20 +51,21 @@ Sve iz FAZE 1 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaza, rezerv
 - `pytest`: **106 passed** (macOS arm64, Python 3.15.2).
 - Dijagnostika iz izvornog koda i iz zapakovane macOS aplikacije: sve provere prošle (memorija na Mac-u 523 MB, ranije 470 MB).
 - Zapakovana macOS aplikacija pokrenuta normalno: baza verzije `0003` napravljena.
-- Windows (0.1.0): nije testirano — čeka GitHub build i vlasnika.
+- GitHub Actions, izdanje `v0.1.0` (run 47548405745): 106/106 na sve 4 platforme; dijagnostika prošla: Windows x86 178 MB, x64 272 MB, macOS Intel 324 MB, arm64 364 MB. Windows anotacija sada tačno prikazuje broj testova.
+- Stvarni Windows 10 32-bit (0.1.0): čeka vlasnika.
 - Prethodno: v0.0.2 na GitHub-u — sve platforme prošle; v0.0.1 na stvarnom Windows 10 32-bit — dijagnostika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.0.1.txt`).
 
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera.
-2. Lokalni commit-i nisu poslati na GitHub (ispravka CI anotacije + FAZA 1). Push i eventualno izdanje `v0.1.0` samo uz odobrenje vlasnika.
+2. Izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.1.0 (`main` na 6adf37f).
 3. Dužina City Express broja (8 cifara posle početka) je iz primera u specifikaciji — vlasnik treba da potvrdi (menja se u Šifarnici → Kurirske službe).
 4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, redosled kolona se ne pamti, nema vraćanja obrisanih pošiljaka.
 5. Odstupanje od osnovnog modela u `docs/02-arhitektura.md` (odeljak 4a): umesto tabela RecipientAddress/RecipientPhone — dva telefona i adrese iz ranijih pošiljaka; broj pošiljke u jednoj koloni u obliku kurira.
 
 ## Sledeći koraci
 
-1. Vlasnik: odobrenje push-a i izdanja `v0.1.0`; zatim provera na Windows 10 32-bit po listi u `docs/07-rezultati-faze-1.md` i slanje `dijagnostika.txt`.
+1. Vlasnik: provera `v0.1.0` na Windows 10 32-bit po listi u `docs/07-rezultati-faze-1.md` i slanje `dijagnostika.txt`.
 2. Posle uspešne provere i potvrde vlasnika: kraj FAZE 1, odobrenje FAZE 2 (finansije, fakture, isplate otkupa, statistika, uvoz/izvoz, vraćanje kopije).
 
 ## Kako nastaviti u novoj sesiji

@@ -28,7 +28,8 @@ _Datum: 2026-12-05. Verzija 0.1.0. Razvojni računar: Mac Apple Silicon, Python 
 - **Nadogradnja stvarne baze** sa Windows testa (50.000 zapisa, verzija 0002 → 0003): 0,23 s, integritet u redu, svi zapisi povezani sa primaocima.
 - Pretraga u 50.000 zapisa: oko 0,1 s (Mac).
 - Prozori pregledani na ekranu (macOS): glavni prozor, forma sa predlozima primalaca i automatskim tačkama u datumu.
-- **Windows: nije još provereno** — GitHub build i provera vlasnika na Windows 10 32-bit.
+- **GitHub build (izdanje `v0.1.0`):** 106/106 testova i dijagnostika prošli na Windows x86 (32-bitni proces na 64-bitnom Windows-u, 178 MB), Windows x64 (272 MB), macOS Intel (324 MB) i macOS arm64 (364 MB).
+- **Stvarni Windows 10 32-bit:** čeka proveru vlasnika.
 
 ## Poznata ograničenja
 
