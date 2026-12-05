@@ -32,7 +32,7 @@ Glavni prozor, firme (aktivna firma, „Sve firme“, arhiviranje), primaoci sa 
 | Tabela: kvačica „Preuzeto“, izbor vidljivih kolona (pamti se), kopiranje broja, dvoklik = izmena, desni klik = meni | ✅ |
 | Datum: samo cifre → tačke same | ✅ |
 
-## FAZA 2 — Finansije i izveštaji (svi delovi urađeni lokalno; čeka GitHub build, Windows 32-bit proveru i potvrdu — `08-faza-2.md`)
+## FAZA 2 — Finansije i izveštaji ✅ ZAVRŠENA (2026-12-05, izdanje v0.2.2, potvrda vlasnika — `08-faza-2.md`)
 Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel izvoz i uvoz, backup i restore.
 
 | Deo | Stanje |
@@ -43,7 +43,7 @@ Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel iz
 | 2d Vraćanje baze iz kopije, automatska kopija, evidencija | ✅ |
 | 2e Vraćanje obrisanih pošiljaka, PDF fakture/isplate za štampu, pamćenje redosleda kolona | ✅ |
 
-## FAZA 3 — Kurirske integracije
+## FAZA 3 — Kurirske integracije (čeka odobrenje vlasnika)
 Okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; ručna i grupna provera na zahtev.
 
 ## FAZA 4 — Završetak

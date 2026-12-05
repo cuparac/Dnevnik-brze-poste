@@ -256,7 +256,7 @@ pomeranje, puštanje) i koje obrađuje sam wx Grid: prevlačenje premešta kolon
 ponovnog otvaranja; klik sortira i ne premešta. Test prevlačenja pada na kodu iz 0.2.1 (kolona ostaje na mestu), a
 prolazi posle ispravke. Ukupno **163 testa prolaze**. wx Grid je isti (generički) kod na Windows-u i macOS-u. GitHub izdanje `v0.2.2` (run 47576952449): 163/163 na sve 4 platforme, test prevlačenja prošao i na Windows x86 i x64.
 
-## Izveštaj o FAZI 2 (stanje 2026-12-05)
+## Izveštaj o FAZI 2 — FAZA 2 ZAVRŠENA (2026-12-05, potvrda vlasnika na v0.2.2)
 
 **Urađeno:** finansijska evidencija (fakture, isplate otkupa, delimično, statusi, istorija), statistika sa otvaranjem
 filtrirane liste, PDF/Excel sa izborom kolona i zbirnim finansijskim pregledom, uvoz iz Excel-a sa pregledom,
@@ -271,14 +271,20 @@ macOS Intel i arm64; dijagnostika prošla svuda (Windows x86, 32-bitni proces: 1
 Dopune 2e (po zahtevu vlasnika): vraćanje obrisanih pošiljaka, PDF fakture i isplate za štampu, pamćenje redosleda
 kolona; City Express dužina (8 cifara) potvrđena.
 
+**Ispravke posle provere vlasnika:** 0.2.1 — numpy isključen iz paketa (0.2.0 se nije pokretao na procesoru bez
+SSE4.2); 0.2.2 — prevlačenje zaglavlja kolone (korak 9). Završno: 163 testa, GitHub izdanje `v0.2.2` (run
+47576952449) uspešno na sve 4 platforme.
+
+**Provera vlasnika (Windows 10 32-bit, virtuelna mašina bez SSE4.1/SSE4.2):** v0.2.1 — koraci 1–8, 10 i 11 rade,
+dijagnostika prošla (179 MB); v0.2.2 — korak 9 radi. **Vlasnik je potvrdio kraj FAZE 2 (2026-12-05).**
+
 **Poznata ograničenja:**
-1. Memorija dijagnostike na Mac-u ~560 MB (dve nove kolone); na Windows 10 32-bit je u 0.1.0 bilo 177 MB — stvarni broj
-   daje sledeća Windows dijagnostika.
+1. Memorija dijagnostike na Windows 10 32-bit 179 MB (macOS veće, zbog drugačijeg merenja i 64-bitnog procesa).
 2. Širina kolona u tabeli se ne pamti (pamte se vidljivost i redosled).
 
-**Za kraj faze:** provera vlasnika na Windows 10 32-bit (lista ispod) i potvrda vlasnika.
+**Sledeće:** FAZA 3 (kurirske integracije) — počinje tek posle odobrenja vlasnika.
 
-### Provera za vlasnika (Windows 10 32-bit, verzija 0.2.1 — 0.2.0 se ne pokreće na starijim procesorima)
+### Provera za vlasnika (Windows 10 32-bit; prošlo na v0.2.1, korak 9 na v0.2.2)
 1. Pokrenuti novi `.exe` — postojeća baza se nadograđuje sama; ikona programa u naslovnoj traci i na traci zadataka.
 2. Označiti dve pošiljke istog kurira → „Fakturiši…“ → broj fakture, smanjiti iznos jedne → Sačuvaj; kolona
    „Fakturisanje“: Fakturisano / Delimično fakturisano. Isto za „Isplata otkupa…“.

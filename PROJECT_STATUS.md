@@ -22,9 +22,9 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 2 — Finansije i izveštaji (izdanje v0.2.2; čeka se provera koraka 9 kod vlasnika)
+## Trenutna faza: FAZA 2 ZAVRŠENA — FAZA 3 (kurirske integracije) čeka odobrenje vlasnika
 
-**Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2: svi delovi (2a–2e) urađeni i objavljeni kao izdanje `v0.2.0`** (GitHub build uspešan na sve 4 platforme). **v0.2.0 se ruši pri pokretanju na vlasnikovom Windows 10 32-bit** (numpy u paketu traži procesor sa SSE4.2); ispravka **v0.2.1 objavljena** (numpy isključen iz paketa; GitHub build uspešan na sve 4 platforme). Za kraj faze: provera vlasnika na Windows 10 32-bit i potvrda. Izveštaj: kraj `docs/08-faza-2.md`. Plan i detalji: `docs/08-faza-2.md`.
+**FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`). **FAZA 2 završena 2026-12-05** uz potvrdu vlasnika: delovi 2a–2e objavljeni u `v0.2.0`; ispravke posle provere vlasnika: `v0.2.1` (numpy isključen iz paketa — 0.2.0 se nije pokretao na procesoru bez SSE4.2) i `v0.2.2` (prevlačenje zaglavlja kolone). Provera na Windows 10 32-bit (virtuelna mašina bez SSE4.1/SSE4.2): svih 11 koraka prošlo, dijagnostika 179 MB. Izveštaj: kraj `docs/08-faza-2.md`.
 
 FAZA 2 po delovima:
 - **2a ✅** Fakture kurira za poštarinu i isplate otkupa: jedna faktura/isplata za više pošiljaka (ista firma i kurir), delimično fakturisanje i delimične isplate, statusi „Fakturisanje“ i „Isplata otkupa“ (računaju se iz stavki), istorija finansijskih izmena, spiskovi sa izmenom i brisanjem, kolone, filteri, pregledi „Nisu fakturisane“ i „Otkupi nisu isplaćeni“, zbirovi u statusnoj traci. Migracija `0005`.
@@ -61,7 +61,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Otvoreni problemi / blokeri
 
-1. Nema blokera. v0.2.0 se nije pokretao na procesorima bez SSE4.2 — ispravljeno u v0.2.1 i potvrđeno kod vlasnika. Prevlačenje kolona nije radilo — ispravljeno u v0.2.2, čeka potvrdu vlasnika.
+1. Nema blokera. v0.2.0 se nije pokretao na procesorima bez SSE4.2 — ispravljeno u v0.2.1 i potvrđeno kod vlasnika. Prevlačenje kolona nije radilo — ispravljeno u v0.2.2 i potvrđeno kod vlasnika.
 2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.2.2 (`main` na 5e31ae8). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
 3. City Express: 8 cifara posle početka — vlasnik potvrdio (2026-12-05).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
@@ -70,8 +70,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Vlasnik: korak 9 na v0.2.2 (prevući zaglavlje „Primalac“, zatvoriti i ponovo pokrenuti program — redosled ostaje; klik na zaglavlje i dalje sortira).
-2. Posle potvrde vlasnika: kraj FAZE 2 i odobrenje FAZE 3 (kurirske integracije).
+1. Odobrenje vlasnika za FAZU 3 (kurirske integracije): okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; provera statusa samo na zahtev korisnika (`AGENTS.md`, pravilo 16). Pre rada utvrditi koji kuriri imaju zvaničnu, dokumentovanu integraciju.
 
 ## Kako nastaviti u novoj sesiji
 
@@ -98,3 +97,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-05 (13):** Vlasnik prijavio pad v0.2.0 pri pokretanju na Windows 10 32-bit (numpy 2.x traži SSE4.2). Ispravka 0.2.1: numpy isključen iz paketa, provera u dijagnostici, podaci o sistemu pre učitavanja biblioteka, 6 testova; 162 testa prolaze, lokalni build proveren. Vlasnik odobrio slanje: `v0.2.1` poslata i tagovana; GitHub build 162/162 na sve 4 platforme, dijagnostika x86 178 MB. Čeka se provera na vlasnikovoj virtuelnoj mašini (Windows 10 32-bit bez SSE4.2).
 - **2026-12-05 (14):** Vlasnik proverio v0.2.1 na Windows 10 32-bit (VM, bez SSE4.1/4.2): pokreće se, svi koraci osim 9 rade, dijagnostika prošla (179 MB). Korak 9: kolona nije htela da se pomeri.
 - **2026-12-05 (15):** Uzrok koraka 9: obrađen pritisak na zaglavlje (sortiranje) sprečavao je wx Grid da započne prevlačenje. Ispravka 0.2.2: sortiranje pri puštanju dugmeta ako kolona nije premeštena; testovi sa pravim događajima miša (pada na starom kodu). 163 testa prolaze. Vlasnik odobrio slanje: `v0.2.2` poslata i tagovana; GitHub build 163/163 na sve 4 platforme (test prevlačenja prošao i na Windows-u). Čeka se provera koraka 9 kod vlasnika.
+- **2026-12-05 (16):** Vlasnik potvrdio da korak 9 radi na v0.2.2 — **FAZA 2 završena**. FAZA 3 čeka odobrenje.
