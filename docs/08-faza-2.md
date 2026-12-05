@@ -234,7 +234,7 @@ greška je pad numpy-ja pri učitavanju openpyxl-a; sve ostale provere su prošl
 Excel, kopija, glavni prozor), memorija 175 MB. Test je rađen na novoj virtuelnoj mašini (Windows 10 32-bit) čiji procesor nema SSE4.2; vlasnik 32-bitne testove trenutno radi na virtuelnim mašinama koje se menjaju, pa se vremena ne porede sa ranijim testovima na drugim mašinama.
 
 **Provera:** 162 testa prolaze; lokalni macOS build — u paketu nema numpy fajlova, dijagnostika zapakovanog programa
-prošla (sve provere, uključujući novu). GitHub izdanje `v0.2.1` (run 47573148377): 162/162 i dijagnostika uspešni na sve 4 platforme. Stvarna potvrda: pokretanje 0.2.1 na vlasnikovom Windows 10 32-bit.
+prošla (sve provere, uključujući novu). GitHub izdanje `v0.2.1` (run 47573148377): 162/162 i dijagnostika uspešni na sve 4 platforme. Vlasnik, Windows 10 32-bit (virtuelna mašina, procesor: SSE2 i SSE3 da, SSE4.1/SSE4.2/AVX ne): 0.2.1 se pokreće, koraci 1–8, 10 i 11 rade, dijagnostika sve provere prošle, 179 MB (`docs/rezultati/dijagnostika-windows10-32bit-v0.2.1.txt`). Korak 9 nije proban.
 
 ## Izveštaj o FAZI 2 (stanje 2026-12-05)
 

@@ -22,7 +22,7 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 2 — Finansije i izveštaji (izdanje v0.2.1, čeka proveru vlasnika)
+## Trenutna faza: FAZA 2 — Finansije i izveštaji (v0.2.1 provereno na Windows 10 32-bit; otvoren korak 9)
 
 **Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2: svi delovi (2a–2e) urađeni i objavljeni kao izdanje `v0.2.0`** (GitHub build uspešan na sve 4 platforme). **v0.2.0 se ruši pri pokretanju na vlasnikovom Windows 10 32-bit** (numpy u paketu traži procesor sa SSE4.2); ispravka **v0.2.1 objavljena** (numpy isključen iz paketa; GitHub build uspešan na sve 4 platforme). Za kraj faze: provera vlasnika na Windows 10 32-bit i potvrda. Izveštaj: kraj `docs/08-faza-2.md`. Plan i detalji: `docs/08-faza-2.md`.
 
@@ -43,6 +43,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Testovi
 
+- **Vlasnik, v0.2.1 na Windows 10 32-bit (virtuelna mašina, procesor bez SSE4.1/SSE4.2):** program se pokreće; koraci 1–8, 10 i 11 rade; dijagnostika sve provere prošle, 179 MB (`docs/rezultati/dijagnostika-windows10-32bit-v0.2.1.txt`). **Korak 9 (prevlačenje kolone i pamćenje redosleda) vlasnik nije uspeo da proba** — razlog se utvrđuje.
 - GitHub Actions, izdanje `v0.2.1` (run 47573148377): 162/162 na sve 4 platforme; dijagnostika prošla svuda, uključujući „Paket bez numpy“: Windows x86 (32-bitni proces) 178 MB, x64 271 MB, macOS Intel 321 MB, arm64 349 MB.
 - Dijagnostika vlasnika sa v0.2.0 (Windows 10 32-bit): jedina greška pad numpy-ja; ostalo prošlo, 175 MB. Nova virtuelna mašina (procesor bez SSE4.2); vremena se ne porede sa testovima na ranijim mašinama.
 - Ispravka 0.2.1: `pytest` **162 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
@@ -68,7 +69,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Vlasnik: provera `v0.2.1` na Windows 10 32-bit po listi (11 koraka) na kraju `docs/08-faza-2.md` i slanje `dijagnostika.txt`.
+1. Korak 9 (prevlačenje zaglavlja kolone, redosled posle ponovnog pokretanja): utvrditi zašto nije mogao da se proba i proveriti ga. Ostali koraci i dijagnostika v0.2.1 prošli.
 2. Posle potvrde vlasnika: kraj FAZE 2 i odobrenje FAZE 3 (kurirske integracije).
 
 ## Kako nastaviti u novoj sesiji
@@ -94,3 +95,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-05 (11):** Po zahtevu vlasnika pre izdanja (2e): vraćanje obrisanih pošiljaka, PDF fakture/isplate za štampu, pamćenje redosleda kolona; City Express 8 cifara potvrđeno. 156 testova prolaze. Lokalni commit; čeka se odobrenje za push i `v0.2.0`.
 - **2026-12-05 (12):** Vlasnik odobrio slanje: verzija 0.2.0 poslata i tagovana; GitHub build 156/156 na sve 4 platforme (Windows x86 180 MB). Čeka se provera na Windows 10 32-bit i potvrda kraja FAZE 2.
 - **2026-12-05 (13):** Vlasnik prijavio pad v0.2.0 pri pokretanju na Windows 10 32-bit (numpy 2.x traži SSE4.2). Ispravka 0.2.1: numpy isključen iz paketa, provera u dijagnostici, podaci o sistemu pre učitavanja biblioteka, 6 testova; 162 testa prolaze, lokalni build proveren. Vlasnik odobrio slanje: `v0.2.1` poslata i tagovana; GitHub build 162/162 na sve 4 platforme, dijagnostika x86 178 MB. Čeka se provera na vlasnikovoj virtuelnoj mašini (Windows 10 32-bit bez SSE4.2).
+- **2026-12-05 (14):** Vlasnik proverio v0.2.1 na Windows 10 32-bit (VM, bez SSE4.1/4.2): pokreće se, svi koraci osim 9 rade, dijagnostika prošla (179 MB). Korak 9 nije uspeo da proba — otvoreno.
