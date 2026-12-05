@@ -13,6 +13,10 @@ from dnevnik.ui.main_window import MainFrame  # noqa: E402
 def app():
     a = wx.App.Get() or wx.App(False)
     yield a
+    # Zatvori preostale prozore da Windows ne javlja „Class still has open windows“ pri izlasku.
+    for w in wx.GetTopLevelWindows():
+        w.Destroy()
+    wx.SafeYield()
 
 
 @pytest.fixture

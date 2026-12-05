@@ -24,7 +24,7 @@ Android i iOS nisu deo projekta.
 
 ## Trenutna faza: FAZA 0 — Tehnička provera
 
-**Stanje: test na stvarnom Windows 10 32-bit PROŠAO (v0.0.1, dijagnostika sve OK, 173 MB). Dve primedbe vlasnika (format datuma, City Express broj) ispravljene u 0.0.2 (lokalno, nije poslato na GitHub). Čeka se odobrenje wxPython-a i prelaska na FAZU 1.**
+**Stanje: test na stvarnom Windows 10 32-bit PROŠAO (v0.0.1, dijagnostika sve OK, 173 MB). Dve primedbe vlasnika (format datuma, City Express broj) ispravljene u 0.0.2 i objavljene kao izdanje `v0.0.2`. Čeka se odobrenje wxPython-a i prelaska na FAZU 1.**
 
 Završeno:
 - Provera 32-bitnih Windows paketa za sve zavisnosti, uključujući stvarno razrešavanje preko `pip download --platform win32 --python-version 3.15` (sve uspešno).
@@ -37,7 +37,7 @@ Završeno:
 - Dokumentacija: `docs/04-protokol-testa-windows.md` (šta vlasnik testira) i `docs/05-rezultati-faze-0.md` (rezultati, ispravljeni problemi, ograničenja). `README.md` napisan.
 
 Nije urađeno:
-- Verzija 0.0.2 još nije prošla GitHub build (čeka odobrenje za push) ni ponovno isprobavanje na Windows 10 32-bit.
+- Verzija 0.0.2 još nije isprobana na stvarnom Windows 10 32-bit (GitHub build je prošao).
 
 ## Implementirane funkcionalnosti (prototip, nije puna aplikacija)
 
@@ -57,13 +57,14 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera. FAZA 0 čeka odluku vlasnika: odobrenje wxPython-a kao konačne tehnologije i prelaska na FAZU 1.
-2. Verzija 0.0.2 (datum, City Express) je samo lokalno: push na GitHub i eventualno izdanje `v0.0.2` uz odobrenje vlasnika; zatim kratka provera na Windows 10 32-bit.
+2. Vlasnik treba da proveri 0.0.2 (datum, City Express) na Windows 10 32-bit.
+5. Lokalni commit (nije poslat): workflow pogrešno prikazivao wx upozorenje „Class still has open windows“ umesto broja testova u Windows anotaciji; ispravljen filter i zatvaranje prozora posle UI testova. Provera tek na sledećem GitHub build-u.
 3. Ograničenja iz `docs/05-rezultati-faze-0.md`: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi; snimak prozora u dijagnostici na Windows-u ispada prazan (ograničenje snimanja, ne programa).
 4. Nepoznato: ukupna dužina City Express broja — zato se proverava samo početak.
 
 ## Sledeći koraci
 
-1. Vlasnik: odobrenje push-a 0.0.2 (i izdanja `v0.0.2`), pa provera datuma i City Express broja na Windows-u.
+1. Vlasnik: provera datuma i City Express broja u `v0.0.2` na Windows-u (https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.2).
 2. Vlasnik: odobrenje wxPython 4.3.2 + Python 3.15 i prelaska na FAZU 1.
 3. FAZA 1 (posle odobrenja): po `docs/03-plan-razvoja.md`.
 
@@ -72,7 +73,7 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 - Okruženje: `.venv` (Python 3.15, arm64) i `build/venv-x86_64` (Rosetta). Testovi: `.venv/bin/python -m pytest -q`.
 - Pokretanje: `PYTHONPATH=src .venv/bin/python -m dnevnik`. Dijagnostika: `... -m dnevnik --dijagnostika <folder>`.
 - Build-ovi su u `build/` (ne čuvaju se u Git-u).
-- GitHub: `main` u `cuparac/Dnevnik-brze-poste` je na bd5208a. **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
+- GitHub: `main` u `cuparac/Dnevnik-brze-poste` je na 2345188; **izdanje `v0.0.2`** (run 47545061653: svi poslovi uspešni, macOS 75/75, Windows testovi prošli jer build skripta inače prekida build; dijagnostika x86 176 MB, x64 265 MB). Ranije: **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
 - GitHub Actions (`.github/workflows/build.yml`, `docs/06-github-build-i-verzije.md`): build za Windows x86/x64 i macOS arm64/x64 na svaki push; tag `v0.x.y` pravi pre-release. Vlasnik je 2026-12-05 tražio v0 izdanja dok projekat ne bude kompletan.
 
 ## Istorija sesija
