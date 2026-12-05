@@ -16,3 +16,5 @@
 | 2026-12-05 | PySide6 isključen: nijedna verzija nema Windows 32-bit paket. **Predlog: wxPython 4.3.2 + Python 3.15**, rezerva Tkinter | `docs/01-izbor-gui-frameworka.md`; čeka test prototipa i odobrenje |
 | 2026-12-05 | **wxPython 4.3.2 + Python 3.15 odobreni kao konačna tehnologija; FAZA 0 završena; odobren početak FAZE 1** | Vlasnik, posle provere v0.0.2 na Windows 10 32-bit |
 | 2026-12-05 | Datum: korisnik može da kuca samo cifre, program sam dodaje tačke (05122026 → 05.12.2026.) | Vlasnik |
+| 2026-12-05 | Prozori menjaju veličinu i prilagođavaju se ekranu (nema fiksnih veličina); duge forme se skroluju | Vlasnik pitao zbog manjih monitora; `docs/07-rezultati-faze-1.md` |
+| 2026-12-05 | Kod kurira se upisuje **primer broja** (samo pomoć pri unosu). Pravila se uvode samo ako ih kurir zvanično objavljuje: Post Express mora početi sa `PE`; za BEX, D Express i AKS nema objavljenog pravila | Vlasnik tražio oblike brojeva; izvori u `docs/07-rezultati-faze-1.md` |

@@ -29,7 +29,7 @@ from dnevnik.services.recipients import (
 )
 from dnevnik.services.shipments import ShipmentInput, create_shipment, update_shipment
 from dnevnik.services.tracking import compact, format_digit_count
-from dnevnik.ui.widgets import DateField, SuggestionPopup, date_row
+from dnevnik.ui.widgets import DateField, SuggestionPopup, date_row, screen_area
 
 
 def show_errors(parent: wx.Window, errors: list[str]) -> None:
@@ -58,7 +58,9 @@ class _FormDialog(wx.Dialog):
 
     def __init__(self, parent, title: str):
         super().__init__(parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        self.panel = wx.Panel(self)
+        # Polja su u delu koji se pomera (skroluje) ako forma ne staje na manji ekran; dugmad su uvek vidljiva.
+        self.panel = wx.ScrolledWindow(self, style=wx.VSCROLL)
+        self.panel.SetScrollRate(0, 12)
         self.form = wx.FlexGridSizer(cols=2, vgap=8, hgap=12)
         self.form.AddGrowableCol(1, 1)
         self._fields: list[wx.Window] = []
@@ -77,23 +79,32 @@ class _FormDialog(wx.Dialog):
 
     def finish_layout(self, ok_label: str, width: int = 480) -> None:
         buttons = wx.StdDialogButtonSizer()
-        self.ok_button = wx.Button(self.panel, wx.ID_OK, ok_label)
+        self.ok_button = wx.Button(self, wx.ID_OK, ok_label)
         self.ok_button.SetDefault()
         buttons.AddButton(self.ok_button)
-        cancel = wx.Button(self.panel, wx.ID_CANCEL, "Otkaži")
+        cancel = wx.Button(self, wx.ID_CANCEL, "Otkaži")
         buttons.AddButton(cancel)
         buttons.Realize()
         self.ok_button.Bind(wx.EVT_BUTTON, self._on_ok)
         cancel.Bind(wx.EVT_BUTTON, lambda e: self.cancel())
         outer = wx.BoxSizer(wx.VERTICAL)
         outer.Add(self.form, 1, wx.EXPAND | wx.ALL, 16)
-        outer.Add(buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 16)
         self.panel.SetSizer(outer)
+        natural = outer.CalcMin()
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.panel, 1, wx.EXPAND)
+        sizer.Add(buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 16)
+        # Visina: cela forma ako staje na ekran, inače koliko staje (ostatak se skroluje).
+        area = screen_area(self.GetParent() or self)
+        buttons_h = buttons.CalcMin().height + 16
+        frame_h = 60  # naslovna traka i ivice prozora
+        panel_h = min(natural.height, area.height - buttons_h - frame_h - 20)
+        width = max(self.FromDIP(width), natural.width + 20)
+        width = min(width, area.width - 20)
+        self.panel.SetMinSize((width, panel_h))
         self.SetSizerAndFit(sizer)
-        self.SetMinSize((width - 20, self.GetSize().height))
-        self.SetSize((width, self.GetSize().height))
+        self.panel.SetVirtualSize(natural)
+        self.SetMinSize((min(width, self.FromDIP(420)), min(self.GetSize().height, self.FromDIP(320))))
         self.CentreOnParent()
         if self._fields:
             self._fields[0].SetFocus()
@@ -219,7 +230,7 @@ class ShipmentDialog(_FormDialog):
         with db.session() as s:
             self.companies = [(c.id, c.name) for c in list_companies(s, include_archived=True)
                               if not c.is_archived or c.id == keep_company]
-            self.couriers = [(c.id, c.name, c.prefixes, c.number_format)
+            self.couriers = [(c.id, c.name, c.prefixes, c.number_format, c.example)
                              for c in list_couriers(s, only_active=False) if c.is_active or c.id == keep_courier]
 
         self.company = self.add_field("Firma pošiljalac *", wx.Choice(p, choices=[n for _i, n in self.companies]))
@@ -340,15 +351,26 @@ class ShipmentDialog(_FormDialog):
                 self.tracking.SetValue(digits[len(prefixes[match]):])
             else:
                 self.tracking.SetValue(keep_tracking)
-        if prefixes and fmt:
-            self.tracking.SetHint(f"ostatak broja ({format_digit_count(fmt) - len(prefixes[0])} cifara)")
-        elif prefixes:
-            self.tracking.SetHint("ostatak broja")
-        elif fmt:
-            self.tracking.SetHint(f"{format_digit_count(fmt)} cifara")
-        else:
-            self.tracking.SetHint("")
+        self.tracking.SetHint(self._tracking_hint())
         self.panel.Layout()
+
+    def _tracking_hint(self) -> str:
+        """Pomoć u praznom polju: koliko cifara i primer broja izabrane kurirske službe."""
+        prefixes, fmt = self._courier_prefixes(), self._courier_format()
+        c = self._courier()
+        example = (c[4] if c else None) or ""
+        if prefixes:
+            hint = "ostatak broja"
+            if fmt:
+                hint += f" ({format_digit_count(fmt) - len(prefixes[0])} cifara)"
+            ex = compact(example)
+            match = next((p for p in prefixes if ex.startswith(p)), None)
+            if match:
+                hint += f", npr. {ex[len(match):]}"
+            return hint
+        if fmt:
+            return f"{format_digit_count(fmt)} cifara" + (f", npr. {example}" if example else "")
+        return f"npr. {example}" if example else ""
 
     def tracking_number(self) -> str:
         """Pun broj: izabrani početak + ostatak (osim ako je ukucan ceo broj sa dozvoljenim početkom)."""
@@ -463,6 +485,8 @@ class CourierDialog(_FormDialog):
         self.min_length = self.add_field("Najmanja dužina", wx.TextCtrl(p))
         self.max_length = self.add_field("Najveća dužina", wx.TextCtrl(p))
         self.digits_only = self.add_field("Samo cifre", wx.CheckBox(p, label="broj sadrži samo cifre"))
+        self.example = self.add_field("Primer broja", wx.TextCtrl(p))
+        self.example.SetHint("prikazuje se kao pomoć pri unosu pošiljke")
         self.active = self.add_field("Aktivna", wx.CheckBox(p, label="nudi se pri unosu pošiljke"))
         self.active.SetValue(True)
         help_text = wx.StaticText(
@@ -482,6 +506,7 @@ class CourierDialog(_FormDialog):
             self.min_length.SetValue(d.min_length)
             self.max_length.SetValue(d.max_length)
             self.digits_only.SetValue(d.digits_only)
+            self.example.SetValue(d.example)
             self.active.SetValue(d.is_active)
         self.finish_layout("Sačuvaj", width=540)
 
@@ -490,6 +515,7 @@ class CourierDialog(_FormDialog):
             name=self.name.GetValue(), prefixes=self.prefixes.GetValue(), number_format=self.number_format.GetValue(),
             min_length=self.min_length.GetValue(), max_length=self.max_length.GetValue(),
             digits_only=self.digits_only.GetValue(), is_active=self.active.GetValue(),
+            example=self.example.GetValue(),
         )
         try:
             with self.db.session() as s:

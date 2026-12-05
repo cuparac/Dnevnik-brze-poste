@@ -104,6 +104,8 @@ class Courier(Base):
     min_length: Mapped[int | None] = mapped_column(Integer)
     max_length: Mapped[int | None] = mapped_column(Integer)
     digits_only: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Primer broja koji se prikazuje kao pomoć pri unosu (npr. „206897445“).
+    example: Mapped[str | None] = mapped_column(String(50))
 
     @property
     def prefixes(self) -> list[str]:

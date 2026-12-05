@@ -64,7 +64,7 @@ Nema tabela za korisnike, uloge, organizacije ni sinhronizaciju.
 |---|---|
 | `company` | sva polja + `is_archived` (izmena i arhiviranje kroz prozor „Firme“) |
 | `recipient` | ime/naziv, vrsta lica, PIB, MB, **telefon i dodatni telefon**, adresa, mesto, napomena |
-| `courier` | naziv, aktivna, `tracking_prefixes`, `number_format` (# = cifra), `min_length`, `max_length`, `digits_only` |
+| `courier` | naziv, aktivna, `tracking_prefixes`, `number_format` (# = cifra), `min_length`, `max_length`, `digits_only`, `example` (primer broja, prikazuje se kao pomoć u formi; mora da prođe pravila kurira) |
 | `shipment` | + `recipient_id`, `recipient_kind`, `address`, `city`, `note`, `updated_at`; statusi preuzimanja (`picked_up`) i isporuke; meko brisanje |
 | `status_change` | istorija ručnih promena preuzimanja i isporuke (prethodni, novi, vreme, izvor) |
 | `setting` | aktivna firma, sakrivene kolone |

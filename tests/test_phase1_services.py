@@ -254,3 +254,35 @@ def test_settings_are_saved(session):
     set_setting(session, "active_company", "4")
     assert get_setting(session, "active_company") == "4"
     assert get_setting(session, "nepostojeci", "x") == "x"
+
+
+# --- primer broja i oblici brojeva drugih kurira ------------------------------------
+def test_courier_examples_from_migration(session):
+    by_name = {c.name: c for c in list_couriers(session, only_active=False)}
+    assert by_name["City Express"].example == "688 001/12345678"
+    assert by_name["BEX"].example == "206897445"
+    assert by_name["Post Express"].example == "PE123456789RS"
+    assert by_name["Post Express"].prefixes == ["PE"]
+    assert by_name["D Express"].example is None and by_name["D Express"].prefixes == []
+    assert by_name["AKS"].example is None and by_name["AKS"].prefixes == []
+
+
+def test_post_express_number_must_start_with_pe(session, two_companies):
+    a, _ = two_companies
+    pe = next(c for c in list_couriers(session) if c.name == "Post Express")
+    assert create_shipment(session, _input(a, pe, tracking_number="pe 123456789 rs")).tracking_number == "PE123456789RS"
+    with pytest.raises(ValidationError) as err:
+        create_shipment(session, _input(a, pe, tracking_number="RR123456789RS"))
+    assert "PE" in " ".join(err.value.errors)
+
+
+def test_courier_example_is_checked_and_formatted(session):
+    c = create_courier(session, CourierInput(name="Primer K", prefixes="55", number_format="##-######",
+                                             example="55123456"))
+    assert c.example == "55-123456"
+    with pytest.raises(ValidationError) as err:
+        create_courier(session, CourierInput(name="Primer L", prefixes="55", number_format="##-######",
+                                             example="66123456"))
+    assert "Primer broja ne odgovara pravilima" in " ".join(err.value.errors)
+    update_courier(session, c.id, CourierInput(name="Primer K", example=""))
+    assert c.example is None

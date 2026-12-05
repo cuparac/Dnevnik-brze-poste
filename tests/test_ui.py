@@ -434,3 +434,63 @@ def test_recipients_dialog_search_and_history(frame, db):
     hist = RecipientShipmentsDialog(frame, db, rid, "Zoran Zorić")
     assert hist.count == 1
     hist.Destroy()
+
+
+# --- primer broja ------------------------------------------------------------------
+def test_tracking_hint_shows_courier_example(frame, db):
+    _add_company(frame, db, "Firma H")
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    names = [c[1] for c in dlg.couriers]
+    for name, hint in [("City Express", "ostatak broja (8 cifara), npr. 12345678"),
+                       ("Post Express", "ostatak broja, npr. 123456789RS"),
+                       ("BEX", "npr. 206897445"),
+                       ("D Express", "")]:
+        dlg.courier.SetSelection(names.index(name))
+        dlg._update_prefixes()
+        assert dlg.tracking.GetHint() == hint, name
+    dlg.Destroy()
+
+
+def test_courier_dialog_example_field(frame, db, no_dialogs):
+    dlg = CourierDialog(frame, db)
+    dlg.name.SetValue("Kurir Primer")
+    dlg.prefixes.SetValue("55")
+    dlg.number_format.SetValue("##-######")
+    dlg.example.SetValue("55123456")
+    assert dlg.save()
+    new_id = dlg.courier_id
+    dlg.Destroy()
+    edit = CourierDialog(frame, db, new_id)
+    assert edit.example.GetValue() == "55-123456"
+    edit.example.SetValue("99")
+    assert not edit.save()
+    edit.Destroy()
+    lst = CouriersDialog(frame, db)
+    row = [lst.list.GetItemText(i) for i in range(lst.list.GetItemCount())].index("Kurir Primer")
+    assert lst.list.GetItemText(row, 3) == "55-123456"
+    lst.Destroy()
+
+
+# --- mali ekrani ---------------------------------------------------------------------
+def test_form_scrolls_on_small_screen(frame, db, monkeypatch):
+    """Na niskom ekranu forma pošiljke ne izlazi van ekrana: polja se skroluju, dugmad ostaju vidljiva."""
+    _add_company(frame, db, "Firma S")
+    monkeypatch.setattr(dialogs, "screen_area", lambda win: wx.Rect(0, 0, 800, 500))
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    dlg.Show()
+    assert dlg.GetSize().height <= 500
+    assert dlg.panel.GetVirtualSize().height > dlg.panel.GetClientSize().height  # ima šta da se skroluje
+    ok = dlg.ok_button.GetPosition().y + dlg.ok_button.GetSize().height
+    assert ok <= dlg.GetClientSize().height
+    dlg.Destroy()
+
+
+def test_main_window_wraps_on_narrow_screen(frame):
+    """Na uskom prozoru dugmad i filteri prelaze u sledeći red umesto da nestanu desno."""
+    frame.SetSize(frame.GetMinSize())
+    frame.Layout()
+    width = frame.GetClientSize().width
+    controls = [w for w in frame.GetChildren()[0].GetChildren()
+                if isinstance(w, (wx.Button, wx.CheckBox, wx.Choice, wx.SearchCtrl)) and w.IsShown()]
+    assert controls
+    assert all(w.GetPosition().x + w.GetSize().width <= width for w in controls)

@@ -33,7 +33,7 @@ from dnevnik.services.shipments import (
 from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, HistoryDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
-from dnevnik.ui.widgets import DateField
+from dnevnik.ui.widgets import DateField, fit_to_screen
 
 HEADER_BG = wx.Colour(31, 58, 95)  # tamnoplava poslovna boja
 ALL_COMPANIES = "Sve firme"
@@ -49,7 +49,7 @@ COD_CHOICES = [("Sve", None), ("Sa otkupom", True), ("Bez otkupa", False)]
 
 class MainFrame(wx.Frame):
     def __init__(self, db: Database):
-        super().__init__(None, title=APP_NAME, size=(1320, 800))
+        super().__init__(None, title=APP_NAME)
         self.db = db
         self.company_ids: list[int | None] = [None]
         self.courier_ids: list[int | None] = [None]
@@ -70,9 +70,11 @@ class MainFrame(wx.Frame):
         header.SetSizer(hs)
 
         # --- dugmad ---
-        actions = wx.Panel(root)
+        # Dugmad i filteri su direktno na glavnom panelu: WrapSizer tada zna širinu i pravilno prelama redove.
+        actions = root
         self.buttons: dict[str, wx.Button] = {}
-        a_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        # WrapSizer: na užem prozoru (manji monitor) dugmad i filteri prelaze u sledeći red.
+        a_sizer = wx.WrapSizer(wx.HORIZONTAL)
         for key, label, handler in (
             ("new", "Nova pošiljka", self.on_new_shipment),
             ("edit", "Izmeni", self.on_edit),
@@ -84,8 +86,8 @@ class MainFrame(wx.Frame):
             b = wx.Button(actions, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
             self.buttons[key] = b
-            a_sizer.Add(b, 0, wx.RIGHT, 6)
-        a_sizer.AddStretchSpacer()
+            a_sizer.Add(b, 0, wx.RIGHT | wx.BOTTOM, 6)
+        a_sizer.Add((18, 0))
         for key, label, handler in (
             ("pdf", "PDF izveštaj", lambda e: self._export("pdf")),
             ("xlsx", "Excel izvoz", lambda e: self._export("xlsx")),
@@ -94,16 +96,15 @@ class MainFrame(wx.Frame):
             b = wx.Button(actions, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
             self.buttons[key] = b
-            a_sizer.Add(b, 0, wx.LEFT, 6)
-        actions.SetSizer(a_sizer)
+            a_sizer.Add(b, 0, wx.RIGHT | wx.BOTTOM, 6)
 
         # --- filteri ---
-        filters = wx.Panel(root)
+        filters = root
         self.company_choice = wx.Choice(filters)
         self.year_choice = wx.Choice(filters)
         self.view_choice = wx.Choice(filters, choices=[name for name, _f in PRESET_VIEWS] + [CUSTOM_VIEW])
         self.view_choice.SetSelection(0)
-        self.search = wx.SearchCtrl(filters, size=(300, -1))
+        self.search = wx.SearchCtrl(filters, size=self.FromDIP(wx.Size(300, -1)))
         self.search.SetDescriptiveText("Pretraga: primalac, telefon, adresa, artikal, broj")
         self.search.ShowCancelButton(True)
         self.courier_choice = wx.Choice(filters)
@@ -113,42 +114,40 @@ class MainFrame(wx.Frame):
         self.cod_choice = wx.Choice(filters, choices=[c[0] for c in COD_CHOICES])
         for c in (self.pickup_choice, self.delivery_choice, self.payer_choice, self.cod_choice):
             c.SetSelection(0)
-        self.date_from = DateField(filters, allow_empty=True, size=(105, -1))
-        self.date_to = DateField(filters, allow_empty=True, size=(105, -1))
+        self.date_from = DateField(filters, allow_empty=True, size=self.FromDIP(wx.Size(105, -1)))
+        self.date_to = DateField(filters, allow_empty=True, size=self.FromDIP(wx.Size(105, -1)))
         reset = wx.Button(filters, label="Poništi filtere")
         reset.Bind(wx.EVT_BUTTON, lambda e: self.reset_filters())
         self.buttons["reset"] = reset
 
-        def labeled(sizer, label, ctrl, gap=12):
-            sizer.Add(wx.StaticText(filters, label=label), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
-            sizer.Add(ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, gap)
+        f_sizer = wx.WrapSizer(wx.HORIZONTAL)
 
-        row1 = wx.BoxSizer(wx.HORIZONTAL)
-        labeled(row1, "Firma:", self.company_choice)
-        labeled(row1, "Godina:", self.year_choice)
-        labeled(row1, "Pregled:", self.view_choice)
-        row1.Add(self.search, 1, wx.ALIGN_CENTER_VERTICAL)
-        row2 = wx.BoxSizer(wx.HORIZONTAL)
-        labeled(row2, "Kurir:", self.courier_choice)
-        labeled(row2, "Preuzimanje:", self.pickup_choice)
-        labeled(row2, "Isporuka:", self.delivery_choice)
-        labeled(row2, "Plaća:", self.payer_choice)
-        labeled(row2, "Otkup:", self.cod_choice)
-        labeled(row2, "Od:", self.date_from, 6)
-        labeled(row2, "Do:", self.date_to)
-        row2.AddStretchSpacer()
-        row2.Add(reset, 0, wx.ALIGN_CENTER_VERTICAL)
-        f_sizer = wx.BoxSizer(wx.VERTICAL)
-        f_sizer.Add(row1, 0, wx.EXPAND | wx.BOTTOM, 6)
-        f_sizer.Add(row2, 0, wx.EXPAND)
-        filters.SetSizer(f_sizer)
+        def labeled(label, ctrl, gap=14):
+            # Oznaka i polje su zajedno, da se pri prelamanju reda ne razdvoje.
+            pair = wx.BoxSizer(wx.HORIZONTAL)
+            pair.Add(wx.StaticText(filters, label=label), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+            pair.Add(ctrl, 0, wx.ALIGN_CENTER_VERTICAL)
+            f_sizer.Add(pair, 0, wx.RIGHT | wx.BOTTOM, gap)
+
+        labeled("Firma:", self.company_choice)
+        labeled("Godina:", self.year_choice)
+        labeled("Pregled:", self.view_choice)
+        f_sizer.Add(self.search, 0, wx.RIGHT | wx.BOTTOM, 14)
+        labeled("Kurir:", self.courier_choice)
+        labeled("Preuzimanje:", self.pickup_choice)
+        labeled("Isporuka:", self.delivery_choice)
+        labeled("Plaća:", self.payer_choice)
+        labeled("Otkup:", self.cod_choice)
+        labeled("Od:", self.date_from, 6)
+        labeled("Do:", self.date_to)
+        f_sizer.Add(reset, 0, wx.BOTTOM, 6)
 
         self.grid, self.table = create_shipment_grid(root)
 
         main = wx.BoxSizer(wx.VERTICAL)
         main.Add(header, 0, wx.EXPAND)
-        main.Add(actions, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
-        main.Add(filters, 0, wx.EXPAND | wx.ALL, 10)
+        main.Add(a_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        main.Add(f_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
         main.Add(self.grid, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
         root.SetSizer(main)
 
@@ -178,7 +177,10 @@ class MainFrame(wx.Frame):
         self.reload_choices()
         self._restore_settings()
         self.refresh()
-        self.SetMinSize((1040, 600))
+        # Početna veličina prema ekranu: na manjem monitoru prozor se otvara preko celog ekrana.
+        self.SetMinSize(self.FromDIP(wx.Size(760, 500)))
+        if fit_to_screen(self, 1320, 800, margin=0):
+            self.Maximize()
         self.Centre()
 
     # --- meni ------------------------------------------------------------------

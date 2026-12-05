@@ -35,7 +35,7 @@ def _or_list(items: list[str]) -> str:
 
 def normalize_tracking(courier: Courier | None, text: str | None) -> tuple[str | None, list[str]]:
     """Vraća (broj za čuvanje, greške). Prazan broj je dozvoljen (vraća None)."""
-    raw = "".join((text or "").split())
+    raw = "".join((text or "").split()).upper()  # slova u broju se čuvaju kao velika (pe → PE)
     if not raw:
         return None, []
     if courier is None:

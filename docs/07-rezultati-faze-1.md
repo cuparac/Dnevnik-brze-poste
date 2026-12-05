@@ -20,6 +20,36 @@ _Datum: 2026-12-05. Verzija 0.1.0. Razvojni računar: Mac Apple Silicon, Python 
 | Pretraga | Velika i mala slova se ne razlikuju ni za č ć š ž đ („šabac“ nalazi „Šabac“) |
 | Baza | Migracija `0003` (primaoci, istorija statusa, podešavanja, pravila kurira, nova polja). Postojeća baza iz 0.0.x se nadograđuje sama: primaoci se prave iz ranijih pošiljaka (ime + telefon), City Express brojevi sa 14 cifara dobijaju oblik |
 
+## Dopuna posle provere 0.1.0 (lokalno, nije poslato na GitHub)
+
+Vlasnik je proverio 0.1.0 na stvarnom Windows 10 32-bit: radi, dijagnostika sve prošla, 177 MB (`docs/rezultati/dijagnostika-windows10-32bit-v0.1.0.txt`). Filter i pretraga u 50.000 zapisa: 0,47 s (u 0.0.1 0,15 s — sporije zbog pretrage koja ne razlikuje velika i mala slova za č ć š ž đ; i dalje brzo).
+
+### Veličina prozora i manji monitori
+
+Prozori nisu fiksne veličine — svi menjaju veličinu mišem i prilagođavaju se ekranu:
+- **Glavni prozor** traži 1320×800, ali nikad veći od radne površine ekrana; ako ekran nije dovoljan, otvara se preko celog ekrana. Najmanja veličina 760×500. Na užem prozoru dugmad i filteri prelaze u sledeći red umesto da se izgube desno (provereno na širinama 1366, 1024 i 800).
+- **Forme** (pošiljka, primalac, firma, kurir) su visoke koliko treba, ali ne više od ekrana; ako ne staju, polja se skroluju, a dugmad „Sačuvaj/Otkaži“ ostaju uvek vidljiva na dnu.
+- **Šifarnici i liste** (firme, kuriri, primaoci, istorija) otvaraju se u željenoj veličini, ali ne većoj od ekrana.
+- Veličine su u logičkim pikselima: uz uvećanje ekrana u Windows-u (125 %, 150 %) prozori se uvećavaju srazmerno. Podešavanje uvećanja nije menjano.
+
+### Oblici brojeva pošiljaka kurirskih službi
+
+Proverene zvanične stranice za praćenje pošiljke (2026-12-05). Pravilo se uvodi samo kada ga kurir zvanično navodi; inače se samo prikazuje primer broja kao pomoć u formi.
+
+| Kurir | Šta je zvanično objavljeno | U programu |
+|---|---|---|
+| City Express | početci 688001/688002/688005 (vlasnik), oblik iz specifikacije | oblik `### ###/########`, primer `688 001/12345678` |
+| BEX | primer broja `206897445` na stranici za praćenje (bexexpress.rs); pravilo dužine nije objavljeno | primer `206897445`, bez pravila |
+| Post Express (Pošta Srbije) | broj Post Express pošiljke počinje sa `PE` (posta.rs, praćenje pošiljke); dužina nije objavljena | početak `PE` (obavezan), primer `PE123456789RS` (uobičajen međunarodni oblik UPU S10 — na posta.rs nije naveden kao pravilo) |
+| D Express | polje „Kod pošiljke“ (dexpress.rs), bez opisa oblika | bez pravila i bez primera |
+| AKS | bez opisa oblika na sajtu | bez pravila i bez primera |
+
+- Slova u broju se čuvaju kao velika (`pe123…` → `PE123…`).
+- Primer se menja u Šifarnici → Kurirske službe (novo polje „Primer broja“, nova kolona u listi). Program ne dozvoljava primer koji ne prolazi pravila tog kurira.
+- U formi pošiljke prazno polje broja pokazuje pomoć, npr. City Express „ostatak broja (8 cifara), npr. 12345678“, Post Express „ostatak broja, npr. 123456789RS“, BEX „npr. 206897445“.
+- Ako se pokaže da neki Post Express broj ne počinje sa `PE`, početak se briše u Šifarnici → Kurirske službe, bez izmene programa.
+- Migracija `0004`: dodaje kolonu `courier.example`; primere upisuje samo gde su prazni, a `PE` samo ako Post Express još nema početke (ručne izmene se ne gaze).
+
 ## Testovi
 
 - **pytest: 106 testova, svi prolaze** (macOS arm64). Novi testovi: `tests/test_phase1_services.py` (firme, primaoci, kuriri i pravila broja, izmena/kopija/brisanje, statusi i istorija, kombinovani filteri, podešavanja), `tests/test_ui.py` (forme, predlozi primalaca, tačke u datumu, pitanje pri zatvaranju forme, izmena/kopija/brisanje kroz glavni prozor, kvačica i grupni status, pregledi, vidljive kolone, šifarnici), `tests/test_database.py` (nadogradnja baze).
@@ -29,7 +59,8 @@ _Datum: 2026-12-05. Verzija 0.1.0. Razvojni računar: Mac Apple Silicon, Python 
 - Pretraga u 50.000 zapisa: oko 0,1 s (Mac).
 - Prozori pregledani na ekranu (macOS): glavni prozor, forma sa predlozima primalaca i automatskim tačkama u datumu.
 - **GitHub build (izdanje `v0.1.0`):** 106/106 testova i dijagnostika prošli na Windows x86 (32-bitni proces na 64-bitnom Windows-u, 178 MB), Windows x64 (272 MB), macOS Intel (324 MB) i macOS arm64 (364 MB).
-- **Stvarni Windows 10 32-bit:** čeka proveru vlasnika.
+- **Stvarni Windows 10 32-bit (0.1.0):** vlasnik potvrdio da radi; dijagnostika sve prošla, 177 MB.
+- **Posle dopune: pytest 113 testova, svi prolaze** (novi: primeri brojeva iz migracije, Post Express `PE`, provera primera, pomoć u formi, polje i kolona „Primer broja“, skrolovanje forme na niskom ekranu, prelamanje dugmadi na uskom prozoru). Dijagnostika iz izvornog koda prošla.
 
 ## Poznata ograničenja
 

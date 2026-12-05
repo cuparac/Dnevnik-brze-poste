@@ -11,6 +11,7 @@ from dnevnik.services.couriers import list_couriers
 from dnevnik.services.recipients import search_recipients
 from dnevnik.services.shipments import ShipmentFilter, list_rows, status_history
 from dnevnik.ui.dialogs import CompanyDialog, CourierDialog, RecipientDialog, confirm
+from dnevnik.ui.widgets import fit_to_screen
 
 
 class _ListDialog(wx.Dialog):
@@ -19,7 +20,8 @@ class _ListDialog(wx.Dialog):
     columns: list[tuple[str, int]] = []
 
     def __init__(self, parent, db: Database, title: str, size=(820, 480)):
-        super().__init__(parent, title=title, size=size, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        fit_to_screen(self, *size)
         self.db = db
         self.ids: list[int] = []
         self.changed = False
@@ -149,11 +151,11 @@ class CompaniesDialog(_ListDialog):
 
 
 class CouriersDialog(_ListDialog):
-    columns = [("Naziv", 150), ("Početci broja", 170), ("Oblik broja", 140), ("Dužina", 80),
-               ("Samo cifre", 80), ("Aktivna", 70)]
+    columns = [("Naziv", 130), ("Početci broja", 150), ("Oblik broja", 130), ("Primer broja", 140),
+               ("Dužina", 70), ("Samo cifre", 75), ("Aktivna", 60)]
 
     def __init__(self, parent, db: Database):
-        super().__init__(parent, db, "Kurirske službe i formati brojeva", size=(880, 420))
+        super().__init__(parent, db, "Kurirske službe i formati brojeva", size=(980, 420))
         self.add_button("Nova služba…", self.on_new)
         self.add_button("Izmeni…", self.on_edit, needs_selection=True)
         self.finish()
@@ -165,7 +167,7 @@ class CouriersDialog(_ListDialog):
                 length = ""
                 if c.min_length or c.max_length:
                     length = f"{c.min_length or ''}–{c.max_length or ''}"
-                rows.append((c.id, [c.name, ", ".join(c.prefixes), c.number_format or "", length,
+                rows.append((c.id, [c.name, ", ".join(c.prefixes), c.number_format or "", c.example or "", length,
                                     "Da" if c.digits_only else "", "Da" if c.is_active else "Ne"]))
         self.fill(rows, keep)
 
@@ -245,8 +247,8 @@ class RecipientShipmentsDialog(wx.Dialog):
     """Sve ranije pošiljke jednog primaoca (sve firme i godine)."""
 
     def __init__(self, parent, db: Database, recipient_id: int, name: str):
-        super().__init__(parent, title=f"Pošiljke primaoca: {name}", size=(900, 440),
-                         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=f"Pošiljke primaoca: {name}", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        fit_to_screen(self, 900, 440)
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT)
         for i, (label, width) in enumerate([("Datum slanja", 95), ("Firma", 150), ("Kurir", 100), ("Adresa", 160),
                                              ("Artikal", 130), ("Broj pošiljke", 140), ("Isporuka", 110)]):
@@ -275,8 +277,8 @@ class HistoryDialog(wx.Dialog):
     """Istorija ručnih promena statusa jedne pošiljke."""
 
     def __init__(self, parent, db: Database, shipment_id: int, title: str):
-        super().__init__(parent, title=f"Istorija statusa — {title}", size=(700, 380),
-                         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=f"Istorija statusa — {title}", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        fit_to_screen(self, 700, 380)
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT)
         for i, (label, width) in enumerate([("Datum i vreme", 140), ("Status", 100), ("Prethodni", 150),
                                              ("Novi", 150), ("Izvor", 80)]):

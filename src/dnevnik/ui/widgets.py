@@ -224,3 +224,22 @@ class SuggestionPopup:
     def destroy(self) -> None:
         if self.popup:
             self.popup.Destroy()
+
+
+def screen_area(win: wx.Window) -> wx.Rect:
+    """Radna površina ekrana na kome je prozor (bez trake zadataka)."""
+    idx = wx.Display.GetFromWindow(win)
+    return wx.Display(idx if idx != wx.NOT_FOUND else 0).GetClientArea()
+
+
+def fit_to_screen(win: wx.Window, width: int, height: int, margin: int = 40) -> bool:
+    """Postavlja željenu veličinu (u logičkim pikselima, prati uvećanje ekrana), ali ne veću od ekrana.
+
+    Vraća True ako je ekran manji od željene veličine.
+    """
+    area = screen_area(win)
+    wanted = win.FromDIP(wx.Size(width, height))
+    w = min(wanted.width, area.width - margin)
+    h = min(wanted.height, area.height - margin)
+    win.SetSize((w, h))
+    return wanted.width > area.width - margin or wanted.height > area.height - margin
