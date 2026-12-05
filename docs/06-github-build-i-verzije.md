@@ -7,13 +7,13 @@ Workflow: `.github/workflows/build.yml` (GitHub Actions).
 | Događaj | Šta radi |
 |---|---|
 | Push na `main` (ili ručno: *Actions → Build → Run workflow*) | Testovi i build za Windows x86, Windows x64, macOS arm64 i macOS Intel; dijagnostika zapakovanog programa. Fajlovi su u *Actions → izabrani build → Artifacts* (vidljivi prijavljenim korisnicima GitHub-a, čuvaju se 90 dana). |
-| Tag `v0.x.y` | Isto, pa pravi **GitHub Release** označen kao *pre-release*, sa instalerima i zip fajlovima (javno dostupni na stranici *Releases*). |
+| Tag `v0.x.y` | Isto, pa pravi **GitHub Release** označen kao *pre-release*, sa programima (javno dostupni na stranici *Releases*). |
 
 ## Šta se pravi
 
-- `DnevnikBrzePoste-<verzija>-x86-setup.exe` — instaler za Windows 32-bit (radi i na 64-bit)
-- `DnevnikBrzePoste-<verzija>-x64-setup.exe` — instaler za Windows 64-bit
-- `DnevnikBrzePoste-<verzija>-windows-x86-portable.zip`, `...-x64-portable.zip` — bez instalacije
+- `DnevnikBrzePoste-<verzija>-windows-x86.exe` — Windows 32-bit (radi i na 64-bit); **jedan portable fajl, bez instalacije**
+- `DnevnikBrzePoste-<verzija>-windows-x64.exe` — Windows 64-bit; portable
+- `pokreni-dijagnostiku.bat` — tehnička provera (staviti u isti folder kao `.exe`)
 - `DnevnikBrzePoste-<verzija>-macos-arm64.zip`, `...-macos-x64.zip`
 - `dijagnostika-*.txt` — rezultat tehničke provere na GitHub-ovim mašinama
 

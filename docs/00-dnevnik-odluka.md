@@ -8,4 +8,6 @@
 | 2026-12-05 | **Konačna specifikacija:** desktop, jedan korisnik, lokalni SQLite, bez naloga, servera i sinhronizacije; Python + SQLAlchemy + Alembic + PyInstaller + pytest + openpyxl + ReportLab; Android i iOS nisu deo projekta | `AGENTS.md`, pravila 14–16 |
 | 2026-12-05 | **Windows 32-bit je primarna platforma**; GUI framework se bira prema njoj, tek posle testa na stvarnom 32-bitnom sistemu | `AGENTS.md`, pravilo 15 |
 | 2026-12-05 | Git nije obavezan | Lokalni repozitorijum postoji (bez commit-a, bez remote-a); ne koristi se kao uslov faze |
+| 2026-12-05 | **Windows: bez instalacije — jedan portable `.exe`** (Inno Setup instaler uklonjen); baza ostaje u `%APPDATA%\DnevnikBrzePoste` | Vlasnik; `docs/06-github-build-i-verzije.md` |
+| 2026-12-05 | GitHub Actions pravi programe za sve platforme; v0 izdanja (pre-release) do kompletnog projekta | Vlasnik |
 | 2026-12-05 | PySide6 isključen: nijedna verzija nema Windows 32-bit paket. **Predlog: wxPython 4.3.2 + Python 3.15**, rezerva Tkinter | `docs/01-izbor-gui-frameworka.md`; čeka test prototipa i odobrenje |

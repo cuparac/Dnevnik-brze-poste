@@ -8,7 +8,7 @@ Uslovi za završetak faze: `AGENTS.md`, pravilo 13. Prelazak na sledeću fazu sa
 |---|---|---|
 | 1 | Provera Python-a, GUI frameworka i zavisnosti za Windows 32-bit | ✅ dostupnost paketa proverena (`01-izbor-gui-frameworka.md`): PySide6 ❌, wxPython ✅ |
 | 2 | Mali prototip: glavni prozor (izbor firme, tabela), SQLite baza sa migracijom, unos pošiljke | ✅ urađeno, 44 automatska testa prolaze |
-| 3 | Samostalni Windows 32-bit build (PyInstaller) + instaler | ⏳ skripta i instaler spremni (`packaging/`); build zahteva Windows računar |
+| 3 | Samostalni Windows 32-bit build (PyInstaller, jedan portable .exe) | ⏳ skripta spremna; build radi GitHub Actions (`06-github-build-i-verzije.md`) |
 | 4 | Test na stvarnom Windows 10 32-bit sistemu | ⏳ zahteva 32-bitni Windows |
 | 5 | Provera Windows 64-bit | ⏳ skripta spremna; zahteva Windows računar |
 | 6 | Provera macOS Apple Silicon i Intel | ✅ oba build-a rade (Intel preko Rosetta-e) |
@@ -27,4 +27,4 @@ Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel iz
 Okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; ručna i grupna provera na zahtev.
 
 ## FAZA 4 — Završetak
-Završno testiranje na svim platformama, instalacioni paketi, korisničko uputstvo, priprema za GitHub, verzija 1.0.
+Završno testiranje na svim platformama, portable programi (Windows .exe, macOS .app), korisničko uputstvo, priprema za GitHub, verzija 1.0.

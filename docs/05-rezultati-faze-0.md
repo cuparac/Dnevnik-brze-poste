@@ -57,11 +57,11 @@ REZULTAT: SVE PROVERE SU PROŠLE
 |---|---|---|---|
 | 1 | Windows 32-bit nije potvrđen | **Blokira odluku** | Test po `04-protokol-testa-windows.md` |
 | 2 | PDF koristi sistemski font (Windows: Arial/Tahoma/Segoe UI; macOS: Arial) | Ako fonta nema, PDF javlja grešku umesto pogrešnih slova | Na standardnom Windows 10 Arial uvek postoji; u FAZI 1 razmotriti ugrađen font slobodne licence |
-| 3 | Instaler je na engleskom (Inno Setup nema zvaničan srpski prevod); prečice su na srpskom | Kozmetički | Srpski prevod instalera u FAZI 4 |
+| 3 | Windows program je jedan portable `.exe`: pri svakom pokretanju se raspakuje u privremeni folder, pa je start nešto sporiji nego kod instalirane verzije | Mali | Izmeriti na 32-bitnom računaru; ako je start spor, alternativa je portable folder (zip) umesto jednog fajla |
 | 4 | macOS build nije potpisan (Apple Developer nalog) | Na drugom Mac-u sistem upozorava pri prvom pokretanju | Potpisivanje u završnoj fazi, ako postoji nalog |
 | 5 | Intel Mac proveren samo preko Rosetta-e | Mali rizik | Test na stvarnom Intel Mac-u ako je dostupan |
-| 6 | Prečica „tehnička provera (FAZA 0)“ je u instaleru | Samo za prototip | Uklanja se iz produkcionog instalera |
+| 6 | Program nije digitalno potpisan | Windows SmartScreen upozorava pri prvom pokretanju | Potpisivanje sertifikatom u završnoj fazi, ako vlasnik nabavi sertifikat |
 
 ## Zaključak
 
-Na macOS-u (arm64 i x86_64) prototip radi kao samostalna aplikacija. Za Windows 32-bit su spremni build skripta, instaler i protokol testa, a sve zavisnosti postoje kao 32-bitni paketi. **Konačni izbor wxPython-a se predlaže tek posle uspešnog testa na stvarnom Windows 10 32-bit računaru.** Ako test ne prođe, rezerva je Tkinter (menja se samo paket `ui`).
+Na macOS-u (arm64 i x86_64) prototip radi kao samostalna aplikacija. Za Windows 32-bit su spremni build skripta (jedan portable `.exe`), GitHub build i protokol testa, a sve zavisnosti postoje kao 32-bitni paketi. **Konačni izbor wxPython-a se predlaže tek posle uspešnog testa na stvarnom Windows 10 32-bit računaru.** Ako test ne prođe, rezerva je Tkinter (menja se samo paket `ui`).

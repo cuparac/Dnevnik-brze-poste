@@ -1,37 +1,36 @@
 # 04 — Protokol testa: Windows 32-bit (obavezno) i Windows 64-bit
 
-Cilj: potvrditi **stvarnim pokretanjem** da prototip radi na Windows 10 32-bit. Build sam po sebi nije dokaz.
+Cilj: potvrditi **stvarnim pokretanjem** da program radi na Windows 10 32-bit. Build sam po sebi nije dokaz.
 
-## Korak 1 — Build (na bilo kom Windows 10/11 računaru)
+Windows program je **jedan portable `.exe` fajl**: nema instalacije, samo se kopira i pokrene.
 
-PyInstaller ne može da napravi Windows program na Mac-u, pa se build radi na Windows-u.
+## Korak 1 — Preuzimanje programa
 
-1. Instalirati **Python 3.15 za Windows, 32-bit** sa python.org („Windows installer (32-bit)“). Za x64 build dodatno i 64-bitni.
-2. Instalirati **Inno Setup 6** (jrsoftware.org) — za instalacioni paket.
-3. Kopirati na taj računar `build/prenos/DnevnikBrzePoste-FAZA0-za-Windows.zip` (izvorni kod bez lokalnih okruženja i build-ova) i raspakovati ga, npr. u `C:\DnevnikBrzePoste`. Putanja ne treba da sadrži zagrade.
-   - Ako komanda `py` ne postoji, pre pokretanja skripte u istom Command Prompt prozoru zadati: `set BASE_PYTHON=C:\Putanja\do\python.exe` (putanja do 32-bitnog Python-a 3.15, bez razmaka).
-4. U folderu projekta pokrenuti:
-   - `packaging\build_windows_x86.bat` → 32-bitni program i instaler
-   - `packaging\build_windows_x64.bat` → 64-bitni program i instaler
-5. Skripta sama: pravi virtuelno okruženje, instalira zavisnosti, **pokreće sve automatske testove** (prekida build ako ne prođu), pravi program i instaler.
-6. Rezultat: `build\installer\DnevnikBrzePoste-0.0.1-x86-setup.exe` (i `-x64-setup.exe`).
+**Uobičajeno: gotov program sa GitHub-a** (build radi GitHub, vidi `06-github-build-i-verzije.md`):
+- izdanje: stranica *Releases* repoa → `DnevnikBrzePoste-<verzija>-windows-x86.exe` i `pokreni-dijagnostiku.bat`;
+- ili poslednji build: *Actions → Build → poslednji uspešan → Artifacts → windows-x86* (zip; potrebna je prijava na GitHub).
 
-Zabeležiti: da li su testovi prošli (broj na kraju, npr. „44 passed“) i da li je instaler napravljen.
+**Alternativa: ručni build na Windows računaru**
+1. Instalirati **Python 3.15 za Windows, 32-bit** sa python.org („Windows installer (32-bit)“).
+2. Preuzeti projekat (*Code → Download ZIP* na GitHub-u) i raspakovati ga u putanju bez razmaka i zagrada, npr. `C:\DnevnikBrzePoste`.
+3. U Command Prompt-u u tom folderu pokrenuti `packaging\build_windows_x86.bat` (za 64-bit: `build_windows_x64.bat`).
+   - Ako komanda `py` ne postoji: pre toga `set BASE_PYTHON=C:\Putanja\do\python.exe`.
+4. Skripta instalira zavisnosti, **pokreće sve automatske testove** (prekida build ako ne prođu) i pravi `build\dist-win-x86\DnevnikBrzePoste.exe`.
 
 ## Korak 2 — Test na stvarnom Windows 10 32-bit računaru
 
 0. Potvrditi da je sistem 32-bitni: *Settings → System → About → System type: „32-bit operating system“*.
-1. Pokrenuti `DnevnikBrzePoste-0.0.1-x86-setup.exe` i instalirati.
-2. Iz Start menija pokrenuti **„Dnevnik brze pošte – tehnička provera (FAZA 0)“**.
-   - Radi nad posebnom test bazom; korisnička baza se ne dira.
-   - Traje do nekoliko minuta (50.000 test zapisa, PDF, Excel, backup, prozor).
-   - Rezultat je u `Dokumenti\DnevnikBrzePoste-dijagnostika\`: `dijagnostika.txt`, `dijagnostika.pdf`, `dijagnostika.xlsx`, `dijagnostika_prozor.png` i rezervna kopija.
-   - U `dijagnostika.txt` red „Windows arhitektura“ mora pokazati **„32-bitni Windows“**, a red „Python“ — **„proces je 32-bitni“**.
-3. Pokrenuti običnu aplikaciju **„Dnevnik brze pošte“** i ručno proveriti:
+1. Kopirati `DnevnikBrzePoste-...-windows-x86.exe` i `pokreni-dijagnostiku.bat` u isti folder (npr. `C:\DnevnikBrzePoste`).
+   - Program nije digitalno potpisan: Windows može prikazati „Windows protected your PC“ → *More info → Run anyway*.
+2. Pokrenuti **`pokreni-dijagnostiku.bat`** dvoklikom.
+   - Radi nad posebnom test bazom; prava baza se ne dira. Traje do nekoliko minuta (50.000 test zapisa, PDF, Excel, rezervna kopija, prozor).
+   - Na kraju se otvara `dijagnostika.txt`. Svi rezultati su u folderu `DnevnikBrzePoste-dijagnostika` na radnoj površini.
+   - Red „Windows arhitektura“ mora pokazati **„32-bitni Windows“**, a red „Python“ — **„proces je 32-bitni“**.
+3. Pokrenuti sam `.exe` dvoklikom i ručno proveriti:
 
 | # | Provera | Očekivano | Rezultat |
 |---|---|---|---|
-| 1 | Pokretanje | Glavni prozor se otvara bez prijave, za nekoliko sekundi | |
+| 1 | Pokretanje | Glavni prozor se otvara bez instalacije i bez prijave (prvo pokretanje može trajati nekoliko sekundi duže) | |
 | 2 | Nova firma | „Nova firma“ → naziv „Test Šabac“ → Sačuvaj; firma izabrana u polju „Firma“ | |
 | 3 | Validacija | „Nova firma“ sa PIB „123“ → poruka „PIB mora imati tačno 9 cifara.“ | |
 | 4 | Nova pošiljka | Primalac „Đura Jakšić“, poštarina „350,00“, otkup „1.000,00“, broj „688 001/12345678“ → red u tabeli | |
@@ -44,13 +43,13 @@ Zabeležiti: da li su testovi prošli (broj na kraju, npr. „44 passed“) i da
 | 11 | PDF | „PDF izveštaj“ → fajl se otvara, srpska slova ispravna, landscape, „Strana 1“ | |
 | 12 | Excel | „Excel izvoz“ → otvara se u Excel-u ili LibreOffice-u, iznosi su brojevi | |
 | 13 | Rezervna kopija | „Rezervna kopija“ → izabrati folder → poruka o uspehu, fajl postoji | |
-| 14 | Trajnost | Zatvoriti i ponovo pokrenuti aplikaciju → podaci su tu | |
-| 15 | Deinstalacija | Deinstalacija radi; baza u `%APPDATA%\DnevnikBrzePoste` ostaje | |
+| 14 | Trajnost | Zatvoriti i ponovo pokrenuti program → podaci su tu | |
+| 15 | Bez instalacije | Program radi i kada se `.exe` premesti u drugi folder; podaci ostaju (baza je u `%APPDATA%\DnevnikBrzePoste`) | |
 
 4. Poslati: `dijagnostika.txt`, `dijagnostika_prozor.png`, popunjenu tabelu i eventualne poruke o greškama (snimak ekrana).
 
 ## Korak 3 — Windows 64-bit
 
-Isti postupak sa `DnevnikBrzePoste-0.0.1-x64-setup.exe` na 64-bitnom Windows 10 ili 11 (dovoljni su dijagnostika i stavke 1, 4, 11, 12).
+Isto sa `DnevnikBrzePoste-...-windows-x64.exe` na 64-bitnom Windows 10 ili 11 (dovoljni su dijagnostika i stavke 1, 4, 11, 12).
 
-**Dodatno:** 32-bitni instaler (x86) treba da radi i na 64-bitnom Windows-u. Ako je moguće, pokrenuti i njega na 64-bitnom računaru (dijagnostika će pokazati „64-bitni Windows“ i „proces je 32-bitni“).
+**Dodatno:** 32-bitni program (x86) treba da radi i na 64-bitnom Windows-u (dijagnostika tada pokazuje „64-bitni Windows“ i „proces je 32-bitni“). To GitHub proverava pri svakom build-u.

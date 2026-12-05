@@ -31,11 +31,11 @@ Završeno:
 - Prototip (`src/dnevnik/`): glavni prozor sa izborom firme („Sve firme“) i godine, pretragom, virtuelnom tabelom (sortiranje, promena širine i redosleda kolona), forme „Nova firma“ i „Nova pošiljka“ (validacija, Enter za sledeće polje, logika ko plaća poštarinu), SQLite baza sa Alembic migracijom pri prvom pokretanju, PDF i Excel izvoz, rezervna kopija sa proverom integriteta, režim `--dijagnostika`.
 - 44 automatska testa (pytest): svi prolaze na macOS arm64 i x86_64.
 - PyInstaller build-ovi: macOS arm64 i x86_64 (Rosetta). Oba zapakovana programa prolaze dijagnostiku i normalno startuju.
-- Windows: `packaging/build_windows_x86.bat`, `build_windows_x64.bat` (pokreću testove pa build) i Inno Setup instaler `packaging/installer.iss`.
+- Windows: `packaging/build_windows_x86.bat`, `build_windows_x64.bat` (pokreću testove pa build) prave **jedan portable `.exe`, bez instalacije** (odluka vlasnika); uz njega ide `packaging/pokreni-dijagnostiku.bat`.
 - Dokumentacija: `docs/04-protokol-testa-windows.md` (šta vlasnik testira) i `docs/05-rezultati-faze-0.md` (rezultati, ispravljeni problemi, ograničenja). `README.md` napisan.
 
 Nije urađeno (ne može sa Mac-a):
-- Windows build (x86, x64), instaler i **test na Windows 10 32-bit**. Windows skripte i `.iss` nikad nisu pokrenute, pa mogu imati greške koje će se pokazati tek na Windows-u.
+- **Test na stvarnom Windows 10 32-bit računaru.** Windows build radi GitHub Actions (vidi rezultat poslednjeg build-a u `docs/06-github-build-i-verzije.md` i na GitHub-u).
 
 ## Implementirane funkcionalnosti (prototip, nije puna aplikacija)
 
@@ -53,7 +53,7 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 
 1. **Test na Windows 10 32-bit (blokira kraj FAZE 0):** vlasnik pravi build na Windows računaru i testira ga po `docs/04-protokol-testa-windows.md`, pa šalje `dijagnostika.txt`, snimak prozora i popunjenu tabelu provera.
 2. Memorija: dijagnostika ima vrh oko 470 MB na macOS-u. Aplikacija sa 50.000 zapisa troši oko 315 MB, od čega je oko 164 MB osnovna potrošnja wxPython-a na macOS-u. Stvarni broj za 32-bitni Windows daje dijagnostika (granica procesa je 2 GB).
-3. Ograničenja iz `docs/05-rezultati-faze-0.md`: sistemski font za PDF, instaler na engleskom, nepotpisan macOS build, Intel Mac proveren samo preko Rosetta-e.
+3. Ograničenja iz `docs/05-rezultati-faze-0.md`: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, Intel Mac proveren samo preko Rosetta-e.
 
 ## Sledeći koraci
 

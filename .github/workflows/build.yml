@@ -54,13 +54,7 @@ jobs:
         with:
           python-version: "3.15"
           architecture: ${{ matrix.arch }}
-      - name: Inno Setup (ako nije već instaliran)
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -and -not (Test-Path "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup -y --no-progress
-          }
-      - name: Build skriptom packaging\build_windows_${{ matrix.arch }}.bat (testovi + PyInstaller + instaler)
+      - name: Build skriptom packaging\build_windows_${{ matrix.arch }}.bat (testovi + PyInstaller, portable .exe)
         shell: cmd
         run: |
           set BASE_PYTHON=%pythonLocation%\python.exe
@@ -77,7 +71,7 @@ jobs:
       - name: Dijagnostika zapakovanog programa
         shell: pwsh
         run: |
-          $exe = "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste\DnevnikBrzePoste.exe"
+          $exe = "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste.exe"
           $p = Start-Process -FilePath $exe -ArgumentList '--dijagnostika', "$PWD\dijagnostika" -Wait -PassThru
           Get-Content dijagnostika\dijagnostika.txt
           $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Python:|REZULTAT|Najve)'
@@ -87,9 +81,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item "build\installer\DnevnikBrzePoste-$env:VERSION-${{ matrix.arch }}-setup.exe" out\
-          Compress-Archive -Path "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste" -DestinationPath "out\DnevnikBrzePoste-$env:VERSION-windows-${{ matrix.arch }}-portable.zip"
+          Copy-Item "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste.exe" "out\DnevnikBrzePoste-$env:VERSION-windows-${{ matrix.arch }}.exe"
           Copy-Item dijagnostika\dijagnostika.txt "out\dijagnostika-windows-${{ matrix.arch }}.txt"
+          if ("${{ matrix.arch }}" -eq "x86") { Copy-Item packaging\pokreni-dijagnostiku.bat out\ }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
@@ -162,14 +156,15 @@ jobs:
 
           | Fajl | Za |
           |---|---|
-          | `DnevnikBrzePoste-*-x86-setup.exe` | Windows 32-bit (radi i na 64-bit) — instaler |
-          | `DnevnikBrzePoste-*-x64-setup.exe` | Windows 64-bit — instaler |
-          | `*-windows-*-portable.zip` | Windows bez instalacije (raspakovati i pokrenuti `DnevnikBrzePoste.exe`) |
+          | `DnevnikBrzePoste-*-windows-x86.exe` | Windows 32-bit (radi i na 64-bit) — portable, bez instalacije |
+          | `DnevnikBrzePoste-*-windows-x64.exe` | Windows 64-bit — portable, bez instalacije |
+          | `pokreni-dijagnostiku.bat` | tehnička provera: staviti u isti folder kao `.exe` i pokrenuti dvoklikom |
           | `*-macos-arm64.zip` / `*-macos-x64.zip` | macOS Apple Silicon / Intel |
           | `dijagnostika-*.txt` | rezultat tehničke provere na GitHub-ovim mašinama |
 
           Napomene:
-          - Programi nisu digitalno potpisani: Windows SmartScreen i macOS mogu upozoriti pri prvom pokretanju.
+          - Windows program je jedan `.exe` fajl: nema instalacije, samo se pokrene. Baza podataka se čuva u `%APPDATA%\DnevnikBrzePoste`.
+          - Programi nisu digitalno potpisani: Windows SmartScreen i macOS mogu upozoriti pri prvom pokretanju (Windows: „More info“ → „Run anyway“).
           - Windows 32-bit je proveren na GitHub-u samo kao 32-bitni proces na 64-bitnom Windows-u; potvrda na stvarnom Windows 10 32-bit računaru se radi po `docs/04-protokol-testa-windows.md`.
           EOF
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Dnevnik brze pošte $TAG (razvojna verzija)" --notes-file notes.md

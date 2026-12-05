@@ -5,10 +5,8 @@ REM  Pokretanje iz korena projekta:  packaging\build_windows_x86.bat
 REM  Preduslovi:
 REM    - Python 3.15 za Windows, 32-bitna verzija (python.org, "Windows installer (32-bit)")
 REM      sa "py launcher"-om (podrazumevano se instalira).
-REM    - Inno Setup 6 (jrsoftware.org) - samo za instalacioni paket; bez njega se pravi samo folder.
 REM  Rezultat:
-REM    build\dist-win-x86\DnevnikBrzePoste\DnevnikBrzePoste.exe   (samostalni program)
-REM    build\installer\DnevnikBrzePoste-<verzija>-x86-setup.exe    (instaler)
+REM    build\dist-win-x86\DnevnikBrzePoste.exe   (jedan portable fajl, bez instalacije)
 REM ============================================================================
 setlocal
 cd /d "%~dp0\.."
@@ -44,18 +42,6 @@ echo === PyInstaller build ===
 %PY% -m PyInstaller --noconfirm --clean --distpath build\dist-win-x86 --workpath build\work-win-x86 packaging\DnevnikBrzePoste.spec
 if errorlevel 1 exit /b 1
 
-for /f "usebackq delims=" %%v in (`%PY% -c "import sys; sys.path.insert(0, r'src'); import dnevnik; print(dnevnik.__version__)"`) do set APPVER=%%v
-
-set ISCC="%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
-if not exist %ISCC% set ISCC="%ProgramFiles%\Inno Setup 6\ISCC.exe"
-if exist %ISCC% (
-  echo.
-  echo === Instalacioni paket ===
-  %ISCC% /DArch=x86 /DAppVersion=%APPVER% packaging\installer.iss || exit /b 1
-) else (
-  echo UPOZORENJE: Inno Setup 6 nije pronadjen - instaler nije napravljen, samo folder programa.
-)
-
 echo.
-echo GOTOVO. Program: build\dist-win-x86\DnevnikBrzePoste\DnevnikBrzePoste.exe
+echo GOTOVO. Portable program: build\dist-win-x86\DnevnikBrzePoste.exe
 endlocal

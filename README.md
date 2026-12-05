@@ -33,7 +33,7 @@ Promenljiva `DNEVNIK_DATA_DIR` zadaje drugi folder (za testove).
 
 - **macOS:** `.venv/bin/pyinstaller --noconfirm --clean --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec`
 - **macOS Intel** (na Apple Silicon, preko Rosetta-e): isto, ali sa x86_64 okruženjem (`arch -x86_64 python3.15 -m venv build/venv-x86_64`).
-- **Windows 32-bit:** `packaging\build_windows_x86.bat` (32-bitni Python 3.15 + Inno Setup 6).
+- **Windows 32-bit:** `packaging\build_windows_x86.bat` (32-bitni Python 3.15) → jedan portable `DnevnikBrzePoste.exe`, bez instalacije.
 - **Windows 64-bit:** `packaging\build_windows_x64.bat`.
 
 Postupak testiranja na Windows-u: `docs/04-protokol-testa-windows.md`.
@@ -49,6 +49,6 @@ Postupak testiranja na Windows-u: `docs/04-protokol-testa-windows.md`.
 ```
 src/dnevnik/   db/ (modeli, sesija), migrations/ (Alembic), services/ (poslovna logika), ui/ (wxPython)
 tests/         pytest
-packaging/     PyInstaller spec, Windows build skripte, Inno Setup instaler
+packaging/     PyInstaller spec, Windows build skripte, pokreni-dijagnostiku.bat
 docs/          arhitektura, odluke, plan, protokol testa, rezultati
 ```

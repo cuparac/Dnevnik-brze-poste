@@ -32,7 +32,7 @@ Dnevnik brze poste/
 │   ├── services/            poslovna logika
 │   └── ui/                  wxPython prozori i kontrole
 ├── tests/                   pytest
-├── packaging/               PyInstaller spec, build_windows_x86.bat, build_windows_x64.bat, installer.iss (Inno Setup)
+├── packaging/               PyInstaller spec, build_windows_x86.bat, build_windows_x64.bat, pokreni-dijagnostiku.bat (Windows: jedan portable .exe)
 └── docs/
 ```
 
