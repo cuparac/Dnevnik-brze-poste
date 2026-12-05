@@ -7,7 +7,7 @@ _Datum: 2026-12-05. Razvojni računar: Mac Apple Silicon, macOS 27.2.1, Python 3
 | Platforma | Build | Automatski testovi | Dijagnostika | Normalno pokretanje | Status |
 |---|---|---|---|---|---|
 | **Windows 32-bit (x86)** | ✅ portable `.exe` (GitHub Actions) | ✅ 44/44 | ✅ sve prošlo, 32-bitni proces, 176 MB | ⏳ | Radi kao 32-bitni proces na 64-bitnom Windows Server-u. **Stvarni Windows 10 32-bit NIJE POTVRĐEN** — čeka test (`04-protokol-testa-windows.md`) |
-| Windows 64-bit | ✅ portable `.exe` (GitHub Actions) | ✅ 44/44 | ✅ sve prošlo | ⏳ | Potvrđeno na GitHub-ovom Windows Server-u; ručno pokretanje nije provereno |
+| Windows 64-bit | ✅ portable `.exe` (GitHub Actions) | ✅ 44/44 | ✅ sve prošlo, 265 MB | ⏳ | Potvrđeno na GitHub-ovom Windows Server-u; ručno pokretanje nije provereno |
 | macOS Apple Silicon | ✅ PyInstaller `.app`, 86 MB | ✅ 44/44 | ✅ sve prošlo | ✅ otvara se, pravi bazu | Potvrđeno |
 | macOS Intel (x86_64) | ✅ PyInstaller `.app` | ✅ 44/44 | ✅ sve prošlo | ✅ | Potvrđeno preko Rosetta-e i na stvarnom Intel runner-u na GitHub-u (44/44, dijagnostika prošla, 315 MB) |
 
@@ -50,7 +50,7 @@ REZULTAT: SVE PROVERE SU PROŠLE
 1. **Memorija:** prva verzija dijagnostike je imala vrh od 663 MB. Excel izvoz je prebačen na pisanje red po red (write-only), redovi tabele koriste `slots`, test zapisi se upisuju u delovima. Dijagnostika sada: oko 470 MB (macOS arm64, više koraka sa 50.000 zapisa u istom procesu). Sama aplikacija sa 50.000 zapisa: oko 315 MB na macOS-u, od čega je oko 164 MB osnovna potrošnja wxPython-a na macOS-u. Na 32-bitnom Windows-u očekuje se manje; **stvarni broj daje dijagnostika na tom računaru** (granica 32-bitnog procesa je 2 GB).
 2. **Pad pri pokretanju zapakovanog programa:** `wx.UILocale` ne postoji u wxPython 4.3.2. Ispravljeno na `wx.Locale(wx.LANGUAGE_DEFAULT)` i dodat automatski test za podešavanje aplikacije pri startu. Otkriveno samo zato što je zapakovani program pokrenut ručno, ne samo dijagnostika.
 3. **UI testovi na Windows-u (GitHub):** 4 testa su visila/padala jer su otvarala modalne dijaloge. Forme sada imaju `save()` koji testovi zovu direktno; posle toga 44/44 na svim platformama.
-4. **Memorija na Windows x64:** dijagnostika je prikazivala „0 MB“ jer ctypes poziv nije imao zadate tipove za 64-bitni HANDLE. Ispravljeno; čeka potvrdu na sledećem GitHub build-u.
+4. **Memorija na Windows x64:** dijagnostika je prikazivala „0 MB“ jer ctypes poziv nije imao zadate tipove za 64-bitni HANDLE. Ispravljeno i potvrđeno na GitHub-u (Windows x64: 265 MB).
 5. **Test za PDF font:** ReportLab ugrađuje font pod pravim imenom (Arial); test je ispravljen da proverava ugrađen TrueType font.
 
 ## Poznata ograničenja i rizici

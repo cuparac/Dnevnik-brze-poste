@@ -50,7 +50,7 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 - Dijagnostika zapakovanog programa: sve provere prošle (macOS arm64 i x86_64).
 - GitHub Actions: 44/44 i dijagnostika prošla na Windows x86 (32-bitni proces na 64-bitnom Windows Server-u), Windows x64, macOS arm64 i macOS Intel.
 - Prvi CI pokušaj: 4 UI testa padala na Windows-u (modalni dijalozi). Ispravljeno: forme imaju `save()`, testovi ga zovu direktno.
-- Ispravljeno posle toga: dijagnostika na Windows x64 prikazivala „0 MB“ memorije (ctypes bez zadatih tipova za 64-bitni HANDLE). Ispravka još nije proverena na GitHub-u (čeka push).
+- Ispravljeno posle toga: dijagnostika na Windows x64 prikazivala „0 MB“ memorije (ctypes bez zadatih tipova za 64-bitni HANDLE). Potvrđeno na GitHub-u: Windows x64 sada 265 MB, x86 175 MB.
 - Stvarni Windows 10 32-bit: nije testirano.
 
 ## Otvoreni problemi / blokeri
@@ -61,7 +61,7 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 
 ## Sledeći koraci
 
-1. Vlasnik (potvrdio 2026-12-05 da ima i Windows računar za build i stvarni Windows 10 32-bit računar): Windows build i test po protokolu (32-bit obavezno, 64-bit poželjno). Najlakše: preuzeti `DnevnikBrzePoste-…-windows-x86.exe` i `pokreni-dijagnostiku.bat` sa GitHub-a (Artifacts ili Releases kad se napravi tag `v0.0.1`). Ručni build: skripte primaju `BASE_PYTHON` ako `py` launcher ne postoji.
+1. Vlasnik (potvrdio 2026-12-05 da ima i Windows računar za build i stvarni Windows 10 32-bit računar): Windows build i test po protokolu (32-bit obavezno, 64-bit poželjno). Najlakše: preuzeti `DnevnikBrzePoste-…-windows-x86.exe` i `pokreni-dijagnostiku.bat` sa GitHub-a (https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1). Ručni build: skripte primaju `BASE_PYTHON` ako `py` launcher ne postoji.
 2. Ako test prođe: konačni predlog wxPython-a, izveštaj o kraju FAZE 0 i zahtev za odobrenje FAZE 1.
 3. Ako ne prođe: analiza `dijagnostika.txt`/grešaka; ispravka ili prelazak na Tkinter (menja se samo `ui`) i novi test.
 4. FAZA 1 (posle odobrenja): po `docs/03-plan-razvoja.md`.
@@ -71,7 +71,7 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 - Okruženje: `.venv` (Python 3.15, arm64) i `build/venv-x86_64` (Rosetta). Testovi: `.venv/bin/python -m pytest -q`.
 - Pokretanje: `PYTHONPATH=src .venv/bin/python -m dnevnik`. Dijagnostika: `... -m dnevnik --dijagnostika <folder>`.
 - Build-ovi su u `build/` (ne čuvaju se u Git-u).
-- GitHub: `main` u `cuparac/Dnevnik-brze-poste` je na 524560c; lokalni commit sa ispravkom memorije (Windows x64) i ažuriranim dokumentima još nije poslat. Tag `v0.0.1` još nije napravljen (čeka odobrenje vlasnika).
+- GitHub: `main` u `cuparac/Dnevnik-brze-poste` je na bd5208a. **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
 - GitHub Actions (`.github/workflows/build.yml`, `docs/06-github-build-i-verzije.md`): build za Windows x86/x64 i macOS arm64/x64 na svaki push; tag `v0.x.y` pravi pre-release. Vlasnik je 2026-12-05 tražio v0 izdanja dok projekat ne bude kompletan.
 
 ## Istorija sesija
