@@ -209,6 +209,27 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
   (simulator miša nema dozvolu), pa je provereno kroz isti događaj koji tabela šalje pri prevlačenju; vlasnik
   proverava rukom na Windows-u (korak 9 ispod).
 
+## Ispravka 0.2.1 — pad pri pokretanju na starijim procesorima
+
+**Prijava vlasnika (Windows 10 32-bit, v0.2.0):** program se ruši pri pokretanju porukom
+„NumPy was built with baseline optimizations (X86_V2) but your machine doesn't support (X86_V2)“.
+
+**Uzrok:** numpy se instalira kao zavisnost wxPython-a 4.3.2 i PyInstaller ga je ubacivao u paket. Program ga ne
+koristi, ali openpyxl ga učitava ako postoji (pri učitavanju modula za izvoz, dakle pri svakom pokretanju). numpy 2.x
+zahteva procesor sa SSE4.2/POPCNT (x86-64-v2), pa se na starijim procesorima ruši sa `RuntimeError`, koji openpyxl ne
+hvata (hvata samo `ImportError`). GitHub build ovo nije mogao da otkrije jer njegovi računari imaju novije procesore.
+
+**Ispravka:**
+- `packaging/DnevnikBrzePoste.spec`: `numpy` u `excludes` — više nije u paketu; openpyxl radi i bez njega.
+- Dijagnostika: nova provera „Paket bez numpy (stariji procesori)“ — u zapakovanom programu ne sme biti numpy;
+  pošto GitHub build pokreće dijagnostiku zapakovanog programa, build pada ako numpy ponovo uđe u paket.
+- Dijagnostika na Windows-u upisuje i mogućnosti procesora (SSE2, SSE3, SSE4.1, SSE4.2, AVX, AVX2).
+- `tests/test_packaging.py` (+5): numpy isključen u spec fajlu; uvoz glavnog prozora, Excel i PDF izvoz rade bez
+  numpy-ja; provera paketa (preskočena van paketa, greška ako je numpy u paketu, u redu ako nije).
+
+**Provera:** 161 test prolazi; lokalni macOS build — u paketu nema numpy fajlova, dijagnostika zapakovanog programa
+prošla (sve provere, uključujući novu). Stvarna potvrda: pokretanje 0.2.1 na vlasnikovom Windows 10 32-bit.
+
 ## Izveštaj o FAZI 2 (stanje 2026-12-05)
 
 **Urađeno:** finansijska evidencija (fakture, isplate otkupa, delimično, statusi, istorija), statistika sa otvaranjem
@@ -231,7 +252,7 @@ kolona; City Express dužina (8 cifara) potvrđena.
 
 **Za kraj faze:** provera vlasnika na Windows 10 32-bit (lista ispod) i potvrda vlasnika.
 
-### Provera za vlasnika (Windows 10 32-bit, verzija 0.2.0)
+### Provera za vlasnika (Windows 10 32-bit, verzija 0.2.1 — 0.2.0 se ne pokreće na starijim procesorima)
 1. Pokrenuti novi `.exe` — postojeća baza se nadograđuje sama; ikona programa u naslovnoj traci i na traci zadataka.
 2. Označiti dve pošiljke istog kurira → „Fakturiši…“ → broj fakture, smanjiti iznos jedne → Sačuvaj; kolona
    „Fakturisanje“: Fakturisano / Delimično fakturisano. Isto za „Isplata otkupa…“.

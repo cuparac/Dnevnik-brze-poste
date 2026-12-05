@@ -79,6 +79,29 @@ def _peak_memory_mb() -> str:
         return "nepoznato"
 
 
+def _cpu_features() -> str:
+    """Skup instrukcija procesora (Windows); bitno za starije procesore bez SSE4.2."""
+    if sys.platform != "win32":
+        return "nije dostupno na ovom sistemu"
+    try:
+        present = ctypes.windll.kernel32.IsProcessorFeaturePresent
+        names = [("SSE2", 10), ("SSE3", 13), ("SSE4.1", 37), ("SSE4.2", 38), ("AVX", 39), ("AVX2", 40)]
+        return ", ".join(f"{name} {'da' if present(code) else 'ne'}" for name, code in names)
+    except Exception as err:  # noqa: BLE001 - samo informacija
+        return f"nepoznato ({err})"
+
+
+def check_no_numpy() -> str:
+    """U zapakovanom programu numpy ne sme da postoji (vidi excludes u DnevnikBrzePoste.spec)."""
+    import importlib.util
+
+    if not getattr(sys, "frozen", False):
+        return "preskočeno (program nije zapakovan)"
+    if importlib.util.find_spec("numpy") is not None:
+        raise AssertionError("numpy je ušao u paket; na procesorima bez SSE4.2 program se ne pokreće")
+    return "numpy nije u paketu"
+
+
 def _system_info(report: Report) -> None:
     import openpyxl
     import reportlab
@@ -96,6 +119,7 @@ def _system_info(report: Report) -> None:
         report.info(f"Windows arhitektura: PROCESSOR_ARCHITECTURE={arch}, "
                     f"PROCESSOR_ARCHITEW6432={wow or '(nema)'} => {os_bits}")
     report.info(f"Procesor (machine): {platform.machine()}")
+    report.info(f"Procesor (mogućnosti): {_cpu_features()}")
     report.info(f"Python: {sys.version.split()[0]}, proces je {struct.calcsize('P') * 8}-bitni")
     report.info(f"Zapakovano (PyInstaller): {'da' if getattr(sys, 'frozen', False) else 'ne'}")
     report.info(f"wxPython {wx.version()} | SQLite {sqlite3.sqlite_version} | SQLAlchemy {sqlalchemy.__version__}"
@@ -185,6 +209,7 @@ def run_diagnostics(folder: Path) -> int:
     def gui():
         return _gui_check(state["db"], folder)
 
+    report.step("Paket bez numpy (stariji procesori)", check_no_numpy)
     report.step("Kreiranje SQLite baze i migracija", open_db)
     if "db" in state:
         report.step("Upis test zapisa (opterećenje)", seed)

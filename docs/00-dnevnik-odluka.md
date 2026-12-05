@@ -23,4 +23,5 @@
 | 2026-12-05 | Automatska rezervna kopija pri zatvaranju programa je podrazumevano uključena (folder `rezervne-kopije` pored baze, poslednjih 7); menja se u prozoru „Rezervne kopije“ | Zaštita podataka; bez servisa u pozadini |
 | 2026-12-05 | Ikona programa iz slike vlasnika (`packaging/icons/izvor-ikone.png`) | Vlasnik |
 | 2026-12-05 | City Express: posle početka 688001/688002/688005 dolazi **8 cifara** (potvrda pravila koje je već bilo u programu) | Vlasnik |
+| 2026-12-05 | numpy se isključuje iz paketa (nije potreban; numpy 2.x traži SSE4.2 i rušio je v0.2.0 na starijem procesoru); dijagnostika proverava da ga nema | Prijava vlasnika; `docs/08-faza-2.md` (ispravka 0.2.1) |
 | 2026-12-05 | Pre izdanja v0.2.0 dodati: vraćanje obrisanih pošiljaka (bez trajnog brisanja), PDF fakture i isplate za štampu, pamćenje redosleda kolona | Vlasnik; `docs/08-faza-2.md` (2e) |

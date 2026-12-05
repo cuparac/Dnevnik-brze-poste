@@ -79,7 +79,7 @@ jobs:
           $exe = "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste.exe"
           $p = Start-Process -FilePath $exe -ArgumentList '--dijagnostika', "$PWD\dijagnostika" -Wait -PassThru
           Get-Content dijagnostika\dijagnostika.txt
-          $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Python:|REZULTAT|Najve)'
+          $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Procesor|Python:|REZULTAT|Najve)'
           foreach ($l in $sel) { Write-Output "::notice title=Dijagnostika ${{ matrix.arch }}::$($l.Line)" }
           if ($p.ExitCode -ne 0) { Write-Output "::error::Dijagnostika nije prošla (exit $($p.ExitCode))"; exit 1 }
       - name: Pakovanje

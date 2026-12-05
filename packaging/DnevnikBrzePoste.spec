@@ -17,7 +17,10 @@ a = Analysis(
         (str(SRC / "dnevnik" / "resources"), "dnevnik/resources"),  # ikona prozora
     ],
     hiddenimports=["dnevnik.diagnostics", "sqlalchemy.dialects.sqlite", "logging.config"],
-    excludes=["tkinter", "pytest"],
+    # numpy stiže samo kao zavisnost wxPython-a; programu ne treba. Mora ostati isključen: openpyxl ga
+    # učitava ako postoji, a numpy 2.x traži procesor sa SSE4.2 (x86-64-v2) i ruši program na starijim
+    # procesorima pri pokretanju (prijava sa Windows 10 32-bit, v0.2.0).
+    excludes=["tkinter", "pytest", "numpy"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

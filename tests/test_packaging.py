@@ -1,0 +1,59 @@
+"""Pakovanje: numpy ne sme u paket (numpy 2.x ruši program na procesorima bez SSE4.2)."""
+
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from dnevnik import diagnostics
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_spec_excludes_numpy():
+    spec = (ROOT / "packaging" / "DnevnikBrzePoste.spec").read_text(encoding="utf-8")
+    excludes = re.search(r"excludes=\[([^\]]*)\]", spec).group(1)
+    assert '"numpy"' in excludes
+
+
+def test_app_works_without_numpy(tmp_path):
+    """Isto kao u paketu: numpy nije dostupan, a Excel i PDF izvoz rade (openpyxl ga ne zahteva)."""
+    script = f"""
+import sys
+sys.modules["numpy"] = None  # import numpy -> ImportError, kao kada nije u paketu
+from dnevnik.services.exports import ReportInfo, export_pdf, export_xlsx
+from dnevnik.services.shipments import Totals
+import dnevnik.ui.main_window  # isti lanac uvoza kao pri pokretanju programa
+info = ReportInfo(title="t", company_label="f", period_label="p")
+t = Totals()
+export_xlsx([], t, info, {str(tmp_path / 'a.xlsx')!r})
+export_pdf([], t, info, {str(tmp_path / 'a.pdf')!r})
+assert "numpy" not in sys.modules or sys.modules["numpy"] is None
+print("OK")
+"""
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=env, timeout=120)
+    assert out.returncode == 0, out.stderr
+    assert "OK" in out.stdout
+
+
+def test_check_no_numpy_skipped_when_not_frozen(monkeypatch):
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    assert "preskočeno" in diagnostics.check_no_numpy()
+
+
+def test_check_no_numpy_fails_when_bundled(monkeypatch):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
+    with pytest.raises(AssertionError):
+        diagnostics.check_no_numpy()
+
+
+def test_check_no_numpy_ok_when_absent(monkeypatch):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+    assert diagnostics.check_no_numpy() == "numpy nije u paketu"
