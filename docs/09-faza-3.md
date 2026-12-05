@@ -120,6 +120,7 @@ status i upiše ga u programu — sa pregledom svih označenih pošiljaka redom 
 - Izmenjeni postojeći testovi zbog migracije `0007` (verzija šeme, primer D Express-a, simulacija stare kopije).
 - Ukupno **173 testa prolaze**. Lokalni macOS build: dijagnostika zapakovanog programa prošla. Nadogradnja kopije
   stvarne baze sa 50.000 zapisa (šema 0006 → 0007): 0,01 s, integritet u redu, adrese upisane.
+- GitHub izdanje `v0.3.0` (run 47580313014): 173/173 i dijagnostika uspešni na sve 4 platforme.
 - Pravo otvaranje pregledača se u automatskim testovima ne izvodi (zamenjeno); proverava ga vlasnik na Windows-u.
 
 ### Provera za vlasnika (Windows 10 32-bit, verzija 0.3.0)
