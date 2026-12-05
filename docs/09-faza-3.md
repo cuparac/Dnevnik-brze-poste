@@ -82,6 +82,8 @@ ključ, onda ne mora“. Počinju delovi **3a i 3b**. Delovi 3c–3e (adapteri) 
 - Nijedan nije trajno besplatan za redovan rad, nijedan ne pokriva D Express i AKS, a podaci dolaze od posrednika
   (nisu zvanična integracija kurira — korišćenje traži izmenu pravila 16 uz saglasnost vlasnika).
 
+**Odluka vlasnika (2026-12-06): ostaje bez API-ja** — ni zvanični API kurira ni servisi treće strane; pravilo 16 se ne menja.
+
 Zato je rešenje bez API-ja: program otvara zvaničnu stranicu i kopira broj, korisnik nalepi broj (Ctrl+V), pogleda
 status i upiše ga u programu — sa pregledom svih označenih pošiljaka redom (3b).
 

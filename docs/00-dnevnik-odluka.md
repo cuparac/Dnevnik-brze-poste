@@ -23,6 +23,7 @@
 | 2026-12-05 | Automatska rezervna kopija pri zatvaranju programa je podrazumevano uključena (folder `rezervne-kopije` pored baze, poslednjih 7); menja se u prozoru „Rezervne kopije“ | Zaštita podataka; bez servisa u pozadini |
 | 2026-12-05 | Ikona programa iz slike vlasnika (`packaging/icons/izvor-ikone.png`) | Vlasnik |
 | 2026-12-05 | City Express: posle početka 688001/688002/688005 dolazi **8 cifara** (potvrda pravila koje je već bilo u programu) | Vlasnik |
+| 2026-12-06 | Provereni besplatni API servisi treće strane (17TRACK: jednokratno 200 brojeva, bez D Express-a i AKS-a; Ship24: 10 mesečno); **vlasnik odlučio: ostaje bez API-ja**, pravilo 16 se ne menja | Vlasnik; `docs/09-faza-3.md` |
 | 2026-12-05 | FAZA 3 bez API-ja (vlasnik nema pristup): 3a zvanična stranica za praćenje + kopiranje broja, 3b provera statusa pošiljku po pošiljku uz ručni upis; bez servisa treće strane i bez automatskog čitanja stranica; adapteri čekaju pristup | Vlasnik; pravilo 16; `docs/09-faza-3.md` |
 | 2026-12-05 | **Odobren početak FAZE 3**; istraživanje: zvanična javna dokumentacija postoji za Poštu Srbije (WSP WebAPI) i delimično za BEX; za sve je potreban nalog/ugovor vlasnika; City Express, D Express i AKS bez javne dokumentacije | Vlasnik; `docs/09-faza-3.md` |
 | 2026-12-05 | **FAZA 2 završena** (v0.2.2: provera na Windows 10 32-bit, svih 11 koraka); FAZA 3 čeka odobrenje | Vlasnik |
