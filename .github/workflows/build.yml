@@ -68,6 +68,11 @@ jobs:
         run: |
           $line = Select-String -Path build-log.txt -Pattern '(passed|failed|error)' | Select-Object -Last 1
           if ($line) { Write-Output "::notice title=pytest ${{ matrix.arch }}::$($line.Line.Trim())" }
+          # Imena i poruke palih testova (vidljivo i bez preuzimanja loga)
+          $failed = Select-String -Path build-log.txt -Pattern '^(FAILED|ERROR) '
+          foreach ($f in $failed) { Write-Output "::error title=Test ${{ matrix.arch }}::$($f.Line.Trim())" }
+          $errs = Select-String -Path build-log.txt -Pattern '^E   ' | Select-Object -First 15
+          foreach ($e in $errs) { Write-Output "::warning title=Detalj ${{ matrix.arch }}::$($e.Line.Trim())" }
       - name: Dijagnostika zapakovanog programa
         shell: pwsh
         run: |
@@ -114,6 +119,7 @@ jobs:
       - name: Testovi
         run: |
           python -m pytest -q -p no:cacheprovider 2>&1 | tee pytest.txt
+          grep -E '^(FAILED|ERROR) ' pytest.txt | while read -r l; do echo "::error title=Test macos-${{ matrix.arch }}::$l"; done || true
           echo "::notice title=pytest macos-${{ matrix.arch }}::$(tail -1 pytest.txt)"
       - name: PyInstaller build
         run: pyinstaller --noconfirm --clean --distpath build/dist --workpath build/work packaging/DnevnikBrzePoste.spec

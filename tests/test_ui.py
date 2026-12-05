@@ -23,23 +23,13 @@ def frame(app, db):
     f.Destroy()
 
 
-def _run_modal(dlg, fill):
-    """Pokreće pravi modalni dijalog, popunjava ga i pritiska „Sačuvaj“."""
-    def act():
-        fill(dlg)
-        dlg._on_ok(None)
-        if dlg.IsModal():  # validacija nije prošla, dijalog je ostao otvoren
-            dlg.EndModal(wx.ID_CANCEL)
-    wx.CallAfter(act)
-    return dlg.ShowModal()
-
-
 def _add_company(frame, db, name):
     dlg = CompanyDialog(frame, db)
-    result = _run_modal(dlg, lambda d: d.name.SetValue(name))
+    dlg.name.SetValue(name)
+    saved = dlg.save()
     created = dlg.created_id
     dlg.Destroy()
-    assert result == wx.ID_OK
+    assert saved
     frame.reload_choices(select_company_id=created)
     frame.refresh()
     return created
@@ -47,19 +37,16 @@ def _add_company(frame, db, name):
 
 def _add_shipment(frame, db, recipient, postage="350,00"):
     dlg = ShipmentDialog(frame, db, frame.current_company_id())
-
-    def fill(d):
-        d.recipient.SetValue(recipient)
-        d.postage.SetValue(postage)
-        d.cod.SetValue("1.000,00")
-        d.tracking.SetValue("688 001/12345678")
-
-    result = _run_modal(dlg, fill)
+    dlg.recipient.SetValue(recipient)
+    dlg.postage.SetValue(postage)
+    dlg.cod.SetValue("1.000,00")
+    dlg.tracking.SetValue("688 001/12345678")
+    saved = dlg.save()
     dlg.Destroy()
-    if result == wx.ID_OK:
+    if saved:
         frame.reload_choices()
         frame.refresh()
-    return result
+    return saved
 
 
 def test_main_window_starts_empty(frame):
@@ -71,18 +58,18 @@ def test_main_window_starts_empty(frame):
 def test_add_company_and_shipment_through_forms(frame, db):
     _add_company(frame, db, "Firma Šabac")
     assert frame.company_choice.GetStringSelection() == "Firma Šabac"
-    assert _add_shipment(frame, db, "Đura Jakšić") == wx.ID_OK
+    assert _add_shipment(frame, db, "Đura Jakšić")
     assert frame.grid.GetNumberRows() == 1
     assert frame.grid.GetCellValue(0, 5) == "Đura Jakšić"
     assert frame.grid.GetCellValue(0, 9) == "350,00"
     assert "Pošiljaka: 1" in frame.status.GetStatusText(0)
 
 
-def test_validation_keeps_dialog_open_and_saves_nothing(frame, db, monkeypatch):
+def test_validation_shows_errors_and_saves_nothing(frame, db, monkeypatch):
     shown = []
     monkeypatch.setattr(dialogs, "show_errors", lambda parent, errors: shown.append(errors))
     _add_company(frame, db, "Firma X")
-    assert _add_shipment(frame, db, "", postage="") == wx.ID_CANCEL
+    assert not _add_shipment(frame, db, "", postage="")
     assert shown and "Primalac je obavezan." in shown[0]
     assert frame.grid.GetNumberRows() == 0
 

@@ -69,8 +69,13 @@ class _FormDialog(wx.Dialog):
             return
         event.Skip()
 
-    def _on_ok(self, _event) -> None:  # pragma: no cover - definišu podklase
-        raise NotImplementedError
+    def _on_ok(self, _event) -> None:
+        if self.save():
+            self.EndModal(wx.ID_OK)
+
+    def save(self) -> bool:
+        """Čuva podatke iz forme; vraća False (i prikazuje greške) ako validacija ne prođe."""
+        raise NotImplementedError("save() implementira svaka forma")
 
 
 class CompanyDialog(_FormDialog):
@@ -89,7 +94,7 @@ class CompanyDialog(_FormDialog):
         self.note = self.add_field("Napomena", wx.TextCtrl(p))
         self.finish_layout("Sačuvaj firmu")
 
-    def _on_ok(self, _event) -> None:
+    def save(self) -> bool:
         data = CompanyInput(
             name=self.name.GetValue(), pib=self.pib.GetValue(), registration_number=self.mb.GetValue(),
             address=self.address.GetValue(), city=self.city.GetValue(), phone=self.phone.GetValue(),
@@ -100,8 +105,8 @@ class CompanyDialog(_FormDialog):
                 self.created_id = create_company(s, data).id
         except ValidationError as err:
             show_errors(self, err.errors)
-            return
-        self.EndModal(wx.ID_OK)
+            return False
+        return True
 
 
 class ShipmentDialog(_FormDialog):
@@ -141,7 +146,7 @@ class ShipmentDialog(_FormDialog):
         self.postage.label_ctrl.SetLabel(label)
         self.panel.Layout()
 
-    def _on_ok(self, _event) -> None:
+    def save(self) -> bool:
         dt = self.sent.GetValue()
         sent = date(dt.GetYear(), dt.GetMonth() + 1, dt.GetDay()) if dt.IsValid() else None
         company_idx, courier_idx = self.company.GetSelection(), self.courier.GetSelection()
@@ -162,5 +167,5 @@ class ShipmentDialog(_FormDialog):
                 create_shipment(s, data)
         except ValidationError as err:
             show_errors(self, err.errors)
-            return
-        self.EndModal(wx.ID_OK)
+            return False
+        return True
