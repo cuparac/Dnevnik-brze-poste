@@ -231,11 +231,7 @@ hvata (hvata samo `ImportError`). GitHub build ovo nije mogao da otkrije jer nje
 
 **Dijagnostika vlasnika sa v0.2.0** (`docs/rezultati/dijagnostika-windows10-32bit-v0.2.0-pad-numpy.txt`): jedina
 greška je pad numpy-ja pri učitavanju openpyxl-a; sve ostale provere su prošle (baza, 50.000 zapisa, filter, PDF,
-Excel, kopija, glavni prozor), memorija 175 MB. Vremena su 15–20 puta duža nego u v0.1.0 na istom korisničkom nalogu
-(npr. upis 19,8 s prema 1,15 s, Excel 264 s prema 11,7 s, otvaranje prozora 9,1 s prema 0,78 s). Usporenje je i u
-delovima koje 0.2.0 nije menjao (upis u SQLite), što, zajedno sa procesorom bez SSE4.2 (v0.1.0 je sa istim numpy-jem
-prošao), ukazuje na drugi ili sporiji računar, odnosno virtuelnu mašinu bez hardverske podrške; potvrdu daje red
-„Procesor (mogućnosti)“ u dijagnostici 0.2.1.
+Excel, kopija, glavni prozor), memorija 175 MB. Test je rađen na novoj virtuelnoj mašini (Windows 10 32-bit) čiji procesor nema SSE4.2; vlasnik 32-bitne testove trenutno radi na virtuelnim mašinama koje se menjaju, pa se vremena ne porede sa ranijim testovima na drugim mašinama.
 
 **Provera:** 162 testa prolaze; lokalni macOS build — u paketu nema numpy fajlova, dijagnostika zapakovanog programa
 prošla (sve provere, uključujući novu). Stvarna potvrda: pokretanje 0.2.1 na vlasnikovom Windows 10 32-bit.

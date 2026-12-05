@@ -43,7 +43,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Testovi
 
-- Dijagnostika vlasnika sa v0.2.0 (Windows 10 32-bit): jedina greška pad numpy-ja; ostalo prošlo, 175 MB, ali 15–20× sporije nego v0.1.0 (verovatno drugi/sporiji računar ili virtuelna mašina; `docs/08-faza-2.md`, ispravka 0.2.1).
+- Dijagnostika vlasnika sa v0.2.0 (Windows 10 32-bit): jedina greška pad numpy-ja; ostalo prošlo, 175 MB. Nova virtuelna mašina (procesor bez SSE4.2); vremena se ne porede sa testovima na ranijim mašinama.
 - Ispravka 0.2.1: `pytest` **162 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
 - `pytest`: **156 passed** (macOS arm64, Python 3.15.2), posle dela 2e. Ranije posle 2d: 146. Vraćanje stvarne Windows kopije (50.000 zapisa, šema 0003): 0,13 s. Lokalni macOS build sa ikonom: dijagnostika prošla (497 MB). Dijagnostika iz izvornog koda prošla (Mac 556 MB).
 - Nadogradnja kopije stvarne baze sa 50.000 zapisa (0003 → 0005): 0,11 s, integritet u redu.
@@ -52,6 +52,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - Dijagnostika iz izvornog koda i iz zapakovane macOS aplikacije: sve provere prošle (memorija na Mac-u 523 MB, ranije 470 MB).
 - Zapakovana macOS aplikacija pokrenuta normalno: baza verzije `0003` napravljena.
 - GitHub Actions, izdanje `v0.1.0` (run 47548405745): 106/106 na sve 4 platforme; dijagnostika prošla: Windows x86 178 MB, x64 272 MB, macOS Intel 324 MB, arm64 364 MB. Windows anotacija sada tačno prikazuje broj testova.
+- Napomena: vlasnik 32-bitne testove radi na virtuelnim mašinama koje se menjaju (naziv korisnika „Test“ ne znači istu mašinu); vremena između testova nisu uporediva.
 - Stvarni Windows 10 32-bit (0.1.0): **prošlo** — dijagnostika sve OK, 177 MB, filter/pretraga 0,47 s (`docs/rezultati/dijagnostika-windows10-32bit-v0.1.0.txt`). `v0.1.1` i deo 2a još nisu provereni na stvarnom 32-bitnom sistemu.
 - Prethodno: v0.0.2 na GitHub-u — sve platforme prošle; v0.0.1 na stvarnom Windows 10 32-bit — dijagnostika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.0.1.txt`).
 
