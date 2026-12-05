@@ -224,10 +224,20 @@ hvata (hvata samo `ImportError`). GitHub build ovo nije mogao da otkrije jer nje
 - Dijagnostika: nova provera „Paket bez numpy (stariji procesori)“ — u zapakovanom programu ne sme biti numpy;
   pošto GitHub build pokreće dijagnostiku zapakovanog programa, build pada ako numpy ponovo uđe u paket.
 - Dijagnostika na Windows-u upisuje i mogućnosti procesora (SSE2, SSE3, SSE4.1, SSE4.2, AVX, AVX2).
-- `tests/test_packaging.py` (+5): numpy isključen u spec fajlu; uvoz glavnog prozora, Excel i PDF izvoz rade bez
+- Dijagnostika upisuje podatke o sistemu pre učitavanja biblioteka (u izveštaju 0.2.0 su nedostajali jer je pad
+  numpy-ja prekinuo taj deo).
+- `tests/test_packaging.py` (+6): podaci o sistemu ostaju u izveštaju kada biblioteka padne; numpy isključen u spec fajlu; uvoz glavnog prozora, Excel i PDF izvoz rade bez
   numpy-ja; provera paketa (preskočena van paketa, greška ako je numpy u paketu, u redu ako nije).
 
-**Provera:** 161 test prolazi; lokalni macOS build — u paketu nema numpy fajlova, dijagnostika zapakovanog programa
+**Dijagnostika vlasnika sa v0.2.0** (`docs/rezultati/dijagnostika-windows10-32bit-v0.2.0-pad-numpy.txt`): jedina
+greška je pad numpy-ja pri učitavanju openpyxl-a; sve ostale provere su prošle (baza, 50.000 zapisa, filter, PDF,
+Excel, kopija, glavni prozor), memorija 175 MB. Vremena su 15–20 puta duža nego u v0.1.0 na istom korisničkom nalogu
+(npr. upis 19,8 s prema 1,15 s, Excel 264 s prema 11,7 s, otvaranje prozora 9,1 s prema 0,78 s). Usporenje je i u
+delovima koje 0.2.0 nije menjao (upis u SQLite), što, zajedno sa procesorom bez SSE4.2 (v0.1.0 je sa istim numpy-jem
+prošao), ukazuje na drugi ili sporiji računar, odnosno virtuelnu mašinu bez hardverske podrške; potvrdu daje red
+„Procesor (mogućnosti)“ u dijagnostici 0.2.1.
+
+**Provera:** 162 testa prolaze; lokalni macOS build — u paketu nema numpy fajlova, dijagnostika zapakovanog programa
 prošla (sve provere, uključujući novu). Stvarna potvrda: pokretanje 0.2.1 na vlasnikovom Windows 10 32-bit.
 
 ## Izveštaj o FAZI 2 (stanje 2026-12-05)

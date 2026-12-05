@@ -103,11 +103,6 @@ def check_no_numpy() -> str:
 
 
 def _system_info(report: Report) -> None:
-    import openpyxl
-    import reportlab
-    import sqlalchemy
-    import wx
-
     from dnevnik import __version__
 
     report.info(f"Dnevnik brze pošte {__version__} — tehnička provera, {datetime.now():%d.%m.%Y. %H:%M:%S}")
@@ -122,6 +117,12 @@ def _system_info(report: Report) -> None:
     report.info(f"Procesor (mogućnosti): {_cpu_features()}")
     report.info(f"Python: {sys.version.split()[0]}, proces je {struct.calcsize('P') * 8}-bitni")
     report.info(f"Zapakovano (PyInstaller): {'da' if getattr(sys, 'frozen', False) else 'ne'}")
+    # Biblioteke tek posle podataka o sistemu: ako neka padne pri učitavanju, podaci o sistemu ostaju u izveštaju.
+    import openpyxl
+    import reportlab
+    import sqlalchemy
+    import wx
+
     report.info(f"wxPython {wx.version()} | SQLite {sqlite3.sqlite_version} | SQLAlchemy {sqlalchemy.__version__}"
                 f" | openpyxl {openpyxl.__version__} | ReportLab {reportlab.Version}")
     report.info("")

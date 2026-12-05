@@ -43,7 +43,8 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Testovi
 
-- Ispravka 0.2.1: `pytest` **161 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
+- Dijagnostika vlasnika sa v0.2.0 (Windows 10 32-bit): jedina greška pad numpy-ja; ostalo prošlo, 175 MB, ali 15–20× sporije nego v0.1.0 (verovatno drugi/sporiji računar ili virtuelna mašina; `docs/08-faza-2.md`, ispravka 0.2.1).
+- Ispravka 0.2.1: `pytest` **162 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
 - `pytest`: **156 passed** (macOS arm64, Python 3.15.2), posle dela 2e. Ranije posle 2d: 146. Vraćanje stvarne Windows kopije (50.000 zapisa, šema 0003): 0,13 s. Lokalni macOS build sa ikonom: dijagnostika prošla (497 MB). Dijagnostika iz izvornog koda prošla (Mac 556 MB).
 - Nadogradnja kopije stvarne baze sa 50.000 zapisa (0003 → 0005): 0,11 s, integritet u redu.
 - GitHub Actions, izdanje `v0.2.0` (run 47555041624): 156/156 na sve 4 platforme; dijagnostika prošla: Windows x86 (32-bitni proces) 180 MB, x64 275 MB, macOS Intel 331 MB, arm64 359 MB.
@@ -91,4 +92,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-05 (10):** Deo 2d: rezervne kopije (ručna, automatska, vraćanje, evidencija), migracija `0006`. FAZA 2 urađena lokalno; 146 testova prolaze. Lokalni commit; čeka se odobrenje za push i `v0.2.0`.
 - **2026-12-05 (11):** Po zahtevu vlasnika pre izdanja (2e): vraćanje obrisanih pošiljaka, PDF fakture/isplate za štampu, pamćenje redosleda kolona; City Express 8 cifara potvrđeno. 156 testova prolaze. Lokalni commit; čeka se odobrenje za push i `v0.2.0`.
 - **2026-12-05 (12):** Vlasnik odobrio slanje: verzija 0.2.0 poslata i tagovana; GitHub build 156/156 na sve 4 platforme (Windows x86 180 MB). Čeka se provera na Windows 10 32-bit i potvrda kraja FAZE 2.
-- **2026-12-05 (13):** Vlasnik prijavio pad v0.2.0 pri pokretanju na Windows 10 32-bit (numpy 2.x traži SSE4.2). Ispravka 0.2.1: numpy isključen iz paketa, provera u dijagnostici, 5 testova; 161 test prolazi, lokalni build proveren. Lokalni commit; čeka se odobrenje za push i `v0.2.1`.
+- **2026-12-05 (13):** Vlasnik prijavio pad v0.2.0 pri pokretanju na Windows 10 32-bit (numpy 2.x traži SSE4.2). Ispravka 0.2.1: numpy isključen iz paketa, provera u dijagnostici, podaci o sistemu pre učitavanja biblioteka, 6 testova; 162 testa prolaze, lokalni build proveren. Lokalni commit; čeka se odobrenje za push i `v0.2.1`.

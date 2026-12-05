@@ -57,3 +57,22 @@ def test_check_no_numpy_ok_when_absent(monkeypatch):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
     assert diagnostics.check_no_numpy() == "numpy nije u paketu"
+
+
+def test_system_info_kept_when_library_fails(tmp_path, monkeypatch):
+    """Ako biblioteka padne pri učitavanju (kao numpy u 0.2.0), podaci o sistemu ostaju u izveštaju."""
+    import builtins
+
+    real_import = builtins.__import__
+
+    def failing_import(name, *args, **kwargs):
+        if name == "openpyxl":
+            raise RuntimeError("simulirani pad biblioteke")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", failing_import)
+    report = diagnostics.Report(tmp_path)
+    with pytest.raises(RuntimeError):
+        diagnostics._system_info(report)
+    text = "\\n".join(report.lines)
+    assert "Python:" in text and "Procesor (mogućnosti):" in text
