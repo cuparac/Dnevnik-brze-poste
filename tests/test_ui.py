@@ -715,3 +715,82 @@ def test_backup_dialog_restore_and_settings(frame, db, no_dialogs, tmp_path):
     assert frame.close_with_backup()
     assert len(list((tmp_path / "auto").glob("dnevnik_auto_*.sqlite3"))) == 1
     frame.db.close()
+
+
+def test_deleted_shipments_dialog_restores(frame, db, no_dialogs):
+    from dnevnik.ui.deleted import DeletedShipmentsDialog
+
+    _add_company(frame, db, "Firma Obr")
+    a = _add_shipment(frame, db, "Prvi")
+    b = _add_shipment(frame, db, "Drugi", tracking="22223333")
+    frame.refresh([])
+    assert frame.delete([a, b]) == 2
+    assert frame.grid.GetNumberRows() == 0
+    dlg = DeletedShipmentsDialog(frame, db, frame.current_company_id(), "Firma Obr")
+    assert dlg.list.GetItemCount() == 2 and not dlg.restore_button.IsEnabled()
+    dlg.list.Select(dlg.ids.index(a))
+    dlg.update_buttons()
+    assert dlg.restore_button.IsEnabled()
+    assert dlg.on_restore() == 1  # potvrda je u testu uvek „Da“
+    assert dlg.ids == [b] and dlg.restored == [a]
+    dlg.Destroy()
+    frame.after_change([a])
+    assert [r.id for r in frame.table.rows] == [a] and frame.selected_ids() == [a]
+
+
+def test_documents_dialog_pdf(frame, db, no_dialogs, tmp_path):
+    _add_company(frame, db, "Firma Pdf")
+    a = _add_shipment(frame, db, "Prvi", postage="300,00")
+    dlg = DocumentDialog(frame, db, True, shipment_ids=[a])
+    dlg.number.SetValue("F 1/26")
+    assert dlg.save()
+    dlg.Destroy()
+    docs = DocumentsDialog(frame, db, True, None, None)
+    assert not docs.pdf_button.IsEnabled()
+    docs.select_id(docs.ids[0])
+    assert docs.pdf_button.IsEnabled()
+    assert docs.default_pdf_name(docs.ids[0]) == "faktura_F_1_26_City_Express.pdf"
+    assert docs.write_pdf(docs.ids[0], tmp_path / "f.pdf")
+    assert (tmp_path / "f.pdf").read_bytes().startswith(b"%PDF")
+    docs.Destroy()
+
+
+def test_column_order_is_saved_and_used_in_reports(frame, db):
+    from dnevnik.ui.data_io import ColumnsDialog
+
+    default = frame.column_order()
+    frame.grid.SetColPos(col("note"), 1)  # kao prevlačenje zaglavlja „Napomena“ na drugo mesto
+    frame.save_column_order()
+    assert frame.column_order()[:2] == ["rb", "note"]
+    assert frame.visible_column_keys()[0] == "note"
+    dlg = ColumnsDialog(frame, "Kolone", frame.visible_column_keys(), frame.column_order())
+    assert dlg.chosen()[:2] == ["rb", "note"]
+    dlg.Destroy()
+    second = MainFrame(db)
+    assert second.column_order()[:2] == ["rb", "note"]
+    second.reset_column_order()
+    assert second.column_order() == default
+    second.Destroy()
+    third = MainFrame(db)
+    assert third.column_order() == default
+    third.Destroy()
+
+
+def test_unknown_column_order_setting_is_ignored(frame, db):
+    frame._save_setting("column_order", "nepoznata|city|rb")
+    second = MainFrame(db)
+    assert second.column_order()[:2] == ["city", "rb"]  # ostale kolone idu redom posle
+    assert sorted(second.column_order()) == sorted(frame.column_order())
+    second.Destroy()
+
+
+def test_column_drag_event_saves_order(frame, db):
+    """Grid pri prevlačenju zaglavlja šalje EVT_GRID_COL_MOVE, pa premesti kolonu; redosled se tada čuva."""
+    idx = col("recipient_name")
+    event = wx.grid.GridEvent(frame.grid.GetId(), wx.grid.wxEVT_GRID_COL_MOVE, frame.grid, -1, idx)
+    frame.grid.GetEventHandler().ProcessEvent(event)
+    frame.grid.SetColPos(idx, 1)
+    for _ in range(3):
+        wx.SafeYield()
+    with db.session() as s:
+        assert get_setting(s, "column_order", "").split("|")[:2] == ["rb", "recipient_name"]

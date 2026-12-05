@@ -41,6 +41,7 @@ Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel iz
 | 2b Statistika (dashboard) | ✅ |
 | 2c PDF i Excel (izbor kolona, zbirni pregled; uvoz sa pregledom; izvoz primalaca); ikona programa | ✅ |
 | 2d Vraćanje baze iz kopije, automatska kopija, evidencija | ✅ |
+| 2e Vraćanje obrisanih pošiljaka, PDF fakture/isplate za štampu, pamćenje redosleda kolona | ✅ |
 
 ## FAZA 3 — Kurirske integracije
 Okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; ručna i grupna provera na zahtev.

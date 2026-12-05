@@ -33,7 +33,9 @@ from dnevnik.db.models import (
     RecipientKind,
     Shipment,
 )
+from dnevnik.dates import format_date
 from dnevnik.money import format_amount
+from dnevnik.services.finance import DocumentDetail
 from dnevnik.services.shipments import ShipmentRow, Totals
 
 
@@ -132,9 +134,9 @@ def register_fonts() -> tuple[str, str]:
 
 
 def resolve_columns(keys: list[str] | None, default: list[str]) -> list[ReportColumn]:
-    """Kolone izveštaja redom kao u glavnoj tabeli; redni broj je uvek prvi."""
-    wanted = set(keys if keys else default) | {"rb"}
-    return [c for c in REPORT_COLUMNS if c.key in wanted]
+    """Kolone izveštaja redom kojim su zadate (kao u glavnoj tabeli); redni broj je uvek prvi."""
+    wanted = ["rb"] + [k for k in (keys if keys else default) if k != "rb"]
+    return [COLUMN_BY_KEY[k] for k in dict.fromkeys(wanted) if k in COLUMN_BY_KEY]
 
 
 def finance_summary(totals: Totals) -> list[tuple[str, str]]:
@@ -227,6 +229,79 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
         Paragraph("Zbirni finansijski pregled", ParagraphStyle("z", fontName=bold, fontSize=10, leading=13)),
         Spacer(1, 2 * mm), summary,
     ]))
+    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    return path
+
+
+def export_document_pdf(detail: DocumentDetail, path: Path) -> Path:
+    """Faktura kurira ili isplata otkupa kao poseban dokument (A4 uspravno): zaglavlje, stavke, ukupno."""
+    regular, bold = register_fonts()
+    path = Path(path)
+    generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
+    what = "Poštarina" if detail.invoice else "Otkup"
+
+    def on_page(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(regular, 8)
+        width, _height = doc.pagesize
+        canvas.drawString(doc.leftMargin, 8 * mm, f"{detail.title} — generisano: {generated}")
+        canvas.drawRightString(width - doc.rightMargin, 8 * mm, f"Strana {doc.page}")
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
+                            topMargin=15 * mm, bottomMargin=15 * mm, title=detail.title)
+    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=19)
+    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
+    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
+    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8, leading=10)
+    head_style = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
+
+    def pair(label: str, value: str):
+        return [Paragraph(_escape(label), meta_bold), Paragraph(_escape(value), meta_style)]
+
+    head = [
+        pair("Firma:", detail.company_name),
+        *[pair("", line) for line in detail.company_details],
+        pair("Kurirska služba:", detail.courier_name),
+        pair("Broj fakture:" if detail.invoice else "Izvod / nalog:", detail.number or "—"),
+        pair("Datum fakture:" if detail.invoice else "Datum isplate:", format_date(detail.doc_date)),
+    ]
+    if detail.note:
+        head.append(pair("Napomena:", detail.note))
+    head_table = Table(head, colWidths=[38 * mm, 142 * mm], hAlign="LEFT")
+    head_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1)]))
+    labels = ["Rb.", "Datum slanja", "Primalac", "Mesto", "Broj pošiljke", f"{what} ukupno",
+              "Na ovoj fakturi" if detail.invoice else "Isplaćeno"]
+    data = [[Paragraph(_escape(x), head_style) for x in labels]]
+    for i, line in enumerate(detail.lines, start=1):
+        data.append([str(i), format_date(line.sent_date), Paragraph(_escape(line.recipient_name), cell_style),
+                     Paragraph(_escape(line.city), cell_style), Paragraph(_escape(line.tracking_number), cell_style),
+                     format_amount(line.total), format_amount(line.amount)])
+    data.append(["", "", Paragraph("Ukupno", ParagraphStyle("u", fontName=bold, fontSize=8, leading=10)),
+                 "", "", "", format_amount(detail.total)])
+    widths = [10, 21, 48, 26, 33, 21, 21]
+    table = LongTable(data, colWidths=[w * mm for w in widths], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), regular),
+        ("FONTNAME", (0, -1), (-1, -1), bold),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
+        ("GRID", (0, 0), (-1, -2), 0.25, colors.HexColor("#B0B7C3")),
+        ("LINEABOVE", (0, -1), (-1, -1), 0.8, colors.HexColor("#1F3A5F")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#F2F4F7")]),
+        ("ALIGN", (5, 0), (6, -1), "RIGHT"),
+        ("ALIGN", (0, 1), (0, -1), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    ]))
+    story = [
+        Paragraph(_escape(detail.title), title_style), Spacer(1, 4 * mm), head_table, Spacer(1, 6 * mm), table,
+        Spacer(1, 5 * mm),
+        Paragraph(f"Pošiljaka: {len(detail.lines)} &nbsp;&nbsp; Ukupno "
+                  + ("na fakturi" if detail.invoice else "isplaćeno") + f": <font name=\"{bold}\">{format_amount(detail.total)} RSD</font>",
+                  meta_style),
+    ]
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     return path
 

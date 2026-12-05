@@ -38,9 +38,13 @@ ACTION_COLOURS = {
 class ColumnsDialog(wx.Dialog):
     """Izbor kolona za PDF ili Excel; redni broj je uvek uključen."""
 
-    def __init__(self, parent, title: str, selected: list[str]):
+    def __init__(self, parent, title: str, selected: list[str], order: list[str] | None = None):
         super().__init__(parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        self.columns = [c for c in REPORT_COLUMNS if c.key != "rb"]
+        columns = [c for c in REPORT_COLUMNS if c.key != "rb"]
+        if order:  # redosled kao u tabeli (kolone mogu biti premeštene prevlačenjem zaglavlja)
+            rank = {k: i for i, k in enumerate(order)}
+            columns.sort(key=lambda c: rank.get(c.key, len(rank)))
+        self.columns = columns
         self.list = wx.CheckListBox(self, choices=[c.label for c in self.columns])
         for i, c in enumerate(self.columns):
             self.list.Check(i, c.key in selected)

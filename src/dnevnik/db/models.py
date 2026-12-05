@@ -102,11 +102,15 @@ class StatusKind(str, enum.Enum):
     DELIVERY = "isporuka"
     INVOICE = "fakturisanje"
     COD = "otkup"
+    DELETION = "brisanje"  # brisanje i vraćanje obrisane pošiljke (vrednosti: aktivna / obrisana)
 
     @property
     def label(self) -> str:
         return {"preuzimanje": "Preuzimanje", "isporuka": "Isporuka",
-                "fakturisanje": "Fakturisanje", "otkup": "Isplata otkupa"}[self.value]
+                "fakturisanje": "Fakturisanje", "otkup": "Isplata otkupa", "brisanje": "Brisanje"}[self.value]
+
+
+DELETION_LABELS = {"aktivna": "Aktivna", "obrisana": "Obrisana"}
 
 
 class Company(Base):

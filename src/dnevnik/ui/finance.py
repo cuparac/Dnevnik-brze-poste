@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
+from pathlib import Path
 
 import wx
 import wx.grid as gridlib
@@ -13,6 +15,7 @@ from dnevnik.db.session import Database
 from dnevnik.money import ZERO, MoneyError, format_amount, parse_amount
 from dnevnik.services import ValidationError
 from dnevnik.services import finance as fin
+from dnevnik.services.exports import FontNotFoundError, export_document_pdf
 from dnevnik.ui import dialogs
 from dnevnik.ui.widgets import DateField, date_row, fit_to_screen
 
@@ -236,15 +239,17 @@ class DocumentsDialog(wx.Dialog):
         edit.Bind(wx.EVT_BUTTON, lambda e: self.on_edit())
         delete = wx.Button(self, label="Obriši…")
         delete.Bind(wx.EVT_BUTTON, lambda e: self.on_delete())
+        pdf = wx.Button(self, label="PDF za štampu…")
+        pdf.Bind(wx.EVT_BUTTON, lambda e: self.on_pdf())
         close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
         close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         self.SetEscapeId(wx.ID_CLOSE)
-        self.edit_button, self.delete_button = edit, delete
+        self.edit_button, self.delete_button, self.pdf_button = edit, delete, pdf
         self.list.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda e: self.on_edit())
         self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e: self.update_buttons())
         self.list.Bind(wx.EVT_LIST_ITEM_DESELECTED, lambda e: self.update_buttons())
         side = wx.BoxSizer(wx.VERTICAL)
-        for b in (edit, delete):
+        for b in (edit, delete, pdf):
             side.Add(b, 0, wx.EXPAND | wx.BOTTOM, 6)
         side.AddStretchSpacer()
         side.Add(close, 0, wx.EXPAND)
@@ -291,6 +296,36 @@ class DocumentsDialog(wx.Dialog):
         has = self.selected_id() is not None
         self.edit_button.Enable(has)
         self.delete_button.Enable(has)
+        self.pdf_button.Enable(has)
+
+    def default_pdf_name(self, doc_id: int) -> str:
+        with self.db.session() as s:
+            d = fin.document_detail(s, self.invoice, doc_id)
+        base = (f"faktura_{d.number}_{d.courier_name}" if self.invoice
+                else f"isplata_otkupa_{d.doc_date.strftime('%Y%m%d')}_{d.courier_name}")
+        return re.sub(r"[^\w\-]+", "_", base).strip("_") + ".pdf"
+
+    def write_pdf(self, doc_id: int, path: Path) -> bool:
+        try:
+            with wx.BusyCursor(), self.db.session() as s:
+                export_document_pdf(fin.document_detail(s, self.invoice, doc_id), path)
+        except (OSError, FontNotFoundError) as err:
+            wx.MessageBox(f"PDF nije napravljen:\n{err}", self.GetTitle(), wx.OK | wx.ICON_ERROR, self)
+            return False
+        return True
+
+    def on_pdf(self) -> None:
+        doc_id = self.selected_id()
+        if doc_id is None:
+            return
+        with wx.FileDialog(self, "Sačuvaj PDF", defaultFile=self.default_pdf_name(doc_id), wildcard="PDF (*.pdf)|*.pdf",
+                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+            path = Path(dlg.GetPath())
+        if self.write_pdf(doc_id, path) and dialogs.confirm(
+                self, f"PDF je sačuvan:\n{path}\n\nOtvoriti ga radi štampe?", self.GetTitle()):
+            wx.LaunchDefaultApplication(str(path))
 
     def on_edit(self) -> None:
         doc_id = self.selected_id()

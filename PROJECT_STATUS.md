@@ -24,13 +24,14 @@ Android i iOS nisu deo projekta.
 
 ## Trenutna faza: FAZA 2 — Finansije i izveštaji (svi delovi urađeni lokalno)
 
-**Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2: svi delovi (2a–2d) urađeni lokalno** — commit-i nisu poslati na GitHub. Za kraj faze: push i izdanje `v0.2.0` (kad vlasnik odobri), GitHub build, provera na Windows 10 32-bit, potvrda vlasnika. Izveštaj: kraj `docs/08-faza-2.md`. Plan i detalji: `docs/08-faza-2.md`.
+**Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2: svi delovi (2a–2e) urađeni lokalno** — commit-i nisu poslati na GitHub. Za kraj faze: push i izdanje `v0.2.0` (kad vlasnik odobri), GitHub build, provera na Windows 10 32-bit, potvrda vlasnika. Izveštaj: kraj `docs/08-faza-2.md`. Plan i detalji: `docs/08-faza-2.md`.
 
 FAZA 2 po delovima:
 - **2a ✅** Fakture kurira za poštarinu i isplate otkupa: jedna faktura/isplata za više pošiljaka (ista firma i kurir), delimično fakturisanje i delimične isplate, statusi „Fakturisanje“ i „Isplata otkupa“ (računaju se iz stavki), istorija finansijskih izmena, spiskovi sa izmenom i brisanjem, kolone, filteri, pregledi „Nisu fakturisane“ i „Otkupi nisu isplaćeni“, zbirovi u statusnoj traci. Migracija `0005`.
 - **2b ✅** Statistika: 9 zbirnih vrednosti, prikaz po kuriru, firmi, godini, mesecu i statusima; klik na vrednost ili dvoklik na red prikazuje te pošiljke u glavnoj tabeli.
 - **2c ✅** PDF i Excel sa izborom kolona i zbirnim finansijskim pregledom; uvoz pošiljaka iz Excel-a (prepoznavanje kolona, pregled svakog reda, duplikati, izmena postojećih samo uz izbor, sve-ili-ništa); šablon za uvoz; izvoz primalaca. Ikona programa (Windows .ico, macOS .icns, ikona prozora) iz slike vlasnika.
 - **2d ✅** Rezervne kopije: ručna, automatska pri zatvaranju (podrazumevano uključena, poslednjih 7), vraćanje baze iz kopije (provera fajla, kopija trenutne baze pre zamene, nadogradnja starijih kopija), evidencija. Migracija `0006`.
+- **2e ✅** Dopune po zahtevu vlasnika: prozor „Obrisane pošiljke“ (vraćanje, upis u istoriju), faktura i isplata otkupa kao PDF za štampu, pamćenje redosleda kolona (i u izveštajima). City Express 8 cifara posle početka — potvrđeno.
 
 FAZA 1 (detalji: `docs/07-rezultati-faze-1.md`): firme, primaoci sa predlozima, kurirske službe i formati brojeva (sa primerima; Post Express `PE`), pošiljke (unos, izmena, kopija, brisanje), statusi preuzimanja i isporuke sa istorijom, filteri i pregledi, datum sa automatskim tačkama, prozori prilagođeni manjim ekranima.
 
@@ -38,11 +39,11 @@ FAZA 1 (detalji: `docs/07-rezultati-faze-1.md`): firme, primaoci sa predlozima, 
 
 Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaza, rezervna kopija baze u izabrani folder, režim `--dijagnostika`.
 
-**Nije urađeno (FAZA 3–4):** provera statusa kod kurira (zvanične integracije), korisničko uputstvo, verzija 1.0. Nema prozora za vraćanje obrisanih pošiljaka.
+**Nije urađeno (FAZA 3–4):** provera statusa kod kurira (zvanične integracije), korisničko uputstvo, verzija 1.0.
 
 ## Testovi
 
-- `pytest`: **146 passed** (macOS arm64, Python 3.15.2), posle dela 2d. Vraćanje stvarne Windows kopije (50.000 zapisa, šema 0003): 0,13 s. Lokalni macOS build sa ikonom: dijagnostika prošla (497 MB). Dijagnostika iz izvornog koda prošla (Mac 556 MB).
+- `pytest`: **156 passed** (macOS arm64, Python 3.15.2), posle dela 2e. Ranije posle 2d: 146. Vraćanje stvarne Windows kopije (50.000 zapisa, šema 0003): 0,13 s. Lokalni macOS build sa ikonom: dijagnostika prošla (497 MB). Dijagnostika iz izvornog koda prošla (Mac 556 MB).
 - Nadogradnja kopije stvarne baze sa 50.000 zapisa (0003 → 0005): 0,11 s, integritet u redu.
 - GitHub Actions, izdanje `v0.1.1` (run 47550727840): 113/113 na sve 4 platforme; dijagnostika: Windows x86 177 MB, x64 271 MB, macOS Intel 322 MB, arm64 352 MB.
 - Dijagnostika iz izvornog koda i iz zapakovane macOS aplikacije: sve provere prošle (memorija na Mac-u 523 MB, ranije 470 MB).
@@ -54,10 +55,10 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera.
-2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.1.1 (`main` na a3ebde1). FAZA 2 (2a–2d) je samo lokalno.
-3. Dužina City Express broja (8 cifara posle početka) je iz primera u specifikaciji — vlasnik treba da potvrdi (menja se u Šifarnici → Kurirske službe).
+2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.1.1 (`main` na a3ebde1). FAZA 2 (2a–2e) je samo lokalno.
+3. City Express: 8 cifara posle početka — vlasnik potvrdio (2026-12-05).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
-4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, redosled kolona se ne pamti, nema vraćanja obrisanih pošiljaka.
+4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, širina kolona se ne pamti.
 5. Odstupanje od osnovnog modela u `docs/02-arhitektura.md` (odeljak 4a): umesto tabela RecipientAddress/RecipientPhone — dva telefona i adrese iz ranijih pošiljaka; broj pošiljke u jednoj koloni u obliku kurira.
 
 ## Sledeći koraci
@@ -85,3 +86,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-05 (8):** Deo 2b: statistika (zbirne vrednosti, raspodele, klik otvara filtriranu listu). 126 testova prolaze. Lokalni commit.
 - **2026-12-05 (9):** Deo 2c: PDF/Excel sa izborom kolona i finansijskim pregledom, uvoz iz Excel-a sa pregledom, šablon, izvoz primalaca; ikona programa. 139 testova prolaze. Lokalni commit.
 - **2026-12-05 (10):** Deo 2d: rezervne kopije (ručna, automatska, vraćanje, evidencija), migracija `0006`. FAZA 2 urađena lokalno; 146 testova prolaze. Lokalni commit; čeka se odobrenje za push i `v0.2.0`.
+- **2026-12-05 (11):** Po zahtevu vlasnika pre izdanja (2e): vraćanje obrisanih pošiljaka, PDF fakture/isplate za štampu, pamćenje redosleda kolona; City Express 8 cifara potvrđeno. 156 testova prolaze. Lokalni commit; čeka se odobrenje za push i `v0.2.0`.

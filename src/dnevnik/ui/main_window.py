@@ -44,6 +44,7 @@ from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm, show_error
 from dnevnik.ui.finance import DocumentDialog, DocumentsDialog, ShipmentFinanceDialog
 from dnevnik.ui.backup import BackupDialog
 from dnevnik.ui.data_io import ColumnsDialog, ImportDialog
+from dnevnik.ui.deleted import DeletedShipmentsDialog
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
@@ -208,6 +209,7 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_TIMER, lambda e: self.refresh(), self._search_timer)
         self.grid.Bind(gridlib.EVT_GRID_LABEL_LEFT_CLICK, self._on_label_click)
         self.grid.Bind(gridlib.EVT_GRID_LABEL_RIGHT_CLICK, self._on_label_right_click)
+        self.grid.Bind(gridlib.EVT_GRID_COL_MOVE, lambda e: (wx.CallAfter(self.save_column_order), e.Skip()))
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_DCLICK, lambda e: self.on_edit(None))
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_CLICK, self._on_cell_click)
         self.grid.Bind(gridlib.EVT_GRID_CELL_RIGHT_CLICK, self._on_cell_right_click)
@@ -238,6 +240,7 @@ class MainFrame(wx.Frame):
         self._menu(m_ship, "Izmeni pošiljku", self.on_edit)
         self._menu(m_ship, "Kopiraj pošiljku\tCtrl+D", self.on_copy)
         self._menu(m_ship, "Obriši pošiljku", self.on_delete)
+        self._menu(m_ship, "Obrisane pošiljke…", self.on_deleted)
         m_ship.AppendSeparator()
         self._menu(m_ship, "Kurir preuzeo", lambda e: self.set_pickup_selected(True))
         self._menu(m_ship, "Čeka kurira", lambda e: self.set_pickup_selected(False))
@@ -280,12 +283,43 @@ class MainFrame(wx.Frame):
         with self.db.session() as s:
             active = get_setting(s, "active_company")
             hidden = get_setting(s, "hidden_columns", "")
+            order = get_setting(s, "column_order", "")
+        self.apply_column_order((order or "").split("|"))
         if active and active.isdigit() and int(active) in self.company_ids:
             self.company_choice.SetSelection(self.company_ids.index(int(active)))
         for label in filter(None, (hidden or "").split("|")):
             idx = next((i for i, c in enumerate(COLUMNS) if c.label == label), None)
             if idx is not None:
                 self.grid.HideCol(idx)
+
+    @staticmethod
+    def _col_key(idx: int) -> str:
+        return COLUMNS[idx].key or "rb"
+
+    def column_order(self) -> list[str]:
+        """Ključevi kolona redom kojim su prikazane u tabeli (posle prevlačenja zaglavlja)."""
+        return [self._col_key(self.grid.GetColAt(pos)) for pos in range(len(COLUMNS))]
+
+    def apply_column_order(self, keys: list[str]) -> None:
+        """Vraća sačuvani redosled; nepoznati ključevi se preskaču, kolone kojih nema u zapisu idu na kraj."""
+        by_key = {self._col_key(i): i for i in range(len(COLUMNS))}
+        order = list(dict.fromkeys(by_key[k] for k in keys if k in by_key))
+        if not order:
+            self.grid.ResetColPos()
+            return
+        order += [i for i in range(len(COLUMNS)) if i not in order]
+        self.grid.SetColumnsOrder(order)
+        self.grid.Refresh()
+
+    def save_column_order(self) -> None:
+        order = self.column_order()
+        default = [self._col_key(i) for i in range(len(COLUMNS))]
+        self._save_setting("column_order", "" if order == default else "|".join(order))
+
+    def reset_column_order(self) -> None:
+        self.grid.ResetColPos()
+        self.grid.Refresh()
+        self._save_setting("column_order", "")
 
     def _save_setting(self, key: str, value: str) -> None:
         with self.db.session() as s:
@@ -543,6 +577,14 @@ class MainFrame(wx.Frame):
         self.after_change([])
         return count
 
+    def on_deleted(self, _event) -> None:
+        with DeletedShipmentsDialog(self, self.db, self.current_company_id(),
+                                    self.company_choice.GetStringSelection() or ALL_COMPANIES) as dlg:
+            dlg.ShowModal()
+            restored = dlg.restored
+        if restored:
+            self.after_change(restored)
+
     def on_status(self, _event) -> None:
         ids = self._need_selection()
         if not ids:
@@ -674,12 +716,16 @@ class MainFrame(wx.Frame):
     def _on_label_right_click(self, event: gridlib.GridEvent) -> None:
         """Izbor vidljivih kolona (desni klik na zaglavlje tabele)."""
         menu = wx.Menu()
-        for idx, col in enumerate(COLUMNS):
+        for idx in (self.grid.GetColAt(pos) for pos in range(len(COLUMNS))):  # redom kao u tabeli
+            col = COLUMNS[idx]
             if idx == 0:
                 continue
             item = menu.AppendCheckItem(wx.ID_ANY, col.label)
             item.Check(self.grid.IsColShown(idx))
             self.Bind(wx.EVT_MENU, lambda e, i=idx: self.set_column_visible(i, e.IsChecked()), item)
+        menu.AppendSeparator()
+        item = menu.Append(wx.ID_ANY, "Podrazumevani redosled kolona")
+        self.Bind(wx.EVT_MENU, lambda e: self.reset_column_order(), item)
         self.PopupMenu(menu)
         menu.Destroy()
 
@@ -753,7 +799,12 @@ class MainFrame(wx.Frame):
             return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
 
     def visible_column_keys(self) -> list[str]:
-        return [c.key for i, c in enumerate(COLUMNS) if c.key and self.grid.IsColShown(i)]
+        """Vidljive kolone redom kao u tabeli (bez rednog broja)."""
+        return [k for k in self.column_order() if k != "rb" and self.grid.IsColShown(self._index_of(k))]
+
+    @staticmethod
+    def _index_of(key: str) -> int:
+        return next(i for i, c in enumerate(COLUMNS) if (c.key or "rb") == key)
 
     def _export(self, kind: str) -> None:
         if not self.table.rows:
@@ -761,7 +812,7 @@ class MainFrame(wx.Frame):
             return
         # Ponuđene su kolone koje su vidljive u tabeli; mogu se promeniti pre izvoza.
         with ColumnsDialog(self, "PDF izveštaj — kolone" if kind == "pdf" else "Excel izvoz — kolone",
-                           self.visible_column_keys()) as dlg:
+                           self.visible_column_keys(), self.column_order()) as dlg:
             if dlg.ShowModal() != wx.ID_OK:
                 return
             columns = dlg.chosen()

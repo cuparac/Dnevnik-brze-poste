@@ -173,25 +173,61 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
   podatke), podešavanja, automatska kopija pri zatvaranju.
 - Ukupno **146 testova, svi prolaze**; dijagnostika prošla.
 
+## 2e — Dopune pre izdanja (urađeno, po zahtevu vlasnika)
+
+### Vraćanje obrisanih pošiljaka
+- Pošiljke → „Obrisane pošiljke…“: spisak obrisanih pošiljaka izabrane firme (ili svih firmi) sa vremenom brisanja,
+  najnovije prve. Označiti jednu ili više (Ctrl/Shift) → „Vrati označene“ (ili dvoklik) → potvrda.
+- Vraćena pošiljka je ponovo u glavnoj tabeli, sa svim podacima kakvi su bili.
+- Brisanje i vraćanje se upisuju u istoriju pošiljke (vrsta „Brisanje“: Aktivna → Obrisana i obrnuto).
+- Pošiljke obrisane u verzijama pre 0.2.0 su takođe na spisku; vreme brisanja za njih nije zapisano („—“).
+- Trajno brisanje iz baze ne postoji (namerno — zaštita od greške).
+
+### Faktura i isplata otkupa kao poseban dokument (PDF za štampu)
+- Finansije → „Fakture…“ ili „Isplate otkupa…“ → označiti dokument → „PDF za štampu…“ → izabrati gde se čuva;
+  program zatim nudi da otvori PDF (štampa se iz programa za PDF).
+- Sadržaj (A4 uspravno): naslov (broj fakture / izvod), firma sa PIB-om, matičnim brojem i adresom (ono što je upisano
+  u Firme), kurir, datum, napomena; tabela pošiljaka (datum slanja, primalac, mesto, broj pošiljke, cela poštarina /
+  ceo otkup, iznos na ovom dokumentu); ukupno. Dugačak dokument se nastavlja na više strana, zaglavlje tabele se ponavlja.
+- Predlog imena fajla: `faktura_<broj>_<kurir>.pdf`, `isplata_otkupa_<datum>_<kurir>.pdf`.
+
+### Redosled kolona se pamti
+- Kolona se premešta prevlačenjem zaglavlja (kao i ranije); novi redosled se čuva i važi pri sledećem pokretanju.
+- Desni klik na zaglavlje → „Podrazumevani redosled kolona“ vraća početni redosled.
+- PDF i Excel izveštaj i prozor za izbor kolona prate redosled iz tabele.
+
+### City Express
+- Vlasnik potvrdio: posle početka (688001/688002/688005) dolazi **8 cifara**. To pravilo je već bilo u programu
+  (oblik `### ###/########`), pa izmena koda nije bila potrebna.
+
+### Testovi
+- `tests/test_deleted_and_documents.py` (5): spisak obrisanih po firmi, vraćanje i istorija, pošiljke obrisane u
+  starijoj verziji, podaci fakture za štampu i PDF, isplata sa 120 stavki (više strana), redosled kolona u izveštaju.
+- `tests/test_ui.py` (+5): prozor obrisanih pošiljaka, PDF iz spiska faktura, pamćenje i vraćanje redosleda kolona,
+  nepoznat zapis redosleda, događaj prevlačenja zaglavlja čuva redosled.
+- Ukupno **156 testova, svi prolaze**. Napomena: pravo prevlačenje mišem nije moglo da se izvede automatski na Mac-u
+  (simulator miša nema dozvolu), pa je provereno kroz isti događaj koji tabela šalje pri prevlačenju; vlasnik
+  proverava rukom na Windows-u (korak 9 ispod).
+
 ## Izveštaj o FAZI 2 (stanje 2026-12-05)
 
 **Urađeno:** finansijska evidencija (fakture, isplate otkupa, delimično, statusi, istorija), statistika sa otvaranjem
 filtrirane liste, PDF/Excel sa izborom kolona i zbirnim finansijskim pregledom, uvoz iz Excel-a sa pregledom,
 šablon, izvoz primalaca, rezervne kopije (ručna, automatska, vraćanje, evidencija), ikona programa.
 
-**Testovi:** 146 automatskih testova prolaze (macOS arm64); dijagnostika iz izvornog koda i iz lokalnog macOS build-a
+**Testovi:** 156 automatskih testova prolaze (macOS arm64); dijagnostika iz izvornog koda i iz lokalnog macOS build-a
 prošla; nadogradnja i vraćanje stvarne baze sa 50.000 zapisa provereni.
 
 **Build:** lokalni macOS arm64 build uspešan (ikona u `.app`). GitHub build za Windows x86/x64 i macOS još nije
 pokrenut — commit-i FAZE 2 nisu poslati (čeka se odobrenje vlasnika).
 
+Dopune 2e (po zahtevu vlasnika): vraćanje obrisanih pošiljaka, PDF fakture i isplate za štampu, pamćenje redosleda
+kolona; City Express dužina (8 cifara) potvrđena.
+
 **Poznata ograničenja:**
-1. Nema prozora za vraćanje obrisanih pošiljaka (zapisi ostaju u bazi).
-2. Faktura i isplata se ne štampaju kao poseban dokument (ulaze u izveštaje kroz statuse i zbirove).
-3. Memorija dijagnostike na Mac-u ~560 MB (dve nove kolone); na Windows 10 32-bit je u 0.1.0 bilo 177 MB — stvarni broj
+1. Memorija dijagnostike na Mac-u ~560 MB (dve nove kolone); na Windows 10 32-bit je u 0.1.0 bilo 177 MB — stvarni broj
    daje sledeća Windows dijagnostika.
-4. Redosled kolona u tabeli se ne pamti (vidljivost se pamti).
-5. Dužina City Express broja (8 cifara) i dalje čeka potvrdu vlasnika.
+2. Širina kolona u tabeli se ne pamti (pamte se vidljivost i redosled).
 
 **Za kraj faze:** push i izdanje (predlog `v0.2.0`), GitHub build na sve 4 platforme, provera vlasnika na
 Windows 10 32-bit (lista ispod) i potvrda vlasnika.
@@ -206,5 +242,8 @@ Windows 10 32-bit (lista ispod) i potvrda vlasnika.
 6. Izveštaji → „Šablon za uvoz…“, popuniti 2–3 reda, Datoteka → „Uvoz pošiljaka iz Excel-a…“ → pregled → Uvezi.
 7. „Rezervna kopija“: napraviti kopiju na USB/drugi folder; zatvoriti program i proveriti da je u folderu
    `rezervne-kopije` nastala automatska kopija; „Vrati bazu iz kopije…“ i proveriti podatke.
-8. Pokrenuti `pokreni-dijagnostiku.bat` i poslati `dijagnostika.txt`.
+8. Obrisati jednu pošiljku → Pošiljke → „Obrisane pošiljke…“ → „Vrati označene“; pošiljka je ponovo u tabeli.
+9. Prevući zaglavlje kolone „Primalac“ na drugo mesto, zatvoriti i ponovo pokrenuti program — redosled ostaje.
+10. Finansije → „Fakture…“ → „PDF za štampu…“ → otvoriti PDF i proveriti podatke.
+11. Pokrenuti `pokreni-dijagnostiku.bat` i poslati `dijagnostika.txt`.
 

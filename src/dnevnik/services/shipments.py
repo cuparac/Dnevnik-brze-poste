@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from dnevnik.db.models import (
     CodPayoutItem,
+    DELETION_LABELS,
     CodStatus,
     Company,
     Courier,
@@ -335,7 +336,50 @@ def delete_shipments(session: Session, shipment_ids: list[int]) -> int:
         shipment = session.get(Shipment, sid)
         if shipment is not None and not shipment.is_deleted:
             shipment.is_deleted = True
+            shipment.updated_at = datetime.now()  # obrisana pošiljka se ne menja, pa je ovo vreme brisanja
+            _record(session, shipment, StatusKind.DELETION, "aktivna", "obrisana")
+            count += 1
+    session.commit()
+    return count
+
+
+@dataclass
+class DeletedRow:
+    id: int
+    deleted_at: datetime | None  # None za pošiljke obrisane u verziji pre 0.2.0
+    sent_date: date
+    company_name: str
+    courier_name: str
+    recipient_name: str
+    tracking_number: str | None
+    postage: Decimal | None
+    cod_amount: Decimal
+
+
+def list_deleted(session: Session, company_id: int | None = None) -> list[DeletedRow]:
+    """Obrisane pošiljke (najnovije obrisane prve), za prozor „Obrisane pošiljke“."""
+    stmt = (
+        select(Shipment.id, Shipment.updated_at, Shipment.sent_date, Company.name, Courier.name,
+               Shipment.recipient_name, Shipment.tracking_number, Shipment.postage, Shipment.cod_amount)
+        .join(Company, Shipment.company_id == Company.id)
+        .join(Courier, Shipment.courier_id == Courier.id)
+        .where(Shipment.is_deleted.is_(True))
+        .order_by(Shipment.updated_at.desc().nulls_last(), Shipment.id.desc())
+    )
+    if company_id is not None:
+        stmt = stmt.where(Shipment.company_id == company_id)
+    return [DeletedRow(*row) for row in session.execute(stmt)]
+
+
+def restore_shipments(session: Session, shipment_ids: list[int]) -> int:
+    """Vraća obrisane pošiljke u evidenciju; vraćanje se upisuje u istoriju pošiljke."""
+    count = 0
+    for sid in shipment_ids:
+        shipment = session.get(Shipment, sid)
+        if shipment is not None and shipment.is_deleted:
+            shipment.is_deleted = False
             shipment.updated_at = datetime.now()
+            _record(session, shipment, StatusKind.DELETION, "obrisana", "aktivna")
             count += 1
     session.commit()
     return count
@@ -399,6 +443,8 @@ def _status_label(kind: str, value: str | None) -> str:
         return InvoiceStatus(value).label
     if kind == StatusKind.COD.value:
         return CodStatus(value).label
+    if kind == StatusKind.DELETION.value:
+        return DELETION_LABELS.get(value, value)
     return DeliveryStatus(value).label
 
 

@@ -495,3 +495,66 @@ def shipment_documents(session: Session, shipment_id: int) -> list[ShipmentDocum
     for item in session.scalars(select(CodPayoutItem).where(CodPayoutItem.shipment_id == shipment_id)):
         out.append(ShipmentDocument("Isplata otkupa", PAYOUT.label(item.payout), item.amount))
     return out
+
+
+# --- dokument za štampu (PDF) -----------------------------------------------------------
+@dataclass
+class DocumentLine:
+    sent_date: date
+    recipient_name: str
+    city: str
+    tracking_number: str
+    total: Decimal  # cela poštarina / ceo otkup pošiljke
+    amount: Decimal  # deo na ovom dokumentu
+
+
+@dataclass
+class DocumentDetail:
+    invoice: bool
+    number: str  # broj fakture / broj izvoda ili naloga (može biti prazan kod isplate)
+    doc_date: date
+    company_name: str
+    company_details: list[str]  # PIB, matični broj, adresa (samo ono što je upisano)
+    courier_name: str
+    note: str
+    lines: list[DocumentLine]
+
+    @property
+    def total(self) -> Decimal:
+        return sum((line.amount for line in self.lines), ZERO)
+
+    @property
+    def title(self) -> str:
+        if self.invoice:
+            return f"Faktura kurira broj {self.number}"
+        return "Isplata otkupa" + (f" — {self.number}" if self.number else "")
+
+
+def document_detail(session: Session, invoice: bool, doc_id: int) -> DocumentDetail:
+    """Podaci fakture ili isplate otkupa za štampu: zaglavlje i stavke (pošiljke po datumu slanja)."""
+    kind = INVOICE if invoice else PAYOUT
+    doc = session.get(kind.doc, doc_id)
+    if doc is None:
+        raise ValidationError(["Dokument ne postoji."])
+    c = doc.company
+    details = []
+    if c.pib:
+        details.append(f"PIB: {c.pib}")
+    if c.registration_number:
+        details.append(f"Matični broj: {c.registration_number}")
+    address = ", ".join(x for x in (c.address, c.city) if x)
+    if address:
+        details.append(f"Adresa: {address}")
+    lines = [
+        DocumentLine(i.shipment.sent_date, i.shipment.recipient_name, i.shipment.city or "",
+                     i.shipment.tracking_number or "", kind.total(i.shipment), i.amount)
+        for i in doc.items
+    ]
+    lines.sort(key=lambda line: (line.sent_date, line.recipient_name.lower()))
+    return DocumentDetail(
+        invoice=invoice,
+        number=(doc.number if invoice else doc.reference) or "",
+        doc_date=doc.invoice_date if invoice else doc.payout_date,
+        company_name=c.name, company_details=details, courier_name=doc.courier.name,
+        note=doc.note or "", lines=lines,
+    )
