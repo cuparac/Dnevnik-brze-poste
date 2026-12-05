@@ -218,8 +218,8 @@ filtrirane liste, PDF/Excel sa izborom kolona i zbirnim finansijskim pregledom, 
 **Testovi:** 156 automatskih testova prolaze (macOS arm64); dijagnostika iz izvornog koda i iz lokalnog macOS build-a
 prošla; nadogradnja i vraćanje stvarne baze sa 50.000 zapisa provereni.
 
-**Build:** lokalni macOS arm64 build uspešan (ikona u `.app`). GitHub build za Windows x86/x64 i macOS još nije
-pokrenut — commit-i FAZE 2 nisu poslati (čeka se odobrenje vlasnika).
+**Build:** izdanje `v0.2.0` (GitHub run 47555041624): build i testovi 156/156 uspešni na Windows x86 i x64 i
+macOS Intel i arm64; dijagnostika prošla svuda (Windows x86, 32-bitni proces: 180 MB).
 
 Dopune 2e (po zahtevu vlasnika): vraćanje obrisanih pošiljaka, PDF fakture i isplate za štampu, pamćenje redosleda
 kolona; City Express dužina (8 cifara) potvrđena.
@@ -229,8 +229,7 @@ kolona; City Express dužina (8 cifara) potvrđena.
    daje sledeća Windows dijagnostika.
 2. Širina kolona u tabeli se ne pamti (pamte se vidljivost i redosled).
 
-**Za kraj faze:** push i izdanje (predlog `v0.2.0`), GitHub build na sve 4 platforme, provera vlasnika na
-Windows 10 32-bit (lista ispod) i potvrda vlasnika.
+**Za kraj faze:** provera vlasnika na Windows 10 32-bit (lista ispod) i potvrda vlasnika.
 
 ### Provera za vlasnika (Windows 10 32-bit, verzija 0.2.0)
 1. Pokrenuti novi `.exe` — postojeća baza se nadograđuje sama; ikona programa u naslovnoj traci i na traci zadataka.
