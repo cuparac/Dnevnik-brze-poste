@@ -207,7 +207,8 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
   nepoznat zapis redosleda, događaj prevlačenja zaglavlja čuva redosled.
 - Ukupno **156 testova, svi prolaze**. Napomena: pravo prevlačenje mišem nije moglo da se izvede automatski na Mac-u
   (simulator miša nema dozvolu), pa je provereno kroz isti događaj koji tabela šalje pri prevlačenju; vlasnik
-  proverava rukom na Windows-u (korak 9 ispod).
+  proverava rukom na Windows-u (korak 9 ispod). **Ta provera nije bila dovoljna** — prevlačenje nije radilo; vidi
+  ispravku 0.2.2.
 
 ## Ispravka 0.2.1 — pad pri pokretanju na starijim procesorima
 
@@ -235,6 +236,25 @@ Excel, kopija, glavni prozor), memorija 175 MB. Test je rađen na novoj virtueln
 
 **Provera:** 162 testa prolaze; lokalni macOS build — u paketu nema numpy fajlova, dijagnostika zapakovanog programa
 prošla (sve provere, uključujući novu). GitHub izdanje `v0.2.1` (run 47573148377): 162/162 i dijagnostika uspešni na sve 4 platforme. Vlasnik, Windows 10 32-bit (virtuelna mašina, procesor: SSE2 i SSE3 da, SSE4.1/SSE4.2/AVX ne): 0.2.1 se pokreće, koraci 1–8, 10 i 11 rade, dijagnostika sve provere prošle, 179 MB (`docs/rezultati/dijagnostika-windows10-32bit-v0.2.1.txt`). Korak 9 nije proban.
+
+## Ispravka 0.2.2 — prevlačenje kolona (korak 9)
+
+**Prijava vlasnika (v0.2.1, Windows 10 32-bit):** zaglavlje kolone ne može da se prevuče na drugo mesto.
+
+**Uzrok (greška u programu, ne do virtuelne mašine):** pritisak mišem na zaglavlje program je obrađivao za
+sortiranje (`EVT_GRID_LABEL_LEFT_CLICK` bez `Skip`). wx Grid prevlačenje započinje samo ako taj događaj nije obrađen,
+pa se kolona nikad nije pomerala — pritisak je samo sortirao. Raniji test je slao samo događaj koji grid šalje posle
+prevlačenja (`EVT_GRID_COL_MOVE`), pa ovo nije otkrio. Usput: `EVT_GRID_COL_SORT` nije rešenje, jer ga wxWidgets
+3.3.4 uz uključeno prevlačenje kolona ne šalje za klik na zaglavlje kolone (zamenjena provera u `grid.cpp`).
+
+**Ispravka (`ui/main_window.py`):** pritisak na zaglavlje se prepušta gridu (`Skip`), pa grid može da započne
+prevlačenje; sortira se tek pri puštanju dugmeta, i to samo ako kolona nije premeštena. Klik i dalje sortira
+(ponovni klik obrće redosled); prevlačenje premešta kolonu i čuva redosled.
+
+**Testovi:** stari test samo sa događajem zamenjen sa dva testa koja šalju prave događaje miša zaglavlju (pritisak,
+pomeranje, puštanje) i koje obrađuje sam wx Grid: prevlačenje premešta kolonu, ne sortira i redosled ostaje posle
+ponovnog otvaranja; klik sortira i ne premešta. Test prevlačenja pada na kodu iz 0.2.1 (kolona ostaje na mestu), a
+prolazi posle ispravke. Ukupno **163 testa prolaze**. wx Grid je isti (generički) kod na Windows-u i macOS-u.
 
 ## Izveštaj o FAZI 2 (stanje 2026-12-05)
 

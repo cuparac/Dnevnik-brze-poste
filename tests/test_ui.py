@@ -138,14 +138,10 @@ def test_sort_by_column_click(frame, db):
     for name in ["Bojan", "Ana", "Ceca"]:
         _add_shipment(frame, db, name)
 
-    class FakeEvent:
-        def GetCol(self):
-            return col("recipient_name")
-
     c = col("recipient_name")
-    frame._on_label_click(FakeEvent())
+    frame.sort_by_column(c)
     assert [frame.grid.GetCellValue(r, c) for r in range(3)] == ["Ana", "Bojan", "Ceca"]
-    frame._on_label_click(FakeEvent())
+    frame.sort_by_column(c)
     assert [frame.grid.GetCellValue(r, c) for r in range(3)] == ["Ceca", "Bojan", "Ana"]
 
 
@@ -784,13 +780,55 @@ def test_unknown_column_order_setting_is_ignored(frame, db):
     second.Destroy()
 
 
-def test_column_drag_event_saves_order(frame, db):
-    """Grid pri prevlačenju zaglavlja šalje EVT_GRID_COL_MOVE, pa premesti kolonu; redosled se tada čuva."""
-    idx = col("recipient_name")
-    event = wx.grid.GridEvent(frame.grid.GetId(), wx.grid.wxEVT_GRID_COL_MOVE, frame.grid, -1, idx)
-    frame.grid.GetEventHandler().ProcessEvent(event)
-    frame.grid.SetColPos(idx, 1)
+def _header_mouse(frame, kind, x, down):
+    """Miš nad zaglavljem tabele: isti događaji kao pravi miš, obrađuje ih wx Grid."""
+    win = frame.grid.GetGridColLabelWindow()
+    event = wx.MouseEvent(kind)
+    event.SetPosition(wx.Point(x, frame.grid.GetColLabelSize() // 2))
+    event.SetLeftDown(down)
+    event.SetEventObject(win)
+    win.GetEventHandler().ProcessEvent(event)
+
+
+def _header_x(frame, key):
+    return frame.grid.GetColLeft(col(key)) + 20
+
+
+def _settle():
     for _ in range(3):
         wx.SafeYield()
+
+
+def test_column_drag_with_mouse_moves_and_saves_order(frame, db):
+    """Korak 9 (greška u 0.2.0/0.2.1): prevlačenje zaglavlja mišem premešta kolonu, ne sortira, i redosled se pamti."""
+    start = _header_x(frame, "recipient_name")
+    target = frame.grid.GetColLeft(frame.grid.GetColAt(1)) + 5
+    _header_mouse(frame, wx.wxEVT_LEFT_DOWN, start, True)
+    for x in range(start, target, -15):
+        _header_mouse(frame, wx.wxEVT_MOTION, x, True)
+    _header_mouse(frame, wx.wxEVT_LEFT_UP, target, False)
+    _settle()
+    assert frame.column_order()[:2] == ["rb", "recipient_name"]
+    assert frame.sort_key == "id"  # prevlačenje ne sortira
     with db.session() as s:
         assert get_setting(s, "column_order", "").split("|")[:2] == ["rb", "recipient_name"]
+    second = MainFrame(db)
+    assert second.column_order()[:2] == ["rb", "recipient_name"]
+    second.Destroy()
+
+
+def test_header_click_with_mouse_sorts(frame, db):
+    _add_company(frame, db, "Firma K")
+    for name in ["Bojan", "Ana", "Ceca"]:
+        _add_shipment(frame, db, name)
+    c, x = col("recipient_name"), _header_x(frame, "recipient_name")
+    order = frame.column_order()
+    _header_mouse(frame, wx.wxEVT_LEFT_DOWN, x, True)
+    _header_mouse(frame, wx.wxEVT_LEFT_UP, x, False)
+    _settle()
+    assert [frame.grid.GetCellValue(r, c) for r in range(3)] == ["Ana", "Bojan", "Ceca"]
+    _header_mouse(frame, wx.wxEVT_LEFT_DOWN, x, True)
+    _header_mouse(frame, wx.wxEVT_LEFT_UP, x, False)
+    _settle()
+    assert [frame.grid.GetCellValue(r, c) for r in range(3)] == ["Ceca", "Bojan", "Ana"]
+    assert frame.column_order() == order  # klik ne premešta kolonu

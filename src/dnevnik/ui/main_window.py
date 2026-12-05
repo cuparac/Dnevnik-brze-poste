@@ -79,6 +79,8 @@ class MainFrame(wx.Frame):
         self.courier_ids: list[int | None] = [None]
         self.years: list[int | None] = [None]
         self.sort_key, self.sort_desc, self.sort_col = "id", True, -1
+        self._pressed_col: int | None = None  # zaglavlje pritisnuto mišem (sortira se pri puštanju)
+        self._col_moved = False
         self._search_timer = wx.Timer(self)
         set_app_icon(self)
 
@@ -207,9 +209,13 @@ class MainFrame(wx.Frame):
         for f in (self.date_from, self.date_to):
             f.Bind(wx.EVT_TEXT, self._on_date_filter)
         self.Bind(wx.EVT_TIMER, lambda e: self.refresh(), self._search_timer)
-        self.grid.Bind(gridlib.EVT_GRID_LABEL_LEFT_CLICK, self._on_label_click)
+        # Klik na zaglavlje sortira, prevlačenje premešta kolonu. Pritisak se prepušta gridu (Skip), inače grid ne
+        # započinje prevlačenje (greška u 0.2.0/0.2.1); sortira se tek pri puštanju dugmeta, ako kolona nije
+        # premeštena. EVT_GRID_COL_SORT se ne koristi: wxWidgets 3.3.4 ga uz prevlačenje kolona ne šalje.
+        self.grid.Bind(gridlib.EVT_GRID_LABEL_LEFT_CLICK, self._on_label_press)
+        self.grid.GetGridColLabelWindow().Bind(wx.EVT_LEFT_UP, self._on_label_release)
         self.grid.Bind(gridlib.EVT_GRID_LABEL_RIGHT_CLICK, self._on_label_right_click)
-        self.grid.Bind(gridlib.EVT_GRID_COL_MOVE, lambda e: (wx.CallAfter(self.save_column_order), e.Skip()))
+        self.grid.Bind(gridlib.EVT_GRID_COL_MOVE, self._on_col_move)
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_DCLICK, lambda e: self.on_edit(None))
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_CLICK, self._on_cell_click)
         self.grid.Bind(gridlib.EVT_GRID_CELL_RIGHT_CLICK, self._on_cell_right_click)
@@ -701,8 +707,27 @@ class MainFrame(wx.Frame):
         self.search.SetValue("")
         self.refresh()
 
-    def _on_label_click(self, event: gridlib.GridEvent) -> None:
-        col = event.GetCol()
+    def _on_label_press(self, event: gridlib.GridEvent) -> None:
+        event.Skip()  # grid tada može da započne prevlačenje kolone
+        self._pressed_col = event.GetCol() if event.GetCol() >= 0 else None
+        self._col_moved = False
+
+    def _on_col_move(self, event: gridlib.GridEvent) -> None:
+        event.Skip()
+        self._col_moved = True
+        wx.CallAfter(self.save_column_order)  # grid premešta kolonu posle ovog događaja
+
+    def _on_label_release(self, event: wx.MouseEvent) -> None:
+        event.Skip()  # grid obrađuje puštanje (i premeštanje) posle ovoga, pa se odluka donosi kasnije
+        wx.CallAfter(self._finish_label_click)
+
+    def _finish_label_click(self) -> None:
+        col, self._pressed_col = self._pressed_col, None
+        if col is not None and not self._col_moved:
+            self.sort_by_column(col)
+
+    def sort_by_column(self, col: int) -> None:
+        """Klik na zaglavlje: rastuće, pa ponovni klik opadajuće."""
         if col < 0 or not COLUMNS[col].key:
             return
         if col == self.sort_col:
