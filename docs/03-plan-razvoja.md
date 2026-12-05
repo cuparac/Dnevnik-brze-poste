@@ -17,7 +17,7 @@ Uslovi za završetak faze: `AGENTS.md`, pravilo 13. Prelazak na sledeću fazu sa
 
 Testovi FAZE 0 (pytest, 44): kreiranje baze i migracija, upis i čitanje pošiljke, tačnost novca, filter po firmi, 50.000 zapisa, PDF i Excel izvoz, rezervna kopija (vraćanje baze je u FAZI 2), forme i glavni prozor. Plus dijagnostika i ručni protokol na svakoj platformi (`04-protokol-testa-windows.md`).
 
-## FAZA 1 — Osnovna aplikacija (implementirana 2026-12-05, čeka proveru vlasnika — `07-rezultati-faze-1.md`)
+## FAZA 1 — Osnovna aplikacija (ZAVRŠENA 2026-12-05: `v0.1.0`/`v0.1.1` potvrđeni na Windows 10 32-bit — `07-rezultati-faze-1.md`)
 Glavni prozor, firme (aktivna firma, „Sve firme“, arhiviranje), primaoci sa predlozima, kurirske službe i formati brojeva, pošiljke (unos, izmena, kopiranje, brisanje uz potvrdu, automatsko čuvanje), ručni statusi sa istorijom, filteri i pretraga.
 
 | Zadatak | Stanje |
@@ -32,8 +32,15 @@ Glavni prozor, firme (aktivna firma, „Sve firme“, arhiviranje), primaoci sa 
 | Tabela: kvačica „Preuzeto“, izbor vidljivih kolona (pamti se), kopiranje broja, dvoklik = izmena, desni klik = meni | ✅ |
 | Datum: samo cifre → tačke same | ✅ |
 
-## FAZA 2 — Finansije i izveštaji
+## FAZA 2 — Finansije i izveštaji (U TOKU — `08-faza-2.md`)
 Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel izvoz i uvoz, backup i restore.
+
+| Deo | Stanje |
+|---|---|
+| 2a Finansijska evidencija (fakture, isplate otkupa, delimično, statusi, istorija, filteri, pregledi) | ✅ |
+| 2b Statistika (dashboard) | sledeće |
+| 2c PDF i Excel (izbor kolona, zbirni pregled; uvoz sa pregledom; izvoz primalaca) | čeka |
+| 2d Vraćanje baze iz kopije, automatska kopija, evidencija | čeka |
 
 ## FAZA 3 — Kurirske integracije
 Okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; ručna i grupna provera na zahtev.

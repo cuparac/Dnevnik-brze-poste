@@ -1,6 +1,6 @@
 # 02 — Arhitektura (jednostavna desktop aplikacija)
 
-_Status: wxPython 4.3.2 + Python 3.15 odobreni 2026-12-05 (posle testa na Windows 10 32-bit). Odeljak 4a opisuje šta je stvarno implementirano zaključno sa FAZOM 1._
+_Status: wxPython 4.3.2 + Python 3.15 odobreni 2026-12-05 (posle testa na Windows 10 32-bit). Odeljak 4a opisuje šta je stvarno implementirano (FAZA 1 i deo 2a FAZE 2)._
 
 ## 1. Princip
 
@@ -58,21 +58,24 @@ Dnevnik brze poste/
 
 Nema tabela za korisnike, uloge, organizacije ni sinhronizaciju.
 
-## 4a. Implementirano zaključno sa FAZOM 1 (razlike u odnosu na osnovu iznad)
+## 4a. Implementirano (razlike u odnosu na osnovu iznad)
 
 | Tabela | Šta postoji |
 |---|---|
 | `company` | sva polja + `is_archived` (izmena i arhiviranje kroz prozor „Firme“) |
 | `recipient` | ime/naziv, vrsta lica, PIB, MB, **telefon i dodatni telefon**, adresa, mesto, napomena |
 | `courier` | naziv, aktivna, `tracking_prefixes`, `number_format` (# = cifra), `min_length`, `max_length`, `digits_only`, `example` (primer broja, prikazuje se kao pomoć u formi; mora da prođe pravila kurira) |
-| `shipment` | + `recipient_id`, `recipient_kind`, `address`, `city`, `note`, `updated_at`; statusi preuzimanja (`picked_up`) i isporuke; meko brisanje |
-| `status_change` | istorija ručnih promena preuzimanja i isporuke (prethodni, novi, vreme, izvor) |
+| `shipment` | + `recipient_id`, `recipient_kind`, `address`, `city`, `note`, `updated_at`; statusi preuzimanja (`picked_up`) i isporuke; `invoice_status` i `cod_status` (izvedeni iz stavki faktura/isplata, za brze filtere); meko brisanje |
+| `invoice`, `invoice_item` | faktura kurira za poštarinu (firma, kurir, broj, datum, napomena) i stavke po pošiljci sa iznosom (delimično fakturisanje) |
+| `cod_payout`, `cod_payout_item` | isplata otkupa (firma, kurir, datum, izvod/nalog, napomena) i stavke po pošiljci sa iznosom (delimične isplate) |
+| `finance_change` | istorija finansijskih izmena (polje, staro, novo, vreme), samo dodavanje |
+| `status_change` | istorija promena preuzimanja, isporuke, fakturisanja i isplate otkupa (prethodni, novi, vreme, izvor: ručno, faktura, isplata, izmena pošiljke) |
 | `setting` | aktivna firma, sakrivene kolone |
 
 Pojednostavljenja (manje tabela, isto ponašanje za jednog korisnika):
 - **Umesto tabela RecipientAddress/RecipientPhone:** primalac ima dva telefona; „više adresa“ su glavna adresa primaoca + sve adrese iz njegovih ranijih pošiljaka (pošiljka čuva svoju adresu), koje forma nudi u padajućoj listi.
 - **Broj pošiljke** se čuva u jednoj koloni, u obliku kurira (npr. `688 001/12345678`); oblik samo dodaje razmake i kose crte, cifre ostaju iste. Pretraga ignoriše razmake i kose crte. Regex pravila i zvanična stranica za praćenje nisu urađeni (praćenje je FAZA 3).
-- Statusi fakturisanja i isplate otkupa, fakture, isplate i finansijska istorija su FAZA 2.
+- Statusi fakturisanja i isplate otkupa se ne menjaju ručno: računaju se iz faktura i isplata (jedan izvor istine). Detalji: `08-faza-2.md`.
 
 
 ## 5. Više firmi

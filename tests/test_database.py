@@ -19,7 +19,7 @@ def test_database_is_created_on_first_start(tmp_path):
             tables = {r[0] for r in con.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
             version = con.execute(text("SELECT version_num FROM alembic_version")).scalar()
         assert {"company", "courier", "shipment", "alembic_version"} <= tables
-        assert version == "0004"
+        assert version == "0005"
     finally:
         db.close()
 

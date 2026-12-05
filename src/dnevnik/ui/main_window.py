@@ -10,9 +10,10 @@ import wx.grid as gridlib
 
 from dnevnik import APP_NAME
 from dnevnik.dates import DateError, format_date
-from dnevnik.db.models import DeliveryStatus, PickupStatus, PostagePayer
+from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PickupStatus, PostagePayer
 from dnevnik.db.session import Database
 from dnevnik.money import format_amount
+from dnevnik.services import ValidationError
 from dnevnik.services.backup import BackupError, create_backup
 from dnevnik.services.companies import list_companies
 from dnevnik.services.couriers import list_couriers
@@ -20,6 +21,8 @@ from dnevnik.services.exports import FontNotFoundError, ReportInfo, export_pdf, 
 from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.shipments import (
     NOT_DELIVERED,
+    NOT_INVOICED_ANY,
+    NOT_PAID_ANY,
     PRESET_VIEWS,
     ShipmentFilter,
     copy_input,
@@ -30,8 +33,9 @@ from dnevnik.services.shipments import (
     totals,
     years_with_data,
 )
-from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm
-from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, HistoryDialog, RecipientsDialog
+from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm, show_errors
+from dnevnik.ui.finance import DocumentDialog, DocumentsDialog, ShipmentFinanceDialog
+from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
 from dnevnik.ui.widgets import DateField, fit_to_screen
 
@@ -45,6 +49,15 @@ DELIVERY_CHOICES = [("Sve", None), ("Nisu isporučene", NOT_DELIVERED)] + [(s.la
 PAYER_CHOICES = [("Svi", None), (PostagePayer.SENDER.label, PostagePayer.SENDER.value),
                  (PostagePayer.RECIPIENT.label, PostagePayer.RECIPIENT.value)]
 COD_CHOICES = [("Sve", None), ("Sa otkupom", True), ("Bez otkupa", False)]
+INVOICE_CHOICES = [("Sve", None), ("Nefakturisane", NOT_INVOICED_ANY)] + [(s.label, s.value) for s in InvoiceStatus]
+COD_PAID_CHOICES = [("Sve", None), ("Neisplaćeni", NOT_PAID_ANY)] + [(s.label, s.value) for s in CodStatus]
+# Filteri koje postavljaju unapred definisani pregledi: ključ u ShipmentFilter → (polje u prozoru, izbori).
+VIEW_FILTERS = {
+    "picked_up": ("pickup_choice", PICKUP_CHOICES),
+    "delivery": ("delivery_choice", DELIVERY_CHOICES),
+    "invoice": ("invoice_choice", INVOICE_CHOICES),
+    "cod_paid": ("cod_paid_choice", COD_PAID_CHOICES),
+}
 
 
 class MainFrame(wx.Frame):
@@ -74,14 +87,23 @@ class MainFrame(wx.Frame):
         actions = root
         self.buttons: dict[str, wx.Button] = {}
         # WrapSizer: na užem prozoru (manji monitor) dugmad i filteri prelaze u sledeći red.
-        a_sizer = wx.WrapSizer(wx.HORIZONTAL)
+        a_sizer = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         for key, label, handler in (
             ("new", "Nova pošiljka", self.on_new_shipment),
             ("edit", "Izmeni", self.on_edit),
             ("copy", "Kopiraj pošiljku", self.on_copy),
             ("delete", "Obriši", self.on_delete),
             ("status", "Promeni status…", self.on_status),
-            ("history", "Istorija statusa", self.on_history),
+            ("history", "Istorija", self.on_history),
+        ):
+            b = wx.Button(actions, label=label)
+            b.Bind(wx.EVT_BUTTON, handler)
+            self.buttons[key] = b
+            a_sizer.Add(b, 0, wx.RIGHT | wx.BOTTOM, 6)
+        a_sizer.Add((18, 0))
+        for key, label, handler in (
+            ("invoice", "Fakturiši…", self.on_invoice),
+            ("payout", "Isplata otkupa…", self.on_payout),
         ):
             b = wx.Button(actions, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
@@ -112,7 +134,10 @@ class MainFrame(wx.Frame):
         self.delivery_choice = wx.Choice(filters, choices=[c[0] for c in DELIVERY_CHOICES])
         self.payer_choice = wx.Choice(filters, choices=[c[0] for c in PAYER_CHOICES])
         self.cod_choice = wx.Choice(filters, choices=[c[0] for c in COD_CHOICES])
-        for c in (self.pickup_choice, self.delivery_choice, self.payer_choice, self.cod_choice):
+        self.invoice_choice = wx.Choice(filters, choices=[c[0] for c in INVOICE_CHOICES])
+        self.cod_paid_choice = wx.Choice(filters, choices=[c[0] for c in COD_PAID_CHOICES])
+        for c in (self.pickup_choice, self.delivery_choice, self.payer_choice, self.cod_choice,
+                  self.invoice_choice, self.cod_paid_choice):
             c.SetSelection(0)
         self.date_from = DateField(filters, allow_empty=True, size=self.FromDIP(wx.Size(105, -1)))
         self.date_to = DateField(filters, allow_empty=True, size=self.FromDIP(wx.Size(105, -1)))
@@ -120,7 +145,7 @@ class MainFrame(wx.Frame):
         reset.Bind(wx.EVT_BUTTON, lambda e: self.reset_filters())
         self.buttons["reset"] = reset
 
-        f_sizer = wx.WrapSizer(wx.HORIZONTAL)
+        f_sizer = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
 
         def labeled(label, ctrl, gap=14):
             # Oznaka i polje su zajedno, da se pri prelamanju reda ne razdvoje.
@@ -138,6 +163,8 @@ class MainFrame(wx.Frame):
         labeled("Isporuka:", self.delivery_choice)
         labeled("Plaća:", self.payer_choice)
         labeled("Otkup:", self.cod_choice)
+        labeled("Fakturisanje:", self.invoice_choice)
+        labeled("Isplata otkupa:", self.cod_paid_choice)
         labeled("Od:", self.date_from, 6)
         labeled("Do:", self.date_to)
         f_sizer.Add(reset, 0, wx.BOTTOM, 6)
@@ -152,14 +179,14 @@ class MainFrame(wx.Frame):
         root.SetSizer(main)
 
         self.status = self.CreateStatusBar(3)
-        self.status.SetStatusWidths([-1, -2, -3])
+        self.status.SetStatusWidths([-1, -5, -2])
         self._build_menu()
 
         # --- događaji ---
         self.company_choice.Bind(wx.EVT_CHOICE, self._on_company_changed)
         for c in (self.year_choice, self.courier_choice, self.payer_choice, self.cod_choice):
             c.Bind(wx.EVT_CHOICE, lambda e: self.refresh())
-        for c in (self.pickup_choice, self.delivery_choice):
+        for c in (self.pickup_choice, self.delivery_choice, self.invoice_choice, self.cod_paid_choice):
             c.Bind(wx.EVT_CHOICE, lambda e: self._on_status_filter())
         self.view_choice.Bind(wx.EVT_CHOICE, lambda e: self.apply_view(self.view_choice.GetSelection()))
         self.search.Bind(wx.EVT_TEXT, lambda e: self._search_timer.StartOnce(300))
@@ -200,18 +227,25 @@ class MainFrame(wx.Frame):
         self._menu(m_ship, "Kurir preuzeo", lambda e: self.set_pickup_selected(True))
         self._menu(m_ship, "Čeka kurira", lambda e: self.set_pickup_selected(False))
         self._menu(m_ship, "Promeni status…", self.on_status)
-        self._menu(m_ship, "Istorija statusa", self.on_history)
+        self._menu(m_ship, "Istorija pošiljke", self.on_history)
         m_ship.AppendSeparator()
         self._menu(m_ship, "Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers())
         m_reg = wx.Menu()
         self._menu(m_reg, "Firme…", self.on_companies)
         self._menu(m_reg, "Primaoci…", self.on_recipients)
         self._menu(m_reg, "Kurirske službe…", self.on_couriers)
+        m_fin = wx.Menu()
+        self._menu(m_fin, "Fakturiši označene pošiljke…", self.on_invoice)
+        self._menu(m_fin, "Isplata otkupa za označene pošiljke…", self.on_payout)
+        m_fin.AppendSeparator()
+        self._menu(m_fin, "Fakture…", lambda e: self.show_documents(True))
+        self._menu(m_fin, "Isplate otkupa…", lambda e: self.show_documents(False))
         m_rep = wx.Menu()
         self._menu(m_rep, "PDF izveštaj…", lambda e: self._export("pdf"))
         self._menu(m_rep, "Excel izvoz…", lambda e: self._export("xlsx"))
         bar.Append(m_file, "Datoteka")
         bar.Append(m_ship, "Pošiljke")
+        bar.Append(m_fin, "Finansije")
         bar.Append(m_reg, "Šifarnici")
         bar.Append(m_rep, "Izveštaji")
         self.SetMenuBar(bar)
@@ -260,6 +294,8 @@ class MainFrame(wx.Frame):
             delivery=pick(self.delivery_choice, DELIVERY_CHOICES),
             postage_payer=pick(self.payer_choice, PAYER_CHOICES),
             with_cod=pick(self.cod_choice, COD_CHOICES),
+            invoice=pick(self.invoice_choice, INVOICE_CHOICES),
+            cod_paid=pick(self.cod_paid_choice, COD_PAID_CHOICES),
         )
 
     @staticmethod
@@ -282,20 +318,18 @@ class MainFrame(wx.Frame):
         field.Refresh()
 
     def apply_view(self, index: int) -> None:
-        """Unapred definisan pregled postavlja filtere preuzimanja i isporuke."""
+        """Unapred definisan pregled postavlja filtere statusa (preuzimanje, isporuka, fakturisanje, otkup)."""
         if index >= len(PRESET_VIEWS):
             return
         preset = PRESET_VIEWS[index][1]
-        self.pickup_choice.SetSelection(
-            next(i for i, (_l, v) in enumerate(PICKUP_CHOICES) if v == preset.get("picked_up")))
-        self.delivery_choice.SetSelection(
-            next(i for i, (_l, v) in enumerate(DELIVERY_CHOICES) if v == preset.get("delivery")))
+        for key, (attr, choices) in VIEW_FILTERS.items():
+            getattr(self, attr).SetSelection(next(i for i, (_l, v) in enumerate(choices) if v == preset.get(key)))
         self.view_choice.SetSelection(index)
         self.refresh()
 
     def _on_status_filter(self) -> None:
         flt = self.current_filter()
-        current = {k: v for k, v in (("picked_up", flt.picked_up), ("delivery", flt.delivery)) if v is not None}
+        current = {k: getattr(flt, k) for k in VIEW_FILTERS if getattr(flt, k) is not None}
         match = next((i for i, (_n, f) in enumerate(PRESET_VIEWS) if f == current), len(PRESET_VIEWS))
         self.view_choice.SetSelection(match)
         self.refresh()
@@ -303,7 +337,7 @@ class MainFrame(wx.Frame):
     def reset_filters(self) -> None:
         """Poništava sve filtere osim aktivne firme."""
         for c in (self.courier_choice, self.pickup_choice, self.delivery_choice, self.payer_choice,
-                  self.cod_choice, self.view_choice, self.year_choice):
+                  self.cod_choice, self.invoice_choice, self.cod_paid_choice, self.view_choice, self.year_choice):
             c.SetSelection(0)
         for f in (self.date_from, self.date_to):
             f.set_date(None)
@@ -361,8 +395,9 @@ class MainFrame(wx.Frame):
                 self.grid.MakeCellVisible(first, 0)
         self.status.SetStatusText(f"Pošiljaka: {t.count}", 0)
         self.status.SetStatusText(
-            f"Poštarina (plaća pošiljalac): {format_amount(t.postage_sender)} RSD   ·   "
-            f"Otkup: {format_amount(t.cod_total)} RSD",
+            f"Poštarina (plaća pošiljalac): {format_amount(t.postage_sender)} RSD, "
+            f"nefakturisano {format_amount(t.postage_not_invoiced)}   ·   "
+            f"Otkup: {format_amount(t.cod_total)} RSD, neisplaćeno {format_amount(t.cod_unpaid)}",
             1,
         )
         self.status.SetStatusText(f"Baza: {self.db.path}", 2)
@@ -444,8 +479,12 @@ class MainFrame(wx.Frame):
         self.delete(ids)
 
     def delete(self, ids: list[int]) -> int:
-        with self.db.session() as s:
-            count = delete_shipments(s, ids)
+        try:
+            with self.db.session() as s:
+                count = delete_shipments(s, ids)
+        except ValidationError as err:
+            show_errors(self, err.errors)
+            return 0
         self.after_change([])
         return count
 
@@ -493,8 +532,39 @@ class MainFrame(wx.Frame):
         if not ids:
             return
         row = self.table.rows[self.selected_rows()[0]]
-        with HistoryDialog(self, self.db, row.id, f"{row.recipient_name}, {format_date(row.sent_date)}") as dlg:
+        with ShipmentFinanceDialog(self, self.db, row.id,
+                                   f"{row.recipient_name}, {format_date(row.sent_date)}") as dlg:
             dlg.ShowModal()
+
+    # --- finansije -------------------------------------------------------------
+    def on_invoice(self, _event) -> None:
+        self.new_document(True)
+
+    def on_payout(self, _event) -> None:
+        self.new_document(False)
+
+    def new_document(self, invoice: bool) -> bool:
+        """Nova faktura / isplata otkupa za označene pošiljke (ista firma i kurir)."""
+        ids = self._need_selection()
+        if not ids:
+            return False
+        try:
+            dlg = DocumentDialog(self, self.db, invoice, shipment_ids=ids)
+        except ValidationError as err:
+            show_errors(self, err.errors)
+            return False
+        with dlg:
+            saved = dlg.ShowModal() == wx.ID_OK
+        if saved:
+            self.refresh(ids)
+        return saved
+
+    def show_documents(self, invoice: bool) -> None:
+        with DocumentsDialog(self, self.db, invoice, self.current_company_id(), self.current_year()) as dlg:
+            dlg.ShowModal()
+            changed = dlg.changed
+        if changed:
+            self.refresh()
 
     def copy_tracking_numbers(self) -> str:
         numbers = [self.table.rows[r].tracking_number for r in self.selected_rows()]
@@ -583,7 +653,8 @@ class MainFrame(wx.Frame):
             ("Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers()), (None, None),
             ("Kurir preuzeo", lambda e: self.set_pickup_selected(True)),
             ("Čeka kurira", lambda e: self.set_pickup_selected(False)),
-            ("Promeni status…", self.on_status), ("Istorija statusa", self.on_history), (None, None),
+            ("Promeni status…", self.on_status), ("Istorija pošiljke", self.on_history), (None, None),
+            ("Fakturiši…", self.on_invoice), ("Isplata otkupa…", self.on_payout), (None, None),
             ("Obriši…", self.on_delete),
         ):
             if label is None:

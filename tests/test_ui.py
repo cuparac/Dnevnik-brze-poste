@@ -1,6 +1,7 @@
 """Provera glavnog prozora i formi (zahteva grafičko okruženje)."""
 
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
@@ -9,14 +10,14 @@ wx = pytest.importorskip("wx")
 from dnevnik.db.models import DeliveryStatus, Shipment  # noqa: E402
 from dnevnik.services.recipients import RecipientInput, create_recipient  # noqa: E402
 from dnevnik.services.settings import get_setting  # noqa: E402
-from dnevnik.services.shipments import status_history  # noqa: E402
+from dnevnik.services.shipments import PRESET_VIEWS, status_history  # noqa: E402
 from dnevnik.ui import dialogs, main_window  # noqa: E402
+from dnevnik.ui.finance import DocumentDialog, DocumentsDialog, ShipmentFinanceDialog  # noqa: E402
 from dnevnik.ui.dialogs import CompanyDialog, CourierDialog, RecipientDialog, ShipmentDialog  # noqa: E402
 from dnevnik.ui.main_window import MainFrame  # noqa: E402
 from dnevnik.ui.registers import (  # noqa: E402
     CompaniesDialog,
     CouriersDialog,
-    HistoryDialog,
     RecipientsDialog,
     RecipientShipmentsDialog,
 )
@@ -51,6 +52,8 @@ def no_dialogs(monkeypatch):
     """Poruke i potvrde se ne prikazuju; potvrde vraćaju „Da“, a greške se pamte."""
     shown = []
     monkeypatch.setattr(dialogs, "show_errors", lambda parent, errors: shown.append(errors))
+    monkeypatch.setattr(main_window, "show_errors", lambda parent, errors: shown.append(errors))
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: True)
     monkeypatch.setattr(main_window, "confirm", lambda *a, **k: True)
     monkeypatch.setattr(wx, "MessageBox", lambda *a, **k: wx.OK)
     return shown
@@ -320,8 +323,8 @@ def test_pickup_checkbox_and_group_status(frame, db, no_dialogs):
     with db.session() as s:
         assert len(status_history(s, a)) == 2
         assert len(status_history(s, b)) == 1
-    dlg = HistoryDialog(frame, db, a, "Prvi")
-    assert dlg.count == 2 and dlg.list.GetItemText(0, 1) == "Isporuka"
+    dlg = ShipmentFinanceDialog(frame, db, a, "Prvi")
+    assert dlg.count == 2 and dlg.status_list.GetItemText(0, 1) == "Isporuka"
     dlg.Destroy()
 
     frame.pickup_choice.SetSelection(1)  # Čeka kurira
@@ -494,3 +497,87 @@ def test_main_window_wraps_on_narrow_screen(frame):
                 if isinstance(w, (wx.Button, wx.CheckBox, wx.Choice, wx.SearchCtrl)) and w.IsShown()]
     assert controls
     assert all(w.GetPosition().x + w.GetSize().width <= width for w in controls)
+
+
+# --- finansije -----------------------------------------------------------------------
+def test_invoice_and_payout_through_main_window(frame, db, no_dialogs, monkeypatch):
+    _add_company(frame, db, "Firma Fin")
+    a = _add_shipment(frame, db, "Prvi", postage="300,00")  # otkup 1.000,00
+    b = _add_shipment(frame, db, "Drugi", postage="200,00", tracking="22223333", cod="")
+    frame.refresh([])
+    assert "nefakturisano 500,00" in frame.status.GetStatusText(1)
+    pos = {r.id: i for i, r in enumerate(frame.table.rows)}
+    assert frame.grid.GetCellValue(pos[a], col("invoice_status")) == "Nije fakturisano"
+    assert frame.grid.GetCellValue(pos[b], col("cod_status")) == ""
+
+    # Faktura za obe pošiljke; druga delimično.
+    frame.select_rows([pos[a], pos[b]])
+    dlg = DocumentDialog(frame, db, True, shipment_ids=frame.selected_ids())
+    assert dlg.grid.GetNumberRows() == 2 and dlg.total == Decimal("500.00")
+    dlg.number.SetValue("F-77")
+    row_b = [it.shipment_id for it in dlg.items].index(b)
+    dlg.set_amount(row_b, "50,00")
+    assert dlg.total == Decimal("350.00")
+    assert dlg.save()
+    dlg.Destroy()
+    frame.refresh([])
+    pos = {r.id: i for i, r in enumerate(frame.table.rows)}
+    assert frame.grid.GetCellValue(pos[a], col("invoice_status")) == "Fakturisano"
+    assert frame.grid.GetCellValue(pos[b], col("invoice_status")) == "Delimično fakturisano"
+    assert "nefakturisano 150,00" in frame.status.GetStatusText(1)
+
+    # Pregled „Nisu fakturisane“ i filter.
+    frame.apply_view([n for n, _f in PRESET_VIEWS].index("Nisu fakturisane"))
+    assert [r.id for r in frame.table.rows] == [b]
+    assert frame.invoice_choice.GetStringSelection() == "Nefakturisane"
+    frame.reset_filters()
+
+    # Isplata otkupa: pošiljka bez otkupa se odbija, sa otkupom prolazi.
+    pos = {r.id: i for i, r in enumerate(frame.table.rows)}
+    frame.select_rows([pos[b]])
+    assert not frame.new_document(False)
+    assert no_dialogs and "nema otkupa" in no_dialogs[-1][0]
+    payout = DocumentDialog(frame, db, False, shipment_ids=[a])
+    assert payout.save()
+    payout.Destroy()
+    frame.refresh([])
+    pos = {r.id: i for i, r in enumerate(frame.table.rows)}
+    assert frame.grid.GetCellValue(pos[a], col("cod_status")) == "Isplaćen"
+
+    # Brisanje pošiljke sa fakture nije dozvoljeno.
+    frame.select_rows([pos[a]])
+    assert frame.delete([a]) == 0
+    assert "fakturi" in no_dialogs[-1][0]
+
+    # Spisak faktura: izmena i brisanje.
+    docs = DocumentsDialog(frame, db, True, None, None)
+    assert docs.list.GetItemCount() == 1 and docs.list.GetItemText(0, 1) == "F-77"
+    docs.select_id(docs.ids[0])
+    docs.delete(docs.ids[0])
+    assert docs.list.GetItemCount() == 0 and docs.changed
+    docs.Destroy()
+    frame.refresh([])
+    pos = {r.id: i for i, r in enumerate(frame.table.rows)}
+    assert frame.grid.GetCellValue(pos[b], col("invoice_status")) == "Nije fakturisano"
+
+    hist = ShipmentFinanceDialog(frame, db, a, "Prvi")
+    assert hist.documents_list.GetItemCount() == 1  # ostala je isplata otkupa
+    assert hist.finance_list.GetItemCount() == 3  # faktura dodata, faktura obrisana, isplata
+    hist.Destroy()
+
+
+def test_document_dialog_validation(frame, db, no_dialogs):
+    _add_company(frame, db, "Firma V")
+    a = _add_shipment(frame, db, "Prvi", postage="300,00")
+    dlg = DocumentDialog(frame, db, True, shipment_ids=[a])
+    assert not dlg.save()  # nema broja fakture
+    dlg.number.SetValue("F-1")
+    dlg.set_amount(0, "999,00")
+    assert not dlg.save()  # više od poštarine
+    assert any("veći od preostalog" in e for e in no_dialogs[-1])
+    dlg.set_amount(0, "100,00")
+    dlg.doc_date.SetValue("31.02.2026.")
+    assert not dlg.save()
+    dlg.doc_date.SetValue("01.12.2026.")
+    assert dlg.save()
+    dlg.Destroy()

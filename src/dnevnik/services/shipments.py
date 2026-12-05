@@ -10,9 +10,13 @@ from sqlalchemy import Integer, Select, extract, func, or_, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import (
+    CodPayoutItem,
+    CodStatus,
     Company,
     Courier,
     DeliveryStatus,
+    InvoiceItem,
+    InvoiceStatus,
     PickupStatus,
     PostagePayer,
     RecipientKind,
@@ -22,6 +26,7 @@ from dnevnik.db.models import (
 )
 from dnevnik.money import ZERO, MoneyError, format_amount, from_para, parse_amount
 from dnevnik.services import ValidationError
+from dnevnik.services import finance
 from dnevnik.services.recipients import _sql_digits, phone_digits, resolve_recipient
 from dnevnik.services.tracking import compact, normalize_tracking
 
@@ -47,8 +52,10 @@ class ShipmentInput:
     delivery_status: DeliveryStatus = DeliveryStatus.IN_TRANSIT
 
 
-# Posebne vrednosti filtera isporuke (pored pojedinačnih statusa).
+# Posebne vrednosti filtera (pored pojedinačnih statusa).
 NOT_DELIVERED = "neisporucene"
+NOT_INVOICED_ANY = "nefakturisane"  # nije fakturisano ili delimično
+NOT_PAID_ANY = "neisplaceni"  # otkup nije isplaćen ili je delimično
 
 
 @dataclass
@@ -66,14 +73,18 @@ class ShipmentFilter:
     postage_payer: str | None = None
     with_cod: bool | None = None
     recipient_id: int | None = None
+    invoice: str | None = None  # vrednost InvoiceStatus ili NOT_INVOICED_ANY
+    cod_paid: str | None = None  # vrednost CodStatus ili NOT_PAID_ANY
 
 
-# Unapred definisani pregledi (FAZA 1: statusi preuzimanja i isporuke; finansijski pregledi su FAZA 2).
+# Unapred definisani pregledi.
 PRESET_VIEWS: list[tuple[str, dict]] = [
     ("Sve pošiljke", {}),
     ("Čekaju preuzimanje", {"picked_up": False}),
     ("U transportu", {"delivery": DeliveryStatus.IN_TRANSIT.value}),
     ("Nisu isporučene", {"delivery": NOT_DELIVERED}),
+    ("Nisu fakturisane", {"invoice": NOT_INVOICED_ANY}),
+    ("Otkupi nisu isplaćeni", {"cod_paid": NOT_PAID_ANY}),
 ]
 
 
@@ -97,13 +108,28 @@ class ShipmentRow:
     address: str | None
     city: str | None
     note: str | None
+    invoice_status: str | None = None
+    cod_status: str | None = None
 
 
 @dataclass
 class Totals:
+    """Poštarina i otkup su odvojene kategorije."""
+
     count: int = 0
     postage_sender: Decimal = field(default_factory=lambda: ZERO)
     cod_total: Decimal = field(default_factory=lambda: ZERO)
+    postage_invoiced: Decimal = field(default_factory=lambda: ZERO)
+    cod_paid: Decimal = field(default_factory=lambda: ZERO)
+    postage_recipient: Decimal = field(default_factory=lambda: ZERO)  # kada je iznos poznat
+
+    @property
+    def postage_not_invoiced(self) -> Decimal:
+        return self.postage_sender - self.postage_invoiced
+
+    @property
+    def cod_unpaid(self) -> Decimal:
+        return self.cod_total - self.cod_paid
 
 
 @dataclass
@@ -134,6 +160,8 @@ SORT_COLUMNS = {
     "address": Shipment.address,
     "city": Shipment.city,
     "note": Shipment.note,
+    "invoice_status": Shipment.invoice_status,
+    "cod_status": Shipment.cod_status,
 }
 
 
@@ -176,6 +204,9 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
         errors.append("Poštarina je obavezna kada je plaća pošiljalac.")
     tracking, tracking_errors = normalize_tracking(courier, data.tracking_number)
     errors += tracking_errors
+    if existing is not None and not errors:
+        errors += finance.check_shipment_amounts(
+            session, existing, PostagePayer(data.postage_payer).value, postage, cod if cod is not None else ZERO)
     if errors:
         raise ValidationError(errors)
     return dict(
@@ -217,6 +248,7 @@ def create_shipment(session: Session, data: ShipmentInput) -> Shipment:
         is_deleted=False,
     )
     session.add(shipment)
+    finance.recompute_statuses(session, shipment, None)
     session.commit()
     return shipment
 
@@ -233,9 +265,16 @@ def update_shipment(session: Session, shipment_id: int, data: ShipmentInput) -> 
     shipment = _get_active(session, shipment_id)
     values = _validate(session, data, shipment)
     values["recipient_id"] = _link_recipient(session, data, values)
+    finance.log_change(session, shipment.id, "postage_payer", finance.payer_text(shipment.postage_payer),
+                       finance.payer_text(values["postage_payer"]))
+    finance.log_change(session, shipment.id, "postage", finance.money_text(shipment.postage),
+                       finance.money_text(values["postage"]))
+    finance.log_change(session, shipment.id, "cod_amount", finance.money_text(shipment.cod_amount),
+                       finance.money_text(values["cod_amount"]))
     for key, value in values.items():
         setattr(shipment, key, value)
     shipment.updated_at = datetime.now()
+    finance.recompute_statuses(session, shipment, finance.SOURCE_SHIPMENT)
     _change_pickup(session, shipment, bool(data.picked_up))
     _change_delivery(session, shipment, DeliveryStatus(data.delivery_status))
     session.commit()
@@ -268,7 +307,19 @@ def copy_input(session: Session, shipment_id: int, today: date | None = None) ->
 
 
 def delete_shipments(session: Session, shipment_ids: list[int]) -> int:
-    """Brisanje (posle potvrde u prozoru). Zapis ostaje u bazi označen kao obrisan, radi zaštite od greške."""
+    """Brisanje (posle potvrde u prozoru). Zapis ostaje u bazi označen kao obrisan, radi zaštite od greške.
+
+    Pošiljka koja je na fakturi ili isplati otkupa se ne briše (prvo se ukloni sa dokumenta).
+    """
+    blocked = []
+    for sid in shipment_ids:
+        shipment = session.get(Shipment, sid)
+        if shipment is not None and not shipment.is_deleted and finance.has_finance_items(session, sid):
+            blocked.append(f"{shipment.recipient_name} ({shipment.sent_date.strftime('%d.%m.%Y.')})")
+    if blocked:
+        raise ValidationError(
+            ["Ove pošiljke su na fakturi ili isplati otkupa i ne mogu se obrisati: " + ", ".join(blocked) + ".",
+             "Prvo ih uklonite sa fakture / isplate (Finansije)."])
     count = 0
     for sid in shipment_ids:
         shipment = session.get(Shipment, sid)
@@ -319,11 +370,23 @@ def set_delivery_status(session: Session, shipment_ids: list[int], status: Deliv
     return changed
 
 
+SOURCE_LABELS = {
+    "rucno": "Ručno",
+    finance.SOURCE_INVOICE: "Faktura",
+    finance.SOURCE_PAYOUT: "Isplata otkupa",
+    finance.SOURCE_SHIPMENT: "Izmena pošiljke",
+}
+
+
 def _status_label(kind: str, value: str | None) -> str:
-    if value is None:
-        return ""
+    if not value:
+        return "—" if kind in (StatusKind.INVOICE.value, StatusKind.COD.value) else ""
     if kind == StatusKind.PICKUP.value:
         return PickupStatus(value).label
+    if kind == StatusKind.INVOICE.value:
+        return InvoiceStatus(value).label
+    if kind == StatusKind.COD.value:
+        return CodStatus(value).label
     return DeliveryStatus(value).label
 
 
@@ -337,7 +400,7 @@ def status_history(session: Session, shipment_id: int) -> list[HistoryEntry]:
         HistoryEntry(
             changed_at=c.changed_at, kind=StatusKind(c.kind).label,
             old_label=_status_label(c.kind, c.old_value), new_label=_status_label(c.kind, c.new_value),
-            source="Ručno" if c.source == "rucno" else c.source,
+            source=SOURCE_LABELS.get(c.source, c.source),
         )
         for c in session.scalars(stmt)
     ]
@@ -371,6 +434,15 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
         stmt = stmt.where(Shipment.cod_amount == ZERO)
     if flt.recipient_id is not None:
         stmt = stmt.where(Shipment.recipient_id == flt.recipient_id)
+    if flt.invoice == NOT_INVOICED_ANY:
+        stmt = stmt.where(Shipment.invoice_status.in_(
+            [InvoiceStatus.NOT_INVOICED.value, InvoiceStatus.PARTIAL.value]))
+    elif flt.invoice is not None:
+        stmt = stmt.where(Shipment.invoice_status == flt.invoice)
+    if flt.cod_paid == NOT_PAID_ANY:
+        stmt = stmt.where(Shipment.cod_status.in_([CodStatus.NOT_PAID.value, CodStatus.PARTIAL.value]))
+    elif flt.cod_paid is not None:
+        stmt = stmt.where(Shipment.cod_status == flt.cod_paid)
     text = (flt.search or "").strip()
     if text:
         like = f"%{text}%"
@@ -416,6 +488,8 @@ def list_rows(
             Shipment.address,
             Shipment.city,
             Shipment.note,
+            Shipment.invoice_status,
+            Shipment.cod_status,
         )
         .join(Company, Shipment.company_id == Company.id)
         .join(Courier, Shipment.courier_id == Courier.id)
@@ -439,10 +513,20 @@ def totals(session: Session, flt: ShipmentFilter) -> Totals:
         select(_sum_para(Shipment.postage)), flt
     ).where(Shipment.postage_payer == PostagePayer.SENDER.value)
     cod_stmt = _apply_filter(select(_sum_para(Shipment.cod_amount)), flt)
+    recipient_stmt = _apply_filter(
+        select(_sum_para(Shipment.postage)), flt
+    ).where(Shipment.postage_payer == PostagePayer.RECIPIENT.value)
+    invoiced_stmt = _apply_filter(
+        select(_sum_para(InvoiceItem.amount)).join(Shipment, InvoiceItem.shipment_id == Shipment.id), flt)
+    paid_stmt = _apply_filter(
+        select(_sum_para(CodPayoutItem.amount)).join(Shipment, CodPayoutItem.shipment_id == Shipment.id), flt)
     return Totals(
         count=count,
         postage_sender=from_para(session.scalar(postage_stmt) or 0),
         cod_total=from_para(session.scalar(cod_stmt) or 0),
+        postage_invoiced=from_para(session.scalar(invoiced_stmt) or 0),
+        cod_paid=from_para(session.scalar(paid_stmt) or 0),
+        postage_recipient=from_para(session.scalar(recipient_stmt) or 0),
     )
 
 

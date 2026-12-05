@@ -1,4 +1,4 @@
-"""Modeli baze: firme, primaoci, kurirske službe, pošiljke, istorija statusa, podešavanja."""
+"""Modeli baze: firme, primaoci, kurirske službe, pošiljke, istorija statusa, finansije, podešavanja."""
 
 from __future__ import annotations
 
@@ -65,13 +65,48 @@ class RecipientKind(str, enum.Enum):
         return {"fizicko": "Fizičko lice", "pravno": "Pravno lice"}[self.value]
 
 
-class StatusKind(str, enum.Enum):
-    PICKUP = "preuzimanje"
-    DELIVERY = "isporuka"
+class InvoiceStatus(str, enum.Enum):
+    """Fakturisanje poštarine koju plaća pošiljalac (kurir fakturiše firmi)."""
+
+    NOT_INVOICED = "nije_fakturisano"
+    PARTIAL = "delimicno_fakturisano"
+    INVOICED = "fakturisano"
 
     @property
     def label(self) -> str:
-        return {"preuzimanje": "Preuzimanje", "isporuka": "Isporuka"}[self.value]
+        return {
+            "nije_fakturisano": "Nije fakturisano",
+            "delimicno_fakturisano": "Delimično fakturisano",
+            "fakturisano": "Fakturisano",
+        }[self.value]
+
+
+class CodStatus(str, enum.Enum):
+    """Isplata otkupa (kurir isplaćuje firmi naplaćeni otkup)."""
+
+    NOT_PAID = "nije_isplacen"
+    PARTIAL = "delimicno_isplacen"
+    PAID = "isplacen"
+
+    @property
+    def label(self) -> str:
+        return {
+            "nije_isplacen": "Nije isplaćen",
+            "delimicno_isplacen": "Delimično isplaćen",
+            "isplacen": "Isplaćen",
+        }[self.value]
+
+
+class StatusKind(str, enum.Enum):
+    PICKUP = "preuzimanje"
+    DELIVERY = "isporuka"
+    INVOICE = "fakturisanje"
+    COD = "otkup"
+
+    @property
+    def label(self) -> str:
+        return {"preuzimanje": "Preuzimanje", "isporuka": "Isporuka",
+                "fakturisanje": "Fakturisanje", "otkup": "Isplata otkupa"}[self.value]
 
 
 class Company(Base):
@@ -135,6 +170,8 @@ class Shipment(Base):
         Index("ix_shipment_company_sent", "company_id", "sent_date"),
         Index("ix_shipment_sent", "sent_date"),
         Index("ix_shipment_tracking", "tracking_number"),
+        Index("ix_shipment_invoice_status", "invoice_status"),
+        Index("ix_shipment_cod_status", "cod_status"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -158,6 +195,10 @@ class Shipment(Base):
     city: Mapped[str | None] = mapped_column(String(100))
     note: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Izvedeni statusi (računa ih servis finansija iz stavki faktura i isplata); None = ne odnosi se
+    # (poštarinu plaća primalac ili nema iznosa / pošiljka nema otkup).
+    invoice_status: Mapped[str | None] = mapped_column(String(30))
+    cod_status: Mapped[str | None] = mapped_column(String(30))
 
     company: Mapped[Company] = relationship()
     courier: Mapped[Courier] = relationship()
@@ -176,6 +217,79 @@ class StatusChange(Base):
     new_value: Mapped[str] = mapped_column(String(30))
     changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     source: Mapped[str] = mapped_column(String(20), default="rucno")
+
+
+class Invoice(Base):
+    """Faktura kurira firmi za poštarinu; jedna faktura pokriva više pošiljaka (i delove iznosa)."""
+
+    __tablename__ = "invoice"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("company.id"))
+    courier_id: Mapped[int] = mapped_column(ForeignKey("courier.id"))
+    number: Mapped[str] = mapped_column(String(50))
+    invoice_date: Mapped[date] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    company: Mapped[Company] = relationship()
+    courier: Mapped[Courier] = relationship()
+    items: Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice", cascade="all, delete-orphan")
+
+
+class InvoiceItem(Base):
+    __tablename__ = "invoice_item"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoice.id"), index=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipment.id"), index=True)
+    amount: Mapped[Decimal] = mapped_column(Money)
+
+    invoice: Mapped[Invoice] = relationship(back_populates="items")
+    shipment: Mapped[Shipment] = relationship()
+
+
+class CodPayout(Base):
+    """Isplata otkupa: kurir jednom uplatom isplaćuje otkupe više pošiljaka (i delove iznosa)."""
+
+    __tablename__ = "cod_payout"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("company.id"))
+    courier_id: Mapped[int] = mapped_column(ForeignKey("courier.id"))
+    payout_date: Mapped[date] = mapped_column(Date)
+    reference: Mapped[str | None] = mapped_column(String(100))  # npr. broj izvoda ili naloga
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    company: Mapped[Company] = relationship()
+    courier: Mapped[Courier] = relationship()
+    items: Mapped[list["CodPayoutItem"]] = relationship(back_populates="payout", cascade="all, delete-orphan")
+
+
+class CodPayoutItem(Base):
+    __tablename__ = "cod_payout_item"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    payout_id: Mapped[int] = mapped_column(ForeignKey("cod_payout.id"), index=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipment.id"), index=True)
+    amount: Mapped[Decimal] = mapped_column(Money)
+
+    payout: Mapped[CodPayout] = relationship(back_populates="items")
+    shipment: Mapped[Shipment] = relationship()
+
+
+class FinanceChange(Base):
+    """Istorija finansijskih izmena (samo dodavanje): iznosi pošiljke, fakture i isplate."""
+
+    __tablename__ = "finance_change"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shipment_id: Mapped[int | None] = mapped_column(ForeignKey("shipment.id"), index=True)
+    field: Mapped[str] = mapped_column(String(50))
+    old_value: Mapped[str | None] = mapped_column(String(200))
+    new_value: Mapped[str | None] = mapped_column(String(200))
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
 class Setting(Base):

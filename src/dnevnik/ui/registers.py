@@ -9,7 +9,7 @@ from dnevnik.db.session import Database
 from dnevnik.services.companies import list_companies, set_company_archived
 from dnevnik.services.couriers import list_couriers
 from dnevnik.services.recipients import search_recipients
-from dnevnik.services.shipments import ShipmentFilter, list_rows, status_history
+from dnevnik.services.shipments import ShipmentFilter, list_rows
 from dnevnik.ui.dialogs import CompanyDialog, CourierDialog, RecipientDialog, confirm
 from dnevnik.ui.widgets import fit_to_screen
 
@@ -267,35 +267,6 @@ class RecipientShipmentsDialog(wx.Dialog):
         self.SetEscapeId(wx.ID_CLOSE)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(wx.StaticText(self, label=f"Pošiljaka: {len(rows)}"), 0, wx.ALL, 12)
-        sizer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
-        sizer.Add(close, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
-        self.SetSizer(sizer)
-        self.CentreOnParent()
-
-
-class HistoryDialog(wx.Dialog):
-    """Istorija ručnih promena statusa jedne pošiljke."""
-
-    def __init__(self, parent, db: Database, shipment_id: int, title: str):
-        super().__init__(parent, title=f"Istorija statusa — {title}", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        fit_to_screen(self, 700, 380)
-        self.list = wx.ListCtrl(self, style=wx.LC_REPORT)
-        for i, (label, width) in enumerate([("Datum i vreme", 140), ("Status", 100), ("Prethodni", 150),
-                                             ("Novi", 150), ("Izvor", 80)]):
-            self.list.InsertColumn(i, label, width=width)
-        with db.session() as s:
-            entries = status_history(s, shipment_id)
-        for e in entries:
-            idx = self.list.InsertItem(self.list.GetItemCount(), e.changed_at.strftime("%d.%m.%Y. %H:%M:%S"))
-            for col, value in enumerate([e.kind, e.old_label, e.new_label, e.source], start=1):
-                self.list.SetItem(idx, col, value)
-        self.count = len(entries)
-        info = "Nema promena statusa." if not entries else f"Promena: {len(entries)}"
-        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
-        close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
-        self.SetEscapeId(wx.ID_CLOSE)
-        sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(wx.StaticText(self, label=info), 0, wx.ALL, 12)
         sizer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
         sizer.Add(close, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
         self.SetSizer(sizer)
