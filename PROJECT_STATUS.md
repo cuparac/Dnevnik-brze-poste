@@ -22,9 +22,9 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 3 — Kurirske integracije (odobrena; plan napisan, čekaju se odgovori vlasnika)
+## Trenutna faza: FAZA 3 — Kurirske integracije (3a i 3b urađeni lokalno, verzija 0.3.0; čeka se odobrenje za slanje)
 
-**FAZA 3:** istraživanje i plan u `docs/09-faza-3.md`. Zvanična javna dokumentacija: Pošta Srbije / Post Express (WSP WebAPI, praćenje jedne i grupe pošiljaka; pristup posle registracije na `b2b@posta.rs`) i delimično BEX (`ShipmentHistory`; ugovor + ključ sa `api@bex.rs`). City Express, D Express, AKS: dokumentacija samo na zahtev. Predlog: 3a zvanična stranica za praćenje, 3b okvir za provere na zahtev, 3c adapter Pošte, 3d BEX, 3e ostali. Kod za FAZU 3 još nije pisan.
+**FAZA 3:** istraživanje i plan u `docs/09-faza-3.md`. Zvanična javna dokumentacija: Pošta Srbije / Post Express (WSP WebAPI, praćenje jedne i grupe pošiljaka; pristup posle registracije na `b2b@posta.rs`) i delimično BEX (`ShipmentHistory`; ugovor + ključ sa `api@bex.rs`). City Express, D Express, AKS: dokumentacija samo na zahtev. Vlasnik nema API pristup ni kod jednog kurira. **Urađeno lokalno (0.3.0): 3a** — polje „Stranica za praćenje“ u kurirskim službama (migracija `0007` upisuje zvanične adrese), „Otvori stranicu za praćenje“ kopira broj i otvara stranicu; **3b** — prozor „Provera statusa kod kurira…“ za označene pošiljke, pošiljku po pošiljku, ručni upis statusa sa izvorom u istoriji. Bez servisa treće strane i bez automatskog čitanja stranica (pravilo 16). 3c–3e (adapteri) čekaju API pristup.
 
 ### Prethodno
 
@@ -51,6 +51,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - GitHub Actions, izdanje `v0.2.2` (run 47576952449): 163/163 na sve 4 platforme — test prevlačenja zaglavlja pravim događajima miša prošao i na Windows x86 i x64; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 320 MB, arm64 350 MB).
 - GitHub Actions, izdanje `v0.2.1` (run 47573148377): 162/162 na sve 4 platforme; dijagnostika prošla svuda, uključujući „Paket bez numpy“: Windows x86 (32-bitni proces) 178 MB, x64 271 MB, macOS Intel 321 MB, arm64 349 MB.
 - Dijagnostika vlasnika sa v0.2.0 (Windows 10 32-bit): jedina greška pad numpy-ja; ostalo prošlo, 175 MB. Nova virtuelna mašina (procesor bez SSE4.2); vremena se ne porede sa testovima na ranijim mašinama.
+- FAZA 3a/3b (0.3.0): `pytest` **173 passed**; lokalni macOS build — dijagnostika zapakovanog programa prošla (492 MB); nadogradnja kopije stvarne baze sa 50.000 zapisa 0006 → 0007: 0,01 s, integritet u redu.
 - Ispravka 0.2.1: `pytest` **162 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
 - `pytest`: **156 passed** (macOS arm64, Python 3.15.2), posle dela 2e. Ranije posle 2d: 146. Vraćanje stvarne Windows kopije (50.000 zapisa, šema 0003): 0,13 s. Lokalni macOS build sa ikonom: dijagnostika prošla (497 MB). Dijagnostika iz izvornog koda prošla (Mac 556 MB).
 - Nadogradnja kopije stvarne baze sa 50.000 zapisa (0003 → 0005): 0,11 s, integritet u redu.
@@ -74,8 +75,9 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Vlasnik: odgovori na pitanja u `docs/09-faza-3.md` (odeljak 3): sa kojim kuririma ima ugovor / da li traži pristup (Pošta `b2b@posta.rs`, BEX `api@bex.rs`, ostali preko komercijaliste); mapiranje statusa Pošte.
-2. Zatim deo 3a (zvanične stranice za praćenje) i 3b (okvir za provere na zahtev); 3c kada vlasnik dobije pristupne podatke Pošte.
+1. Uz odobrenje vlasnika: push i tag `v0.3.0`, praćenje GitHub build-a.
+2. Vlasnik: provera 3a/3b na Windows 10 32-bit (4 koraka na kraju `docs/09-faza-3.md`, odeljak 5).
+3. Posle potvrde: kraj FAZE 3 sa 3a/3b (adapteri 3c–3e ostaju za kasnije, kada vlasnik dobije API pristup) ili dalje po odluci vlasnika.
 
 ## Kako nastaviti u novoj sesiji
 
@@ -104,3 +106,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-05 (15):** Uzrok koraka 9: obrađen pritisak na zaglavlje (sortiranje) sprečavao je wx Grid da započne prevlačenje. Ispravka 0.2.2: sortiranje pri puštanju dugmeta ako kolona nije premeštena; testovi sa pravim događajima miša (pada na starom kodu). 163 testa prolaze. Vlasnik odobrio slanje: `v0.2.2` poslata i tagovana; GitHub build 163/163 na sve 4 platforme (test prevlačenja prošao i na Windows-u). Čeka se provera koraka 9 kod vlasnika.
 - **2026-12-05 (16):** Vlasnik potvrdio da korak 9 radi na v0.2.2 — **FAZA 2 završena**. FAZA 3 čeka odobrenje.
 - **2026-12-05 (17):** Vlasnik odobrio FAZU 3. Istraživanje zvaničnih integracija kurira i plan (`docs/09-faza-3.md`); kod još nije pisan. Za stvarnu proveru statusa potrebni su vlasnikovi pristupni podaci kod kurira.
+- **2026-12-05 (18):** Vlasnik nema API pristup; odobrio 3a i 3b. Urađeno: zvanične stranice za praćenje (migracija `0007`), otvaranje stranice sa kopiranjem broja, prozor „Provera statusa kod kurira“; 10 novih testova, 173 prolaze; lokalni build i dijagnostika prošli. Verzija 0.3.0, lokalni commit; čeka se odobrenje za push.

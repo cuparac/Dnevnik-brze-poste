@@ -145,6 +145,8 @@ class Courier(Base):
     digits_only: Mapped[bool] = mapped_column(Boolean, default=False)
     # Primer broja koji se prikazuje kao pomoć pri unosu (npr. „206897445“).
     example: Mapped[str | None] = mapped_column(String(50))
+    # Zvanična stranica za praćenje (otvara se u pregledaču; broj pošiljke se kopira u clipboard).
+    tracking_url: Mapped[str | None] = mapped_column(String(300))
 
     @property
     def prefixes(self) -> list[str]:

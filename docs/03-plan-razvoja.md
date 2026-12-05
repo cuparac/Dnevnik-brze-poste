@@ -46,5 +46,11 @@ Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel iz
 ## FAZA 3 — Kurirske integracije (odobrena 2026-12-05; plan i istraživanje — `09-faza-3.md`)
 Okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; ručna i grupna provera na zahtev.
 
+| Deo | Stanje |
+|---|---|
+| 3a Zvanična stranica za praćenje (otvaranje + kopiranje broja) | ✅ (lokalno, v0.3.0) |
+| 3b Provera statusa kod kurira na zahtev, pošiljku po pošiljku (bez API-ja) | ✅ (lokalno, v0.3.0) |
+| 3c–3e Adapteri (Pošta, BEX, ostali) | čeka API pristup vlasnika |
+
 ## FAZA 4 — Završetak
 Završno testiranje na svim platformama, portable programi (Windows .exe, macOS .app), korisničko uputstvo, priprema za GitHub, verzija 1.0.

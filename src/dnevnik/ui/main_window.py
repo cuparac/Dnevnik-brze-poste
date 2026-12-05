@@ -26,6 +26,7 @@ from dnevnik.services.exports import (
 )
 from dnevnik.services.importer import export_import_template
 from dnevnik.services.settings import get_setting, set_setting
+from dnevnik.services.status_check import check_items
 from dnevnik.services.shipments import (
     NOT_DELIVERED,
     NOT_INVOICED_ANY,
@@ -45,6 +46,7 @@ from dnevnik.ui.finance import DocumentDialog, DocumentsDialog, ShipmentFinanceD
 from dnevnik.ui.backup import BackupDialog
 from dnevnik.ui.data_io import ColumnsDialog, ImportDialog
 from dnevnik.ui.deleted import DeletedShipmentsDialog
+from dnevnik.ui import status_check as status_check_ui
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
@@ -254,6 +256,8 @@ class MainFrame(wx.Frame):
         self._menu(m_ship, "Istorija pošiljke", self.on_history)
         m_ship.AppendSeparator()
         self._menu(m_ship, "Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers())
+        self._menu(m_ship, "Otvori stranicu za praćenje", lambda e: self.open_tracking_page())
+        self._menu(m_ship, "Provera statusa kod kurira…", lambda e: self.on_status_check())
         m_reg = wx.Menu()
         self._menu(m_reg, "Firme…", self.on_companies)
         self._menu(m_reg, "Primaoci…", self.on_recipients)
@@ -681,6 +685,34 @@ class MainFrame(wx.Frame):
         self.status.SetStatusText("Broj pošiljke je kopiran." if "\n" not in text else "Brojevi su kopirani.", 0)
         return text
 
+    # --- praćenje (FAZA 3) ------------------------------------------------------
+    def open_tracking_page(self) -> bool:
+        """Zvanična stranica kurira za označenu pošiljku; broj pošiljke se kopira u clipboard."""
+        ids = self._need_selection(single=True)
+        if not ids:
+            return False
+        with self.db.session() as s:
+            items = check_items(s, ids)
+        if not items:
+            return False
+        if not status_check_ui.open_tracking_page(self, items[0]):
+            return False
+        self.status.SetStatusText(f"Broj {items[0].page_number} je kopiran — nalepite ga na stranici kurira (Ctrl+V).",
+                                  0)
+        return True
+
+    def on_status_check(self) -> list[int]:
+        """Provera statusa označenih pošiljaka na stranicama kurira, jedna po jedna."""
+        ids = self._need_selection()
+        if not ids:
+            return []
+        with status_check_ui.StatusCheckDialog(self, self.db, ids) as dlg:
+            dlg.ShowModal()
+            changed = dlg.changed_ids
+        if changed:
+            self.refresh(ids)
+        return changed
+
     def after_change(self, select_ids: list[int]) -> None:
         self.reload_choices()
         self.refresh(select_ids)
@@ -776,7 +808,9 @@ class MainFrame(wx.Frame):
         menu = wx.Menu()
         for label, handler in (
             ("Izmeni…", self.on_edit), ("Kopiraj pošiljku…", self.on_copy),
-            ("Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers()), (None, None),
+            ("Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers()),
+            ("Otvori stranicu za praćenje", lambda e: self.open_tracking_page()),
+            ("Provera statusa kod kurira…", lambda e: self.on_status_check()), (None, None),
             ("Kurir preuzeo", lambda e: self.set_pickup_selected(True)),
             ("Čeka kurira", lambda e: self.set_pickup_selected(False)),
             ("Promeni status…", self.on_status), ("Istorija pošiljke", self.on_history), (None, None),

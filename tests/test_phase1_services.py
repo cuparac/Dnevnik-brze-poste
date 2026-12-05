@@ -263,7 +263,8 @@ def test_courier_examples_from_migration(session):
     assert by_name["BEX"].example == "206897445"
     assert by_name["Post Express"].example == "PE123456789RS"
     assert by_name["Post Express"].prefixes == ["PE"]
-    assert by_name["D Express"].example is None and by_name["D Express"].prefixes == []
+    # D Express: primer sa zvanične stranice za praćenje (migracija 0007), bez pravila
+    assert by_name["D Express"].example == "CE0000172147" and by_name["D Express"].prefixes == []
     assert by_name["AKS"].example is None and by_name["AKS"].prefixes == []
 
 

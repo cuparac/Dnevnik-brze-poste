@@ -487,6 +487,8 @@ class CourierDialog(_FormDialog):
         self.digits_only = self.add_field("Samo cifre", wx.CheckBox(p, label="broj sadrži samo cifre"))
         self.example = self.add_field("Primer broja", wx.TextCtrl(p))
         self.example.SetHint("prikazuje se kao pomoć pri unosu pošiljke")
+        self.tracking_url = self.add_field("Stranica za praćenje", wx.TextCtrl(p))
+        self.tracking_url.SetHint("zvanična adresa, npr. https://www.cityexpress.rs/pracenje-posiljke")
         self.active = self.add_field("Aktivna", wx.CheckBox(p, label="nudi se pri unosu pošiljke"))
         self.active.SetValue(True)
         help_text = wx.StaticText(
@@ -507,6 +509,7 @@ class CourierDialog(_FormDialog):
             self.max_length.SetValue(d.max_length)
             self.digits_only.SetValue(d.digits_only)
             self.example.SetValue(d.example)
+            self.tracking_url.SetValue(d.tracking_url)
             self.active.SetValue(d.is_active)
         self.finish_layout("Sačuvaj", width=540)
 
@@ -515,7 +518,7 @@ class CourierDialog(_FormDialog):
             name=self.name.GetValue(), prefixes=self.prefixes.GetValue(), number_format=self.number_format.GetValue(),
             min_length=self.min_length.GetValue(), max_length=self.max_length.GetValue(),
             digits_only=self.digits_only.GetValue(), is_active=self.active.GetValue(),
-            example=self.example.GetValue(),
+            example=self.example.GetValue(), tracking_url=self.tracking_url.GetValue(),
         )
         try:
             with self.db.session() as s:

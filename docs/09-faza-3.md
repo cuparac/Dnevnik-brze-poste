@@ -57,6 +57,70 @@ Svaki deo: testovi, dokumentacija, GitHub build, provera na Windows 10 32-bit, k
    statusa kod kurira radi tek sa pristupnim podacima.
 2. Da li je predlog mapiranja statusa Pošte (3c) prihvatljiv?
 
+## 4. Odluka vlasnika (2026-12-05)
+
+Vlasnik trenutno nema API pristup ni kod jednog kurira i ne želi da ga traži samo zbog programa: „ako baš mora API
+ključ, onda ne mora“. Počinju delovi **3a i 3b**. Delovi 3c–3e (adapteri) čekaju dok vlasnik ne dobije pristup.
+
+**„Rešenja preko drugih“ — šta je provereno i zašto se ne koristi:**
+- Servisi treće strane koji prate pošiljke više kurira (AfterShip, 17TRACK, Track123 i sl.) nisu zvanične
+  integracije kurira, a i oni traže svoj nalog/API ključ (uglavnom plaćen). Pravilo 16 dozvoljava samo zvaničnu,
+  dokumentovanu integraciju.
+- Automatsko čitanje stranica za praćenje (popunjavanje forme programom) nije dozvoljeno (pravilo 16: bez
+  zaobilaženja zaštita). Stranica Pošte je zaštićena reCAPTCHA-om; City Express i ostali rezultate učitavaju
+  skriptama koje nisu javni interfejs.
+- Nijedan sajt ne objavljuje link sa brojem pošiljke (proveren HTML formi: City Express — htmx fragment, BEX —
+  JavaScript aplikacija, Pošta — ASP.NET postback sa reCAPTCHA, D Express — POST forma, AKS — JavaScript), pa
+  program ne može da otvori stranicu sa već upisanim brojem.
+
+Zato je rešenje bez API-ja: program otvara zvaničnu stranicu i kopira broj, korisnik nalepi broj (Ctrl+V), pogleda
+status i upiše ga u programu — sa pregledom svih označenih pošiljaka redom (3b).
+
+## 5. Urađeno: 3a i 3b (verzija 0.3.0)
+
+### 3a — Zvanična stranica za praćenje
+- Kurirske službe imaju novo polje **„Stranica za praćenje“** (Šifarnici → Kurirske službe; kolona u spisku i polje
+  u formi; adresa mora početi sa `https://` ili `http://`). Migracija `0007` upisuje zvanične adrese (samo gde je
+  polje prazno): City Express `https://www.cityexpress.rs/pracenje-posiljke`, BEX `https://bexexpress.rs/pracenje-posiljke`,
+  Post Express `https://www.posta.rs/lat/alati/pracenje-posiljke.aspx`, D Express
+  `https://www.dexpress.rs/rs/pracenje-posiljaka`, AKS `https://www.aks.rs/pracenje-posiljke/`. „Ostalo“ nema adresu.
+- **Pošiljke → „Otvori stranicu za praćenje“** (i desni klik na pošiljku): kopira broj pošiljke bez razmaka i kosih
+  crta (City Express polje prima samo cifre) i otvara stranicu u podrazumevanom pregledaču. Ako kurir nema adresu ili
+  pošiljka nema broj — jasna poruka.
+- Usput (sa zvanične stranice D Express-a, polje za praćenje): primer broja D Express `CE0000172147` upisan je kao
+  pomoć pri unosu (samo ako primer nije zadat); pravilo dužine se ne uvodi.
+
+### 3b — Provera statusa kod kurira (na zahtev, bez API-ja)
+- **Pošiljke → „Provera statusa kod kurira…“** (i desni klik) za jednu ili više označenih pošiljaka (npr. filter
+  „U transportu“ → označiti sve). Prozor prikazuje spisak; za izabranu pošiljku broj se odmah kopira, dugme
+  „Otvori stranicu za praćenje“ otvara stranicu kurira. Korisnik označi „Kurir preuzeo“ i status isporuke koji vidi
+  na stranici → **„Upiši i sledeća“** (ili „Sledeća bez izmene“); prelaskom na sledeću pošiljku kopira se njen broj,
+  pa je na već otvorenoj stranici dovoljno Ctrl+V.
+- Promene idu u istoriju pošiljke sa izvorom **„Provera statusa kod kurira“**; bez promene nema upisa. Status se
+  menja samo kada ga korisnik upiše (ništa se ne menja automatski).
+- Program ne šalje nikakve zahteve kuririma; nema mrežnog koda.
+
+### Testovi
+- `tests/test_status_check.py` (4): adrese iz migracije, provera i izmena adrese, pošiljke za proveru (redosled,
+  obrisane se preskaču, broj za stranicu, poruke), upis sa izvorom u istoriji (i bez upisa kada je sve isto).
+- `tests/test_ui.py` (+6): otvaranje stranice i kopiranje broja (pregledač zamenjen u testu), poruka bez broja,
+  prolazak kroz pošiljke u prozoru provere (kopiranje, upis, sledeća, kraj spiska, istorija), poziv iz glavnog
+  prozora sa osvežavanjem tabele, kurir bez stranice i prazan spisak, polje u formi kurira.
+- Izmenjeni postojeći testovi zbog migracije `0007` (verzija šeme, primer D Express-a, simulacija stare kopije).
+- Ukupno **173 testa prolaze**. Lokalni macOS build: dijagnostika zapakovanog programa prošla. Nadogradnja kopije
+  stvarne baze sa 50.000 zapisa (šema 0006 → 0007): 0,01 s, integritet u redu, adrese upisane.
+- Pravo otvaranje pregledača se u automatskim testovima ne izvodi (zamenjeno); proverava ga vlasnik na Windows-u.
+
+### Provera za vlasnika (Windows 10 32-bit, verzija 0.3.0)
+1. Šifarnici → Kurirske službe: kolona „Stranica za praćenje“ popunjena za City Express, BEX, Post Express,
+   D Express i AKS.
+2. Desni klik na pošiljku sa brojem → „Otvori stranicu za praćenje“: otvara se stranica kurira; u polje za broj
+   Ctrl+V → broj je tu i stranica pokazuje status.
+3. Označiti nekoliko pošiljaka → „Provera statusa kod kurira…“: za svaku Ctrl+V na stranici, označiti status →
+   „Upiši i sledeća“; zatvoriti prozor — tabela pokazuje nove statuse; „Istorija pošiljke“ pokazuje izvor
+   „Provera statusa kod kurira“.
+4. Pošiljka bez broja ili kurir „Ostalo“: poruka umesto otvaranja stranice.
+
 ## Izvori
 
 - Pošta Srbije, WSP WebAPI: https://www.posta.rs/wsp-help/uvod/uvod.aspx,
@@ -67,3 +131,6 @@ Svaki deo: testovi, dokumentacija, GitHub build, provera na Windows 10 32-bit, k
 - City Express: https://www.cityexpress.rs/mip
 - AKS: https://www.aks.rs/opsti-uslovi/
 - D Express: https://www.dexpress.rs/rs/pracenje-posiljaka
+- Stranice za praćenje (provereno 2026-12-05): https://www.cityexpress.rs/pracenje-posiljke,
+  https://bexexpress.rs/pracenje-posiljke, https://www.posta.rs/lat/alati/pracenje-posiljke.aspx,
+  https://www.dexpress.rs/rs/pracenje-posiljaka, https://www.aks.rs/pracenje-posiljke/

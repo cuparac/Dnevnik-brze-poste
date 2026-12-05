@@ -443,7 +443,8 @@ def test_tracking_hint_shows_courier_example(frame, db):
     for name, hint in [("City Express", "ostatak broja (8 cifara), npr. 12345678"),
                        ("Post Express", "ostatak broja, npr. 123456789RS"),
                        ("BEX", "npr. 206897445"),
-                       ("D Express", "")]:
+                       ("D Express", "npr. CE0000172147"),
+                       ("AKS", "")]:
         dlg.courier.SetSelection(names.index(name))
         dlg._update_prefixes()
         assert dlg.tracking.GetHint() == hint, name
@@ -832,3 +833,114 @@ def test_header_click_with_mouse_sorts(frame, db):
     _settle()
     assert [frame.grid.GetCellValue(r, c) for r in range(3)] == ["Ceca", "Bojan", "Ana"]
     assert frame.column_order() == order  # klik ne premešta kolonu
+
+
+# --- FAZA 3a/3b: stranica za praćenje i provera statusa ---------------------------
+def _clipboard_text():
+    data = wx.TextDataObject()
+    assert wx.TheClipboard.Open()
+    try:
+        wx.TheClipboard.GetData(data)
+    finally:
+        wx.TheClipboard.Close()
+    return data.GetText()
+
+
+@pytest.fixture
+def opened_pages(monkeypatch):
+    from dnevnik.ui import status_check as status_check_ui
+
+    pages = []
+    monkeypatch.setattr(status_check_ui, "launch_browser", lambda url: pages.append(url) or True)
+    return pages
+
+
+def test_open_tracking_page_copies_number(frame, db, no_dialogs, opened_pages):
+    _add_company(frame, db, "Firma P")
+    sid = _add_shipment(frame, db, "Ana", tracking="12345678")
+    frame.select_rows([0])
+    assert frame.open_tracking_page()
+    assert opened_pages == ["https://www.cityexpress.rs/pracenje-posiljke"]
+    assert _clipboard_text() == "68800112345678"  # bez razmaka i kose crte, kako ga prima stranica kurira
+    assert "68800112345678" in frame.status.GetStatusText(0)
+    assert sid
+
+
+def test_open_tracking_page_without_number_shows_message(frame, db, no_dialogs, opened_pages, monkeypatch):
+    messages = []
+    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    _add_company(frame, db, "Firma Q")
+    _add_shipment(frame, db, "Bojan", tracking="")
+    frame.select_rows([0])
+    assert not frame.open_tracking_page()
+    assert opened_pages == [] and "nema broj" in messages[-1]
+
+
+def test_status_check_dialog_walks_through_shipments(frame, db, no_dialogs, opened_pages):
+    from dnevnik.services.shipments import status_history
+    from dnevnik.ui.status_check import StatusCheckDialog
+
+    _add_company(frame, db, "Firma R")
+    first = _add_shipment(frame, db, "Ana", tracking="11111111")
+    second = _add_shipment(frame, db, "Bojan", tracking="22222222")
+    dlg = StatusCheckDialog(frame, db, [first, second])
+    assert dlg.index == 0 and _clipboard_text() == "68800111111111"  # broj prve se kopira odmah
+    assert dlg.open_page() and opened_pages == ["https://www.cityexpress.rs/pracenje-posiljke"]
+    dlg.picked_up.SetValue(True)
+    dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
+    assert dlg.save_current() == 2
+    assert dlg.index == 1 and _clipboard_text() == "68800122222222"  # prelazi na sledeću i kopira njen broj
+    assert dlg.list.GetItemText(0, 5) == "Isporučena"
+    dlg.skip()  # poslednja: ostaje na njoj
+    assert dlg.index == 1 and "završena" in dlg.hint.GetLabel()
+    assert dlg.changed_ids == [first]
+    dlg.Destroy()
+    with db.session() as s:
+        sources = {h.source for h in status_history(s, first)}
+        assert "Provera statusa kod kurira" in sources
+        assert not any(h.source == "Provera statusa kod kurira" for h in status_history(s, second))
+
+
+def test_status_check_from_main_window_refreshes(frame, db, no_dialogs, opened_pages, monkeypatch):
+    from dnevnik.ui import status_check as status_check_ui
+
+    _add_company(frame, db, "Firma S2")
+    _add_shipment(frame, db, "Ana", tracking="33333333")
+
+    def fake_modal(dlg):
+        dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.RETURNED))
+        dlg.save_current()
+        return wx.ID_CLOSE
+
+    monkeypatch.setattr(status_check_ui.StatusCheckDialog, "ShowModal", fake_modal)
+    frame.select_rows([0])
+    assert len(frame.on_status_check()) == 1
+    assert frame.table.rows[0].delivery_status == DeliveryStatus.RETURNED.value
+
+
+def test_status_check_dialog_courier_without_page(frame, db, no_dialogs, opened_pages):
+    from dnevnik.ui.status_check import StatusCheckDialog
+
+    _add_company(frame, db, "Firma T")
+    sid = _add_shipment(frame, db, "Ceca", tracking="")
+    dlg = StatusCheckDialog(frame, db, [sid])
+    assert not dlg.open_button.IsEnabled() and "nema broj" in dlg.hint.GetLabel()
+    assert dlg.save_button.IsEnabled()  # status može da se upiše i bez stranice
+    dlg.Destroy()
+    empty = StatusCheckDialog(frame, db, [])
+    assert not empty.save_button.IsEnabled() and "Nema pošiljaka" in empty.title.GetLabel()
+    empty.Destroy()
+
+
+def test_courier_dialog_tracking_page_field(frame, db, no_dialogs):
+    dlg = CourierDialog(frame, db)
+    dlg.name.SetValue("Kurir Stranica")
+    dlg.tracking_url.SetValue("https://kurir.rs/pracenje")
+    assert dlg.save()
+    cid = dlg.courier_id
+    dlg.Destroy()
+    edit = CourierDialog(frame, db, cid)
+    assert edit.tracking_url.GetValue() == "https://kurir.rs/pracenje"
+    edit.tracking_url.SetValue("kurir.rs")
+    assert not edit.save()
+    edit.Destroy()

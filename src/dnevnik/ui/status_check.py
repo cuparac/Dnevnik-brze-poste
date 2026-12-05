@@ -1,0 +1,193 @@
+"""FAZA 3a/3b: „Otvori stranicu za praćenje“ i prozor „Provera statusa kod kurira“.
+
+Program samo otvara zvaničnu stranicu kurira i kopira broj pošiljke u clipboard; stranicu ne čita.
+Status koji korisnik vidi na stranici upisuje sam, pošiljku po pošiljku.
+"""
+
+from __future__ import annotations
+
+import wx
+
+from dnevnik.dates import format_date
+from dnevnik.db.models import DeliveryStatus, PickupStatus
+from dnevnik.db.session import Database
+from dnevnik.services.status_check import CheckItem, apply_check, check_items
+from dnevnik.ui.widgets import fit_to_screen
+
+# Zamenjivo u testovima (da se pregledač ne otvara).
+launch_browser = wx.LaunchDefaultBrowser
+
+
+def copy_to_clipboard(text: str) -> bool:
+    if not wx.TheClipboard.Open():
+        return False
+    try:
+        return wx.TheClipboard.SetData(wx.TextDataObject(text))
+    finally:
+        wx.TheClipboard.Close()
+
+
+def open_tracking_page(parent: wx.Window, item: CheckItem) -> bool:
+    """Kopira broj pošiljke i otvara zvaničnu stranicu kurira; poruka ako nije moguće."""
+    problem = item.page_problem()
+    if problem:
+        wx.MessageBox(problem, "Stranica za praćenje", wx.OK | wx.ICON_INFORMATION, parent)
+        return False
+    copy_to_clipboard(item.page_number)
+    if not launch_browser(item.tracking_url):
+        wx.MessageBox(f"Pregledač nije mogao da se otvori.\nAdresa: {item.tracking_url}\n"
+                      f"Broj pošiljke {item.page_number} je kopiran.", "Stranica za praćenje",
+                      wx.OK | wx.ICON_WARNING, parent)
+        return False
+    return True
+
+
+COLUMNS = [("Datum slanja", 95), ("Primalac", 190), ("Kurir", 110), ("Broj pošiljke", 150),
+           ("Preuzimanje", 110), ("Isporuka", 150)]
+
+
+class StatusCheckDialog(wx.Dialog):
+    """Provera označenih pošiljaka jedna po jedna: stranica kurira → upis statusa → sledeća."""
+
+    def __init__(self, parent, db: Database, shipment_ids: list[int]):
+        super().__init__(parent, title="Provera statusa kod kurira", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        fit_to_screen(self, 900, 600)
+        self.db = db
+        with db.session() as s:
+            self.items = check_items(s, shipment_ids)
+        self.changed_ids: list[int] = []
+        self.index = -1
+
+        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+        for i, (label, width) in enumerate(COLUMNS):
+            self.list.InsertColumn(i, label, width=self.FromDIP(width))
+        self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e: self.select(e.GetIndex()))
+
+        box = wx.StaticBoxSizer(wx.VERTICAL, self, "Izabrana pošiljka")
+        sb = box.GetStaticBox()
+        self.title = wx.StaticText(sb)
+        self.title.SetFont(self.title.GetFont().Bold())
+        self.hint = wx.StaticText(sb)
+        self.open_button = wx.Button(sb, label="Otvori stranicu za praćenje")
+        self.open_button.Bind(wx.EVT_BUTTON, lambda e: self.open_page())
+        self.picked_up = wx.CheckBox(sb, label=PickupStatus.PICKED_UP.label)
+        self.delivery = wx.RadioBox(sb, label="Isporuka", choices=[s.label for s in DeliveryStatus],
+                                    majorDimension=2, style=wx.RA_SPECIFY_COLS)
+        self.save_button = wx.Button(sb, label="Upiši i sledeća")
+        self.save_button.SetDefault()
+        self.save_button.Bind(wx.EVT_BUTTON, lambda e: self.save_current())
+        self.skip_button = wx.Button(sb, label="Sledeća bez izmene")
+        self.skip_button.Bind(wx.EVT_BUTTON, lambda e: self.skip())
+        top = wx.BoxSizer(wx.HORIZONTAL)
+        top.Add(self.title, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        top.Add(self.open_button, 0)
+        status_row = wx.BoxSizer(wx.HORIZONTAL)
+        status_row.Add(self.picked_up, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 16)
+        status_row.Add(self.delivery, 0)
+        actions = wx.BoxSizer(wx.HORIZONTAL)
+        actions.Add(self.save_button, 0, wx.RIGHT, 6)
+        actions.Add(self.skip_button, 0)
+        box.Add(top, 0, wx.EXPAND | wx.ALL, 8)
+        box.Add(self.hint, 0, wx.LEFT | wx.RIGHT, 8)
+        box.Add(status_row, 0, wx.EXPAND | wx.ALL, 8)
+        box.Add(actions, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        self.info = wx.StaticText(self)
+        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
+        close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
+        self.SetEscapeId(wx.ID_CLOSE)
+        bottom = wx.BoxSizer(wx.HORIZONTAL)
+        bottom.Add(self.info, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
+        bottom.Add(close, 0)
+
+        intro = wx.StaticText(self, label=(
+            "Program otvara zvaničnu stranicu kurira i kopira broj pošiljke — na stranici ga nalepite (Ctrl+V).\n"
+            "Status koji vidite na stranici označite ovde i kliknite „Upiši i sledeća“. Promena se upisuje u istoriju."))
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(intro, 0, wx.ALL, 12)
+        sizer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+        sizer.Add(box, 0, wx.EXPAND | wx.ALL, 12)
+        sizer.Add(bottom, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        self.SetSizer(sizer)
+
+        for idx, item in enumerate(self.items):
+            self.list.InsertItem(idx, format_date(item.sent_date))
+            self._fill_row(idx)
+        if self.items:
+            self.select(0)
+        else:
+            self._enable(False)
+            self.title.SetLabel("Nema pošiljaka za proveru.")
+        self._update_info()
+        self.CentreOnParent()
+
+    # --- prikaz -------------------------------------------------------------------
+    def _fill_row(self, idx: int) -> None:
+        item = self.items[idx]
+        for col, value in enumerate([item.recipient_name, item.courier_name, item.tracking_number or "",
+                                     PickupStatus.from_bool(item.picked_up).label,
+                                     DeliveryStatus(item.delivery_status).label], start=1):
+            self.list.SetItem(idx, col, value)
+
+    def _enable(self, on: bool) -> None:
+        for ctrl in (self.open_button, self.picked_up, self.delivery, self.save_button, self.skip_button):
+            ctrl.Enable(on)
+
+    def _update_info(self) -> None:
+        self.info.SetLabel(f"Pošiljaka: {len(self.items)} | promenjeno: {len(set(self.changed_ids))}")
+
+    @property
+    def current(self) -> CheckItem | None:
+        return self.items[self.index] if 0 <= self.index < len(self.items) else None
+
+    def select(self, idx: int) -> None:
+        """Prikazuje pošiljku i kopira njen broj (stranica kurira je verovatno već otvorena — samo Ctrl+V)."""
+        if not 0 <= idx < len(self.items):
+            return
+        self.index = idx
+        item = self.items[idx]
+        if self.list.GetFirstSelected() != idx:
+            self.list.Select(idx)
+            self.list.EnsureVisible(idx)
+        self._enable(True)
+        self.title.SetLabel(f"{idx + 1}/{len(self.items)}: {item.recipient_name} — {item.courier_name} — "
+                            f"{item.tracking_number or 'bez broja'}")
+        problem = item.page_problem()
+        self.open_button.Enable(problem is None)
+        if problem:
+            self.hint.SetLabel(problem)
+        else:
+            copy_to_clipboard(item.page_number)
+            self.hint.SetLabel(f"Broj {item.page_number} je kopiran — nalepite ga na stranici kurira (Ctrl+V).")
+        self.picked_up.SetValue(item.picked_up)
+        self.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus(item.delivery_status)))
+        self.Layout()
+
+    # --- radnje -------------------------------------------------------------------
+    def open_page(self) -> bool:
+        return bool(self.current) and open_tracking_page(self, self.current)
+
+    def next(self) -> None:
+        if self.index + 1 < len(self.items):
+            self.select(self.index + 1)
+        else:
+            self.hint.SetLabel("Provera je završena — ovo je poslednja pošiljka na spisku.")
+
+    def skip(self) -> None:
+        self.next()
+
+    def save_current(self) -> int:
+        item = self.current
+        if item is None:
+            return 0
+        picked_up = self.picked_up.GetValue()
+        delivery = list(DeliveryStatus)[self.delivery.GetSelection()]
+        with self.db.session() as s:
+            count = apply_check(s, item.id, picked_up, delivery)
+        if count:
+            item.picked_up, item.delivery_status = picked_up, delivery.value
+            self.changed_ids.append(item.id)
+            self._fill_row(self.index)
+            self._update_info()
+        self.next()
+        return count

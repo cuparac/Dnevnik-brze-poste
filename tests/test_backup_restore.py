@@ -112,6 +112,7 @@ def test_restore_old_version_is_upgraded(db, tmp_path):
     copy = backup_with_record(db, target)
     con = sqlite3.connect(copy)
     con.execute("DROP TABLE backup_record")
+    con.execute("ALTER TABLE courier DROP COLUMN tracking_url")  # dodato u 0007
     con.execute("UPDATE alembic_version SET version_num = '0005'")
     con.commit()
     con.close()

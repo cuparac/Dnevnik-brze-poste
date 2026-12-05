@@ -411,16 +411,17 @@ def _change_delivery(session: Session, shipment: Shipment, status: DeliveryStatu
     return True
 
 
-def set_picked_up(session: Session, shipment_ids: list[int], picked_up: bool) -> int:
+def set_picked_up(session: Session, shipment_ids: list[int], picked_up: bool, source: str = "rucno") -> int:
     """Ručna promena statusa preuzimanja (jedna ili više pošiljaka); vraća broj promenjenih."""
-    changed = sum(_change_pickup(session, _get_active(session, sid), picked_up) for sid in shipment_ids)
+    changed = sum(_change_pickup(session, _get_active(session, sid), picked_up, source) for sid in shipment_ids)
     session.commit()
     return changed
 
 
-def set_delivery_status(session: Session, shipment_ids: list[int], status: DeliveryStatus) -> int:
+def set_delivery_status(session: Session, shipment_ids: list[int], status: DeliveryStatus,
+                        source: str = "rucno") -> int:
     """Ručna promena statusa isporuke (jedna ili više pošiljaka); vraća broj promenjenih."""
-    changed = sum(_change_delivery(session, _get_active(session, sid), status) for sid in shipment_ids)
+    changed = sum(_change_delivery(session, _get_active(session, sid), status, source) for sid in shipment_ids)
     session.commit()
     return changed
 
@@ -428,6 +429,7 @@ def set_delivery_status(session: Session, shipment_ids: list[int], status: Deliv
 SOURCE_LABELS = {
     "rucno": "Ručno",
     "uvoz": "Uvoz iz Excel-a",
+    "provera": "Provera statusa kod kurira",
     finance.SOURCE_INVOICE: "Faktura",
     finance.SOURCE_PAYOUT: "Isplata otkupa",
     finance.SOURCE_SHIPMENT: "Izmena pošiljke",

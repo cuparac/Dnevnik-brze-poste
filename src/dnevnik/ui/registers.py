@@ -152,10 +152,10 @@ class CompaniesDialog(_ListDialog):
 
 class CouriersDialog(_ListDialog):
     columns = [("Naziv", 130), ("Početci broja", 150), ("Oblik broja", 130), ("Primer broja", 140),
-               ("Dužina", 70), ("Samo cifre", 75), ("Aktivna", 60)]
+               ("Dužina", 70), ("Samo cifre", 75), ("Aktivna", 60), ("Stranica za praćenje", 260)]
 
     def __init__(self, parent, db: Database):
-        super().__init__(parent, db, "Kurirske službe i formati brojeva", size=(980, 420))
+        super().__init__(parent, db, "Kurirske službe i formati brojeva", size=(1180, 420))
         self.add_button("Nova služba…", self.on_new)
         self.add_button("Izmeni…", self.on_edit, needs_selection=True)
         self.finish()
@@ -168,7 +168,8 @@ class CouriersDialog(_ListDialog):
                 if c.min_length or c.max_length:
                     length = f"{c.min_length or ''}–{c.max_length or ''}"
                 rows.append((c.id, [c.name, ", ".join(c.prefixes), c.number_format or "", c.example or "", length,
-                                    "Da" if c.digits_only else "", "Da" if c.is_active else "Ne"]))
+                                    "Da" if c.digits_only else "", "Da" if c.is_active else "Ne",
+                                    c.tracking_url or ""]))
         self.fill(rows, keep)
 
     def on_new(self, _event) -> None:

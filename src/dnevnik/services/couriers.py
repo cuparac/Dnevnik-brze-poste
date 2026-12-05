@@ -23,6 +23,7 @@ class CourierInput:
     digits_only: bool = False
     is_active: bool = True
     example: str = ""  # primer broja (pomoć pri unosu)
+    tracking_url: str = ""  # zvanična stranica za praćenje
 
 
 def list_couriers(session: Session, only_active: bool = True) -> list[Courier]:
@@ -37,6 +38,7 @@ def courier_to_input(c: Courier) -> CourierInput:
         name=c.name, prefixes=", ".join(c.prefixes), number_format=c.number_format or "",
         min_length=str(c.min_length or ""), max_length=str(c.max_length or ""),
         digits_only=bool(c.digits_only), is_active=bool(c.is_active), example=c.example or "",
+        tracking_url=c.tracking_url or "",
     )
 
 
@@ -89,9 +91,13 @@ def _validate(session: Session, data: CourierInput, courier_id: int | None) -> d
             errors.append("Primer broja ne odgovara pravilima: " + " ".join(example_errors))
         else:
             example = formatted
+    url = (data.tracking_url or "").strip()
+    if url and (not re.fullmatch(r"https?://[^\s/]+\.[^\s]+", url) or len(url) > 300):
+        errors.append("Stranica za praćenje mora biti adresa koja počinje sa https:// (ili http://), bez razmaka.")
     if errors:
         raise ValidationError(errors)
     values["example"] = example or None
+    values["tracking_url"] = url or None
     return values
 
 
