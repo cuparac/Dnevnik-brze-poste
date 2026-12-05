@@ -73,6 +73,15 @@ ključ, onda ne mora“. Počinju delovi **3a i 3b**. Delovi 3c–3e (adapteri) 
   JavaScript aplikacija, Pošta — ASP.NET postback sa reCAPTCHA, D Express — POST forma, AKS — JavaScript), pa
   program ne može da otvori stranicu sa već upisanim brojem.
 
+**Dopuna (2026-12-06) — besplatni API servisi treće strane, provereno na zvaničnim stranicama:**
+- **17TRACK** (api.17track.net): pokriva City Express (šifra 101084), BEX (100666) i Poštu Srbije (19091); D Express
+  i AKS nisu na spisku (proveren ceo spisak, 3.631 kurir). Od 7. 1. 2026. novi nalog dobija **jednokratno 200**
+  besplatnih brojeva (mesečnih 100 više nema); posle toga plaćeno (oko 119 USD za 5.000 brojeva godišnje).
+- **Ship24**: besplatno 10 pošiljaka mesečno (ili 100 poziva); od naših kurira potvrđena samo Pošta Srbije.
+- **AfterShip**: API tek u plaćenim paketima. **TrackingMore**, **Track123**: besplatni nivo bez potvrđenog API-ja.
+- Nijedan nije trajno besplatan za redovan rad, nijedan ne pokriva D Express i AKS, a podaci dolaze od posrednika
+  (nisu zvanična integracija kurira — korišćenje traži izmenu pravila 16 uz saglasnost vlasnika).
+
 Zato je rešenje bez API-ja: program otvara zvaničnu stranicu i kopira broj, korisnik nalepi broj (Ctrl+V), pogleda
 status i upiše ga u programu — sa pregledom svih označenih pošiljaka redom (3b).
 
