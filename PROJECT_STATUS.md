@@ -22,7 +22,11 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 2 ZAVRŠENA — FAZA 3 (kurirske integracije) čeka odobrenje vlasnika
+## Trenutna faza: FAZA 3 — Kurirske integracije (odobrena; plan napisan, čekaju se odgovori vlasnika)
+
+**FAZA 3:** istraživanje i plan u `docs/09-faza-3.md`. Zvanična javna dokumentacija: Pošta Srbije / Post Express (WSP WebAPI, praćenje jedne i grupe pošiljaka; pristup posle registracije na `b2b@posta.rs`) i delimično BEX (`ShipmentHistory`; ugovor + ključ sa `api@bex.rs`). City Express, D Express, AKS: dokumentacija samo na zahtev. Predlog: 3a zvanična stranica za praćenje, 3b okvir za provere na zahtev, 3c adapter Pošte, 3d BEX, 3e ostali. Kod za FAZU 3 još nije pisan.
+
+### Prethodno
 
 **FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`). **FAZA 2 završena 2026-12-05** uz potvrdu vlasnika: delovi 2a–2e objavljeni u `v0.2.0`; ispravke posle provere vlasnika: `v0.2.1` (numpy isključen iz paketa — 0.2.0 se nije pokretao na procesoru bez SSE4.2) i `v0.2.2` (prevlačenje zaglavlja kolone). Provera na Windows 10 32-bit (virtuelna mašina bez SSE4.1/SSE4.2): svih 11 koraka prošlo, dijagnostika 179 MB. Izveštaj: kraj `docs/08-faza-2.md`.
 
@@ -70,7 +74,8 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Odobrenje vlasnika za FAZU 3 (kurirske integracije): okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; provera statusa samo na zahtev korisnika (`AGENTS.md`, pravilo 16). Pre rada utvrditi koji kuriri imaju zvaničnu, dokumentovanu integraciju.
+1. Vlasnik: odgovori na pitanja u `docs/09-faza-3.md` (odeljak 3): sa kojim kuririma ima ugovor / da li traži pristup (Pošta `b2b@posta.rs`, BEX `api@bex.rs`, ostali preko komercijaliste); mapiranje statusa Pošte.
+2. Zatim deo 3a (zvanične stranice za praćenje) i 3b (okvir za provere na zahtev); 3c kada vlasnik dobije pristupne podatke Pošte.
 
 ## Kako nastaviti u novoj sesiji
 
@@ -98,3 +103,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-05 (14):** Vlasnik proverio v0.2.1 na Windows 10 32-bit (VM, bez SSE4.1/4.2): pokreće se, svi koraci osim 9 rade, dijagnostika prošla (179 MB). Korak 9: kolona nije htela da se pomeri.
 - **2026-12-05 (15):** Uzrok koraka 9: obrađen pritisak na zaglavlje (sortiranje) sprečavao je wx Grid da započne prevlačenje. Ispravka 0.2.2: sortiranje pri puštanju dugmeta ako kolona nije premeštena; testovi sa pravim događajima miša (pada na starom kodu). 163 testa prolaze. Vlasnik odobrio slanje: `v0.2.2` poslata i tagovana; GitHub build 163/163 na sve 4 platforme (test prevlačenja prošao i na Windows-u). Čeka se provera koraka 9 kod vlasnika.
 - **2026-12-05 (16):** Vlasnik potvrdio da korak 9 radi na v0.2.2 — **FAZA 2 završena**. FAZA 3 čeka odobrenje.
+- **2026-12-05 (17):** Vlasnik odobrio FAZU 3. Istraživanje zvaničnih integracija kurira i plan (`docs/09-faza-3.md`); kod još nije pisan. Za stvarnu proveru statusa potrebni su vlasnikovi pristupni podaci kod kurira.

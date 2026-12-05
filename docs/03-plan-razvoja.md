@@ -43,7 +43,7 @@ Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel iz
 | 2d Vraćanje baze iz kopije, automatska kopija, evidencija | ✅ |
 | 2e Vraćanje obrisanih pošiljaka, PDF fakture/isplate za štampu, pamćenje redosleda kolona | ✅ |
 
-## FAZA 3 — Kurirske integracije (čeka odobrenje vlasnika)
+## FAZA 3 — Kurirske integracije (odobrena 2026-12-05; plan i istraživanje — `09-faza-3.md`)
 Okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; ručna i grupna provera na zahtev.
 
 ## FAZA 4 — Završetak
