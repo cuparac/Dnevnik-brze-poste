@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Build izlazi (PyInstaller, instaleri, build okruženja)
+build/
+dist/
+
+# Lokalne baze, rezervne kopije i logovi (lični podaci korisnika)
+*.sqlite3
+backups/
+*.log
+
+# Tajne
+.env
+.env.*
+
+# Sistem / editori
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,67 @@
+# 05 — Rezultati FAZE 0 (tehnička provera)
+
+_Datum: 2026-12-05. Razvojni računar: Mac Apple Silicon, macOS 27.2.1, Python 3.15.2._
+
+## Pregled
+
+| Platforma | Build | Automatski testovi | Dijagnostika | Normalno pokretanje | Status |
+|---|---|---|---|---|---|
+| **Windows 10 32-bit** | ⏳ skripta spremna, nije pokrenuta | ⏳ | ⏳ | ⏳ | **NIJE POTVRĐENO** — čeka test na stvarnom računaru (`04-protokol-testa-windows.md`) |
+| Windows 64-bit | ⏳ skripta spremna, nije pokrenuta | ⏳ | ⏳ | ⏳ | NIJE POTVRĐENO |
+| macOS Apple Silicon | ✅ PyInstaller `.app`, 86 MB | ✅ 44/44 | ✅ sve prošlo | ✅ otvara se, pravi bazu | Potvrđeno |
+| macOS Intel (x86_64) | ✅ PyInstaller `.app` | ✅ 44/44 | ✅ sve prošlo | ✅ | Potvrđeno **preko Rosetta-e** na Apple Silicon-u (ne na stvarnom Intel Mac-u) |
+
+## Šta je potvrđeno za Windows 32-bit bez Windows računara
+
+- Sve zavisnosti postoje kao gotovi 32-bitni paketi za Python 3.15: `pip download --platform win32 --python-version 3.15 --only-binary=:all:` je uspešno razrešio sve pakete (wxPython, SQLAlchemy, Pillow, numpy, MarkupSafe, charset-normalizer kao `cp315-win32`; ostali su čist Python). Nijedan paket se ne kompajlira.
+- Zvanični 32-bitni Python 3.15.2 instaler postoji na python.org.
+- PyInstaller 6.22.3 ima win32 paket.
+
+**Ovo nije dokaz da program radi na 32-bitnom Windows-u.** Dokaz je samo test po protokolu.
+
+## Automatski testovi (pytest) — 44 testa, svi prolaze
+
+| Oblast | Testovi |
+|---|---|
+| Novac | parsiranje srpskog formata, zaokruživanje na pare, odbijanje float-a i neispravnog unosa, tačan zbir (0,10 + 0,20 = 0,30), prikaz `1.250,50` |
+| Baza | kreiranje pri prvom pokretanju, Alembic migracija, početne kurirske službe, trajnost posle ponovnog otvaranja, novac kao `INTEGER` u parama, strani ključevi |
+| Pošiljke | obavezna polja, poštarina obavezna kada plaća pošiljalac, otkup prazno → 0, negativni iznosi odbijeni, arhivirana firma odbijena, filter po firmi i „Sve firme“, filter po godini, pretraga, numeričko sortiranje iznosa, zbirovi (poštarina i otkup odvojeno) |
+| Opterećenje | 50.000 zapisa: upis 0,31 s, učitavanje svih 0,16 s, filter + zbir 0,03 s (Apple Silicon) |
+| PDF / Excel | PDF više strana sa ugrađenim fontom koji ima č ć š ž đ; Excel sa zaglavljem, brojevnim formatom iznosa i srpskim slovima |
+| Backup | ispravna kopija sa proverom integriteta; greška za nepostojeći folder |
+| Prozor (wxPython) | prazan start, unos firme i pošiljke kroz prave forme, validacija ne čuva ništa, promena firme osvežava tabelu, sortiranje klikom na zaglavlje, podešavanje aplikacije pri startu |
+
+## Dijagnostika zapakovanog programa (macOS arm64)
+
+```
+[OK] Kreiranje SQLite baze i migracija (0.01 s)
+[OK] Upis test zapisa (opterećenje) (0.35 s) — 50000 test zapisa
+[OK] Učitavanje svih pošiljaka i zbirova (0.15 s)
+[OK] Filter po firmi i godini, pretraga (0.05 s)
+[OK] PDF izveštaj (ReportLab) (0.78 s) — 2000 redova
+[OK] Excel izvoz (openpyxl) (2.36 s) — 50000 redova
+[OK] Rezervna kopija i provera integriteta (0.08 s)
+[OK] Glavni prozor (wxPython) sa svim zapisima — otvoren za 0.24 s, 50000 redova
+REZULTAT: SVE PROVERE SU PROŠLE
+```
+
+## Problemi pronađeni i ispravljeni tokom FAZE 0
+
+1. **Memorija:** prva verzija dijagnostike je imala vrh od 663 MB. Excel izvoz je prebačen na pisanje red po red (write-only), redovi tabele koriste `slots`, test zapisi se upisuju u delovima. Dijagnostika sada: oko 470 MB (macOS arm64, više koraka sa 50.000 zapisa u istom procesu). Sama aplikacija sa 50.000 zapisa: oko 315 MB na macOS-u, od čega je oko 164 MB osnovna potrošnja wxPython-a na macOS-u. Na 32-bitnom Windows-u očekuje se manje; **stvarni broj daje dijagnostika na tom računaru** (granica 32-bitnog procesa je 2 GB).
+2. **Pad pri pokretanju zapakovanog programa:** `wx.UILocale` ne postoji u wxPython 4.3.2. Ispravljeno na `wx.Locale(wx.LANGUAGE_DEFAULT)` i dodat automatski test za podešavanje aplikacije pri startu. Otkriveno samo zato što je zapakovani program pokrenut ručno, ne samo dijagnostika.
+3. **Test za PDF font:** ReportLab ugrađuje font pod pravim imenom (Arial); test je ispravljen da proverava ugrađen TrueType font.
+
+## Poznata ograničenja i rizici
+
+| # | Ograničenje | Uticaj | Predlog |
+|---|---|---|---|
+| 1 | Windows 32-bit nije potvrđen | **Blokira odluku** | Test po `04-protokol-testa-windows.md` |
+| 2 | PDF koristi sistemski font (Windows: Arial/Tahoma/Segoe UI; macOS: Arial) | Ako fonta nema, PDF javlja grešku umesto pogrešnih slova | Na standardnom Windows 10 Arial uvek postoji; u FAZI 1 razmotriti ugrađen font slobodne licence |
+| 3 | Instaler je na engleskom (Inno Setup nema zvaničan srpski prevod); prečice su na srpskom | Kozmetički | Srpski prevod instalera u FAZI 4 |
+| 4 | macOS build nije potpisan (Apple Developer nalog) | Na drugom Mac-u sistem upozorava pri prvom pokretanju | Potpisivanje u završnoj fazi, ako postoji nalog |
+| 5 | Intel Mac proveren samo preko Rosetta-e | Mali rizik | Test na stvarnom Intel Mac-u ako je dostupan |
+| 6 | Prečica „tehnička provera (FAZA 0)“ je u instaleru | Samo za prototip | Uklanja se iz produkcionog instalera |
+
+## Zaključak
+
+Na macOS-u (arm64 i x86_64) prototip radi kao samostalna aplikacija. Za Windows 32-bit su spremni build skripta, instaler i protokol testa, a sve zavisnosti postoje kao 32-bitni paketi. **Konačni izbor wxPython-a se predlaže tek posle uspešnog testa na stvarnom Windows 10 32-bit računaru.** Ako test ne prođe, rezerva je Tkinter (menja se samo paket `ui`).

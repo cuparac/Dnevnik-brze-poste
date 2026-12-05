@@ -1,0 +1,143 @@
+import time
+from datetime import date, datetime
+from decimal import Decimal
+
+import pytest
+
+from dnevnik.db.models import PostagePayer, Shipment
+from dnevnik.services import ValidationError
+from dnevnik.services.companies import CompanyInput, create_company
+from dnevnik.services.shipments import (
+    ShipmentFilter,
+    ShipmentInput,
+    create_shipment,
+    list_rows,
+    totals,
+    years_with_data,
+)
+
+
+def _new(session, company, courier, sent, name="Primalac", postage="300", cod="", payer=PostagePayer.SENDER,
+         phone="", article="", tracking=""):
+    return create_shipment(
+        session,
+        ShipmentInput(company_id=company.id, courier_id=courier.id, sent_date=sent, recipient_name=name,
+                      recipient_phone=phone, article=article, postage_payer=payer, postage=postage,
+                      cod_amount=cod, tracking_number=tracking),
+    )
+
+
+def test_create_shipment_requires_company_and_fields(session, city_express, today):
+    with pytest.raises(ValidationError) as err:
+        create_shipment(session, ShipmentInput(company_id=None, courier_id=None, sent_date=None, recipient_name=""))
+    msgs = err.value.errors
+    assert "Firma pošiljalac je obavezna." in msgs
+    assert "Kurirska služba je obavezna." in msgs
+    assert "Datum slanja je obavezan." in msgs
+    assert "Primalac je obavezan." in msgs
+
+
+def test_sender_must_enter_postage_recipient_need_not(session, two_companies, city_express, today):
+    a, _ = two_companies
+    with pytest.raises(ValidationError):
+        _new(session, a, city_express, today, postage="")
+    s = _new(session, a, city_express, today, postage="", payer=PostagePayer.RECIPIENT)
+    assert s.postage is None
+
+
+def test_no_cod_means_zero(session, two_companies, city_express, today):
+    a, _ = two_companies
+    s = _new(session, a, city_express, today, cod="")
+    assert s.cod_amount == Decimal("0.00")
+
+
+def test_negative_amount_rejected(session, two_companies, city_express, today):
+    a, _ = two_companies
+    with pytest.raises(ValidationError):
+        _new(session, a, city_express, today, postage="-5")
+
+
+def test_archived_company_rejected(session, two_companies, city_express, today):
+    a, _ = two_companies
+    a.is_archived = True
+    session.commit()
+    with pytest.raises(ValidationError):
+        _new(session, a, city_express, today)
+
+
+def test_filter_by_company_and_all_companies(session, two_companies, city_express, today):
+    a, b = two_companies
+    _new(session, a, city_express, today, name="A1")
+    _new(session, a, city_express, today, name="A2")
+    _new(session, b, city_express, today, name="B1")
+    assert {r.recipient_name for r in list_rows(session, ShipmentFilter(company_id=a.id))} == {"A1", "A2"}
+    assert {r.recipient_name for r in list_rows(session, ShipmentFilter(company_id=b.id))} == {"B1"}
+    assert len(list_rows(session, ShipmentFilter())) == 3
+
+
+def test_filter_by_year_and_search(session, two_companies, city_express):
+    a, _ = two_companies
+    _new(session, a, city_express, date(2025, 12, 31), name="Stari", tracking="688 001/11111111")
+    _new(session, a, city_express, date(2026, 1, 1), name="Novi", phone="0641234567")
+    assert [r.recipient_name for r in list_rows(session, ShipmentFilter(year=2025))] == ["Stari"]
+    assert [r.recipient_name for r in list_rows(session, ShipmentFilter(year=2026))] == ["Novi"]
+    assert [r.recipient_name for r in list_rows(session, ShipmentFilter(search="11111111"))] == ["Stari"]
+    assert [r.recipient_name for r in list_rows(session, ShipmentFilter(search="064123"))] == ["Novi"]
+    assert years_with_data(session) == [2025, 2026]
+
+
+def test_sort_by_money_column_is_numeric(session, two_companies, city_express, today):
+    a, _ = two_companies
+    for amount in ["900", "1.000", "50"]:
+        _new(session, a, city_express, today, postage=amount)
+    values = [r.postage for r in list_rows(session, ShipmentFilter(), sort_key="postage", descending=False)]
+    assert values == [Decimal("50.00"), Decimal("900.00"), Decimal("1000.00")]
+
+
+def test_totals_keep_postage_and_cod_separate(session, two_companies, city_express, today):
+    a, b = two_companies
+    _new(session, a, city_express, today, postage="300,50", cod="1000")
+    _new(session, a, city_express, today, postage="200", cod="", payer=PostagePayer.RECIPIENT)
+    _new(session, b, city_express, today, postage="100", cod="50,25")
+    t_all = totals(session, ShipmentFilter())
+    assert t_all.count == 3
+    assert t_all.postage_sender == Decimal("400.50")  # samo poštarina koju plaća pošiljalac
+    assert t_all.cod_total == Decimal("1050.25")
+    t_a = totals(session, ShipmentFilter(company_id=a.id))
+    assert (t_a.count, t_a.postage_sender, t_a.cod_total) == (2, Decimal("300.50"), Decimal("1000.00"))
+
+
+def test_50000_shipments_performance(db, session, two_companies, city_express):
+    """Opterećenje: 50.000 zapisa (test podaci postoje samo u testu)."""
+    a, b = two_companies
+    rows = [
+        {
+            "company_id": a.id if i % 2 else b.id, "courier_id": city_express.id,
+            "created_at": datetime(2026, 1, 1), "sent_date": date(2024 + i % 3, 1 + i % 12, 1 + i % 28),
+            "recipient_name": f"Primalac {i}", "recipient_phone": f"06{i:08d}", "article": "Artikal",
+            "postage_payer": "posiljalac", "postage": Decimal("350.00"), "cod_amount": Decimal("1000.00"),
+            "tracking_number": f"688 001/{i:08d}", "picked_up": False, "delivery_status": "u_transportu",
+            "is_deleted": False,
+        }
+        for i in range(50_000)
+    ]
+    t0 = time.perf_counter()
+    session.execute(Shipment.__table__.insert(), rows)
+    session.commit()
+    insert_s = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    all_rows = list_rows(session, ShipmentFilter())
+    load_all_s = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    filtered = list_rows(session, ShipmentFilter(company_id=a.id, year=2025))
+    t = totals(session, ShipmentFilter())
+    filter_s = time.perf_counter() - t0
+    search = list_rows(session, ShipmentFilter(search="00012345"))
+
+    print(f"\n50k: upis {insert_s:.2f}s, učitavanje svih {load_all_s:.2f}s, filter+zbir {filter_s:.2f}s")
+    assert len(all_rows) == 50_000
+    assert 0 < len(filtered) < 50_000
+    assert t.count == 50_000 and t.postage_sender == Decimal("17500000.00")
+    assert [r.recipient_name for r in search] == ["Primalac 12345"]
+    assert load_all_s < 10, "učitavanje 50.000 redova traje predugo"

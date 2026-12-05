@@ -1,0 +1,237 @@
+"""Tehnička provera (FAZA 0) za stvarni računar, npr. Windows 10 32-bit.
+
+Radi nad POSEBNOM test bazom u izabranom folderu (korisnička baza se ne dira).
+Generisani zapisi postoje samo u toj test bazi i služe za merenje opterećenja.
+Rezultat: `dijagnostika.txt` + PDF, Excel, rezervna kopija i snimak prozora u istom folderu.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import os
+import platform
+import sqlite3
+import struct
+import sys
+import time
+import traceback
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+N_SHIPMENTS = 50_000
+PDF_ROWS = 2_000
+
+
+class Report:
+    def __init__(self, folder: Path):
+        self.folder = folder
+        self.lines: list[str] = []
+        self.failed = 0
+
+    def info(self, text: str) -> None:
+        self.lines.append(text)
+
+    def step(self, name: str, func):
+        t0 = time.perf_counter()
+        try:
+            detail = func()
+        except Exception:  # noqa: BLE001 - beležimo svaku grešku u izveštaj
+            self.failed += 1
+            self.lines.append(f"[GREŠKA] {name} ({time.perf_counter() - t0:.2f} s)")
+            self.lines.extend("    " + ln for ln in traceback.format_exc().splitlines())
+            return None
+        self.lines.append(f"[OK]     {name} ({time.perf_counter() - t0:.2f} s){' — ' + detail if detail else ''}")
+        return detail
+
+    def write(self) -> Path:
+        path = self.folder / "dijagnostika.txt"
+        summary = "SVE PROVERE SU PROŠLE" if self.failed == 0 else f"NEUSPEŠNIH PROVERA: {self.failed}"
+        path.write_text("\n".join(self.lines + ["", f"REZULTAT: {summary}", ""]), encoding="utf-8")
+        return path
+
+
+def _peak_memory_mb() -> str:
+    try:
+        if sys.platform == "win32":
+            class PMC(ctypes.Structure):
+                _fields_ = [("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong),
+                            ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                            ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+            pmc = PMC()
+            pmc.cb = ctypes.sizeof(PMC)
+            handle = ctypes.windll.kernel32.GetCurrentProcess()
+            ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb)
+            return f"{pmc.PeakWorkingSetSize / 1024 / 1024:.0f} MB"
+        import resource
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return f"{peak / 1024 / 1024 if sys.platform == 'darwin' else peak / 1024:.0f} MB"
+    except Exception:  # noqa: BLE001
+        return "nepoznato"
+
+
+def _system_info(report: Report) -> None:
+    import openpyxl
+    import reportlab
+    import sqlalchemy
+    import wx
+
+    from dnevnik import __version__
+
+    report.info(f"Dnevnik brze pošte {__version__} — tehnička provera, {datetime.now():%d.%m.%Y. %H:%M:%S}")
+    report.info(f"Operativni sistem: {platform.platform()} | {platform.version()}")
+    if sys.platform == "win32":
+        arch = os.environ.get("PROCESSOR_ARCHITECTURE", "?")
+        wow = os.environ.get("PROCESSOR_ARCHITEW6432")
+        os_bits = "64-bitni Windows" if wow or arch.upper() in ("AMD64", "ARM64") else "32-bitni Windows"
+        report.info(f"Windows arhitektura: PROCESSOR_ARCHITECTURE={arch}, "
+                    f"PROCESSOR_ARCHITEW6432={wow or '(nema)'} => {os_bits}")
+    report.info(f"Procesor (machine): {platform.machine()}")
+    report.info(f"Python: {sys.version.split()[0]}, proces je {struct.calcsize('P') * 8}-bitni")
+    report.info(f"Zapakovano (PyInstaller): {'da' if getattr(sys, 'frozen', False) else 'ne'}")
+    report.info(f"wxPython {wx.version()} | SQLite {sqlite3.sqlite_version} | SQLAlchemy {sqlalchemy.__version__}"
+                f" | openpyxl {openpyxl.__version__} | ReportLab {reportlab.Version}")
+    report.info("")
+
+
+def run_diagnostics(folder: Path) -> int:
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    report = Report(folder)
+    state: dict = {}
+    try:
+        _system_info(report)
+    except Exception:  # noqa: BLE001
+        report.failed += 1
+        report.info("[GREŠKA] Podaci o sistemu:\n" + traceback.format_exc())
+
+    from dnevnik.db.models import Shipment
+    from dnevnik.db.session import open_database
+    from dnevnik.services.backup import create_backup, integrity_ok
+    from dnevnik.services.companies import CompanyInput, create_company
+    from dnevnik.services.couriers import list_couriers
+    from dnevnik.services.exports import ReportInfo, export_pdf, export_xlsx
+    from dnevnik.services.shipments import ShipmentFilter, list_rows, totals
+
+    db_path = folder / "dijagnostika.sqlite3"
+    for leftover in (db_path,):
+        leftover.unlink(missing_ok=True)
+
+    def open_db():
+        state["db"] = open_database(db_path)
+        return f"{db_path}"
+
+    def seed():
+        db = state["db"]
+        with db.session() as s:
+            a = create_company(s, CompanyInput(name="Dijagnostika Šumadija d.o.o."))
+            b = create_company(s, CompanyInput(name="Dijagnostika Đerdap d.o.o."))
+            courier_ids = [c.id for c in list_couriers(s)]
+            def make(i):
+                return {"company_id": a.id if i % 2 else b.id, "courier_id": courier_ids[i % len(courier_ids)],
+                        "created_at": datetime(2026, 1, 1, 8, 0), "sent_date": date(2024 + i % 3, 1 + i % 12, 1 + i % 28),
+                        "recipient_name": f"Čedomir Žarković {i}", "recipient_phone": f"06{i:08d}", "article": "Paket",
+                        "postage_payer": "posiljalac" if i % 3 else "primalac", "postage": Decimal("350.00"),
+                        "cod_amount": Decimal("1250.50") if i % 2 else Decimal("0.00"),
+                        "tracking_number": f"688 00{1 + i % 5}/{i:08d}", "picked_up": bool(i % 2),
+                        "delivery_status": "u_transportu", "is_deleted": False}
+
+            for start in range(0, N_SHIPMENTS, 5_000):  # u delovima, da memorija ostane mala
+                s.execute(Shipment.__table__.insert(), [make(i) for i in range(start, min(start + 5_000, N_SHIPMENTS))])
+            s.commit()
+            state["company_a"] = a.id
+        return f"{N_SHIPMENTS} test zapisa"
+
+    def load_all():
+        with state["db"].session() as s:
+            state["rows"] = list_rows(s, ShipmentFilter())
+            state["totals"] = totals(s, ShipmentFilter())
+        t = state["totals"]
+        assert len(state["rows"]) == N_SHIPMENTS
+        return f"{len(state['rows'])} redova, poštarina pošiljaoca {t.postage_sender}, otkup {t.cod_total}"
+
+    def filter_search():
+        with state["db"].session() as s:
+            f = list_rows(s, ShipmentFilter(company_id=state["company_a"], year=2025))
+            found = list_rows(s, ShipmentFilter(search="00012345"))
+        assert 0 < len(f) < N_SHIPMENTS and len(found) == 1
+        return f"filter firma+godina: {len(f)} redova; pretraga po broju: {len(found)}"
+
+    info = ReportInfo(title="Pregled pošiljaka — dijagnostika", company_label="Sve firme", period_label="Sve godine")
+
+    def pdf():
+        path = export_pdf(state["rows"][:PDF_ROWS], state["totals"], info, folder / "dijagnostika.pdf")
+        return f"{PDF_ROWS} redova, {path.stat().st_size // 1024} KB -> {path.name}"
+
+    def xlsx():
+        path = export_xlsx(state["rows"], state["totals"], info, folder / "dijagnostika.xlsx")
+        return f"{N_SHIPMENTS} redova, {path.stat().st_size // 1024} KB -> {path.name}"
+
+    def backup():
+        state["db"].engine.dispose()
+        path = create_backup(db_path, folder)
+        assert integrity_ok(path)
+        return path.name
+
+    def gui():
+        return _gui_check(state["db"], folder)
+
+    report.step("Kreiranje SQLite baze i migracija", open_db)
+    if "db" in state:
+        report.step("Upis test zapisa (opterećenje)", seed)
+        report.step("Učitavanje svih pošiljaka i zbirova", load_all)
+        report.step("Filter po firmi i godini, pretraga", filter_search)
+        if "rows" in state:
+            report.step("PDF izveštaj (ReportLab)", pdf)
+            report.step("Excel izvoz (openpyxl)", xlsx)
+        report.step("Rezervna kopija i provera integriteta", backup)
+        report.step("Glavni prozor (wxPython) sa svim zapisima", gui)
+        state["db"].close()
+    report.info("")
+    report.info(f"Najveća upotreba memorije: {_peak_memory_mb()}")
+    path = report.write()
+    return 0 if report.failed == 0 and path.is_file() else 1
+
+
+def _gui_check(db, folder: Path) -> str:
+    import wx
+
+    from dnevnik.ui.main_window import MainFrame
+
+    app = wx.App(False)
+    result: dict = {}
+    t0 = time.perf_counter()
+    frame = MainFrame(db)
+    frame.Show()
+    result["open_s"] = time.perf_counter() - t0
+
+    def capture_and_close():
+        try:
+            rows = frame.grid.GetNumberRows()
+            frame.grid.MakeCellVisible(rows - 1, 0)  # skok na poslednji red (virtuelna tabela)
+            frame.grid.MakeCellVisible(0, 0)
+            frame.Update()
+            w, h = frame.GetClientSize()
+            bmp = wx.Bitmap(w, h)
+            mdc = wx.MemoryDC(bmp)
+            mdc.Blit(0, 0, w, h, wx.ClientDC(frame), 0, 0)
+            mdc.SelectObject(wx.NullBitmap)
+            shot = folder / "dijagnostika_prozor.png"
+            result["shot"] = shot.name if bmp.SaveFile(str(shot), wx.BITMAP_TYPE_PNG) else "nije sačuvan"
+            result["rows"] = rows
+        except Exception:  # noqa: BLE001
+            result["error"] = traceback.format_exc()
+        finally:
+            frame.Close()
+            app.ExitMainLoop()
+
+    wx.CallLater(1500, capture_and_close)
+    app.MainLoop()
+    if "error" in result:
+        raise RuntimeError(result["error"])
+    return (f"otvoren za {result['open_s']:.2f} s, redova u tabeli: {result['rows']}, "
+            f"snimak: {result['shot']}")

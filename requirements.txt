@@ -1,0 +1,6 @@
+# Zavisnosti aplikacije (iste verzije na svim platformama, uključujući Windows 32-bit)
+wxPython==4.3.2
+SQLAlchemy==2.1.10
+alembic==1.20.1
+openpyxl==3.1.5
+reportlab==5.1.3

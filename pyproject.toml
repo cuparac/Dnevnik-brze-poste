@@ -1,0 +1,9 @@
+[project]
+name = "dnevnik-brze-poste"
+version = "0.0.1"
+description = "Dnevnik brze pošte — evidencija pošiljaka (FAZA 0: tehnički prototip)"
+requires-python = ">=3.14,<3.16"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
