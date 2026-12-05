@@ -22,9 +22,11 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 3 — Kurirske integracije (v0.3.0 provereno: koraci 1, 2, 4 prošli; ispravka v0.3.1 za korak 3 objavljena; čeka se provera vlasnika)
+## Trenutna faza: FAZA 3 ZAVRŠENA (v0.3.1) — FAZA 4 (završetak) čeka odobrenje vlasnika
 
-**FAZA 3:** istraživanje i plan u `docs/09-faza-3.md`. Zvanična javna dokumentacija: Pošta Srbije / Post Express (WSP WebAPI, praćenje jedne i grupe pošiljaka; pristup posle registracije na `b2b@posta.rs`) i delimično BEX (`ShipmentHistory`; ugovor + ključ sa `api@bex.rs`). City Express, D Express, AKS: dokumentacija samo na zahtev. Vlasnik nema API pristup ni kod jednog kurira. **Urađeno lokalno (0.3.0): 3a** — polje „Stranica za praćenje“ u kurirskim službama (migracija `0007` upisuje zvanične adrese), „Otvori stranicu za praćenje“ kopira broj i otvara stranicu; **3b** — prozor „Provera statusa kod kurira…“ za označene pošiljke, pošiljku po pošiljku, ručni upis statusa sa izvorom u istoriji. Bez servisa treće strane i bez automatskog čitanja stranica (pravilo 16). 3c–3e (adapteri) čekaju API pristup. Servisi treće strane provereni 2026-12-06 — **vlasnik odlučio da program ostaje bez API-ja**.
+**FAZA 3 završena 2026-12-06** uz potvrdu vlasnika: 3a i 3b objavljeni u `v0.3.0`, ispravka `v0.3.1` (clipboard u prozoru provere); provera na Windows 10 32-bit (virtuelna mašina): sva 4 koraka prošla. Adapteri 3c–3e nisu rađeni — vlasnik je odlučio da program ostaje bez API-ja; mogu se dodati kasnije ako vlasnik dobije zvanični pristup.
+
+**FAZA 3:** istraživanje i plan u `docs/09-faza-3.md`. Zvanična javna dokumentacija: Pošta Srbije / Post Express (WSP WebAPI, praćenje jedne i grupe pošiljaka; pristup posle registracije na `b2b@posta.rs`) i delimično BEX (`ShipmentHistory`; ugovor + ključ sa `api@bex.rs`). City Express, D Express, AKS: dokumentacija samo na zahtev. Vlasnik nema API pristup ni kod jednog kurira. **Urađeno (v0.3.0/v0.3.1): 3a** — polje „Stranica za praćenje“ u kurirskim službama (migracija `0007` upisuje zvanične adrese), „Otvori stranicu za praćenje“ kopira broj i otvara stranicu; **3b** — prozor „Provera statusa kod kurira…“ za označene pošiljke, pošiljku po pošiljku, ručni upis statusa sa izvorom u istoriji. Bez servisa treće strane i bez automatskog čitanja stranica (pravilo 16). 3c–3e (adapteri) čekaju API pristup. Servisi treće strane provereni 2026-12-06 — **vlasnik odlučio da program ostaje bez API-ja**.
 
 ### Prethodno
 
@@ -78,8 +80,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Vlasnik: ponoviti korak 3 na v0.3.1 (prozor „Provera statusa kod kurira“ bez greške clipboard-a; status se upisuje).
-2. Posle potvrde: kraj FAZE 3 sa 3a/3b (adapteri 3c–3e ostaju za kasnije, kada vlasnik dobije API pristup) ili dalje po odluci vlasnika.
+1. Odobrenje vlasnika za FAZU 4 (završetak, `docs/03-plan-razvoja.md`): završno testiranje na svim platformama, portable programi (Windows .exe, macOS .app), korisničko uputstvo, priprema za GitHub (README, .gitignore, uputstvo za instalaciju/pokretanje/build, provera da nema ličnih i osetljivih podataka — pravilo 12), verzija 1.0.
 
 ## Kako nastaviti u novoj sesiji
 
@@ -113,3 +114,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-06 (20):** Vlasnik odobrio slanje: `v0.3.0` poslata i tagovana; GitHub build 173/173 na sve 4 platforme, dijagnostika x86 178 MB. Čeka se provera 3a/3b na Windows 10 32-bit.
 - **2026-12-06 (21):** Vlasnik: v0.3.0 koraci 1, 2, 4 prošli, korak 3 greška clipboard-a. Uzrok: dvostruko kopiranje; ispravka 0.3.1 (jedno kopiranje, ponovni pokušaji, bez prozora sa greškom), 3 nova testa, 176 prolaze. Lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (22):** Vlasnik odobrio slanje: `v0.3.1` poslata i tagovana; GitHub build 176/176 na sve 4 platforme, dijagnostika x86 179 MB. Čeka se ponovljena provera koraka 3.
+- **2026-12-06 (23):** Vlasnik potvrdio da na v0.3.1 sve radi (korak 3 bez greške) — **FAZA 3 završena** (3a, 3b; bez API-ja). FAZA 4 čeka odobrenje.

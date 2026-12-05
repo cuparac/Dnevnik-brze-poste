@@ -43,14 +43,14 @@ Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel iz
 | 2d Vraćanje baze iz kopije, automatska kopija, evidencija | ✅ |
 | 2e Vraćanje obrisanih pošiljaka, PDF fakture/isplate za štampu, pamćenje redosleda kolona | ✅ |
 
-## FAZA 3 — Kurirske integracije (odobrena 2026-12-05; plan i istraživanje — `09-faza-3.md`)
+## FAZA 3 — Kurirske integracije ✅ ZAVRŠENA (2026-12-06, izdanje v0.3.1, potvrda vlasnika — `09-faza-3.md`)
 Okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; ručna i grupna provera na zahtev.
 
 | Deo | Stanje |
 |---|---|
-| 3a Zvanična stranica za praćenje (otvaranje + kopiranje broja) | ✅ (lokalno, v0.3.0) |
-| 3b Provera statusa kod kurira na zahtev, pošiljku po pošiljku (bez API-ja) | ✅ (lokalno, v0.3.0) |
-| 3c–3e Adapteri (Pošta, BEX, ostali) | čeka API pristup vlasnika |
+| 3a Zvanična stranica za praćenje (otvaranje + kopiranje broja) | ✅ (v0.3.0) |
+| 3b Provera statusa kod kurira na zahtev, pošiljku po pošiljku (bez API-ja) | ✅ (v0.3.0, ispravka v0.3.1) |
+| 3c–3e Adapteri (Pošta, BEX, ostali) | nisu rađeni — vlasnik: bez API-ja (moguće kasnije uz zvanični pristup) |
 
-## FAZA 4 — Završetak
+## FAZA 4 — Završetak (čeka odobrenje vlasnika)
 Završno testiranje na svim platformama, portable programi (Windows .exe, macOS .app), korisničko uputstvo, priprema za GitHub, verzija 1.0.

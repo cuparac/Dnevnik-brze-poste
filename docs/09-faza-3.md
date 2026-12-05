@@ -1,4 +1,4 @@
-# FAZA 3 — Kurirske integracije (plan, 2026-12-05)
+# FAZA 3 — Kurirske integracije (✅ ZAVRŠENA 2026-12-06, v0.3.1)
 
 Vlasnik je odobrio početak FAZE 3 (2026-12-05). Pravila: `AGENTS.md` pravilo 16 i `docs/02-arhitektura.md`
 odeljak 6 — status se proverava **samo na zahtev korisnika** i **samo preko zvanične, dokumentovane integracije**;
@@ -157,6 +157,15 @@ zauzet clipboard — ponovni pokušaji i isključene wx poruke; trajno zauzet cl
 sa greškom, stranica se otvara, upis radi. Proba je pokazala dvostruko kopiranje u 0.3.0 i jedno posle ispravke.
 Lokalni macOS build i dijagnostika prošli. GitHub izdanje `v0.3.1` (run 47582974764): 176/176 i dijagnostika
 uspešni na sve 4 platforme.
+
+## 7. Kraj FAZE 3 (2026-12-06)
+
+Vlasnik je na v0.3.1 (Windows 10 32-bit, virtuelna mašina) potvrdio da sva 4 koraka rade, uključujući korak 3 bez
+greške clipboard-a. **FAZA 3 je završena** sa delovima 3a i 3b. Adapteri 3c–3e nisu rađeni jer program po odluci
+vlasnika ostaje bez API-ja; mogu se dodati kasnije samo uz zvanični pristup kod kurira.
+Završno: 176 testova, GitHub izdanje `v0.3.1` uspešno na sve 4 platforme (Windows x86 179 MB).
+Poznata ograničenja: status se upisuje ručno (program ne čita stranice kurira); nijedan sajt ne prima broj u adresi,
+pa se broj nalepi na stranici (Ctrl+V).
 
 ## Izvori
 
