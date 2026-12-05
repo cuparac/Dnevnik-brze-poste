@@ -38,8 +38,8 @@ Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel iz
 | Deo | Stanje |
 |---|---|
 | 2a Finansijska evidencija (fakture, isplate otkupa, delimično, statusi, istorija, filteri, pregledi) | ✅ |
-| 2b Statistika (dashboard) | sledeće |
-| 2c PDF i Excel (izbor kolona, zbirni pregled; uvoz sa pregledom; izvoz primalaca) | čeka |
+| 2b Statistika (dashboard) | ✅ |
+| 2c PDF i Excel (izbor kolona, zbirni pregled; uvoz sa pregledom; izvoz primalaca) | sledeće |
 | 2d Vraćanje baze iz kopije, automatska kopija, evidencija | čeka |
 
 ## FAZA 3 — Kurirske integracije

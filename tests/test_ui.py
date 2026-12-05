@@ -581,3 +581,40 @@ def test_document_dialog_validation(frame, db, no_dialogs):
     dlg.doc_date.SetValue("01.12.2026.")
     assert dlg.save()
     dlg.Destroy()
+
+
+# --- statistika -----------------------------------------------------------------------
+def test_statistics_dialog_opens_filtered_list(frame, db, no_dialogs):
+    from dnevnik.services.stats import GROUPINGS
+    from dnevnik.ui.stats import StatisticsDialog
+
+    _add_company(frame, db, "Firma St")
+    a = _add_shipment(frame, db, "Prvi", postage="300,00")  # otkup 1.000,00
+    b = _add_shipment(frame, db, "Drugi", postage="200,00", tracking="22223333", cod="")
+    frame.change_status([a], None, DeliveryStatus.DELIVERED)
+    dlg = StatisticsDialog(frame, db, frame.current_company_id(), None)
+    assert dlg.tile_text("count") == "2"
+    assert dlg.tile_text("delivered") == "1"
+    assert dlg.tile_text("not_invoiced") == "500,00 RSD"
+    assert dlg.tile_text("cod_unpaid") == "1.000,00 RSD"
+    assert dlg.list.GetItemCount() == 2  # City Express + red „Ukupno“
+    assert dlg.list.GetItemText(0) == "City Express" and dlg.list.GetItemText(1) == "Ukupno"
+    dlg.grouping.SetSelection([k for k, _l in GROUPINGS].index("delivery"))
+    dlg.reload()
+    labels = [dlg.list.GetItemText(i) for i in range(dlg.list.GetItemCount())]
+    assert labels == ["U transportu", "Isporučena", "Ukupno"]
+    dlg.open_row(labels.index("U transportu"))
+    chosen = dlg.chosen_filter
+    dlg.Destroy()
+    frame.show_filter(chosen)
+    assert [r.id for r in frame.table.rows] == [b]
+    assert frame.delivery_choice.GetStringSelection() == "U transportu"
+    assert frame.view_choice.GetStringSelection() == "U transportu"
+
+    dlg = StatisticsDialog(frame, db, None, None)
+    dlg.open_tile("cod_unpaid")
+    frame.show_filter(dlg.chosen_filter)
+    dlg.Destroy()
+    assert [r.id for r in frame.table.rows] == [a]
+    assert frame.view_choice.GetStringSelection() == "Otkupi nisu isplaćeni"
+    assert frame.delivery_choice.GetSelection() == 0  # ranije postavljen filter je poništen

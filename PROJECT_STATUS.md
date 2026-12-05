@@ -24,25 +24,25 @@ Android i iOS nisu deo projekta.
 
 ## Trenutna faza: FAZA 2 — Finansije i izveštaji (u toku)
 
-**Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2, deo 2a (finansijska evidencija) urađen lokalno** — commit nije poslat na GitHub. Plan i detalji: `docs/08-faza-2.md`.
+**Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2, delovi 2a (finansije) i 2b (statistika) urađeni lokalno** — commit-i nisu poslati na GitHub. Plan i detalji: `docs/08-faza-2.md`.
 
 FAZA 2 po delovima:
 - **2a ✅** Fakture kurira za poštarinu i isplate otkupa: jedna faktura/isplata za više pošiljaka (ista firma i kurir), delimično fakturisanje i delimične isplate, statusi „Fakturisanje“ i „Isplata otkupa“ (računaju se iz stavki), istorija finansijskih izmena, spiskovi sa izmenom i brisanjem, kolone, filteri, pregledi „Nisu fakturisane“ i „Otkupi nisu isplaćeni“, zbirovi u statusnoj traci. Migracija `0005`.
-- **2b** Statistika (dashboard) — sledeće.
-- **2c** PDF (izbor kolona, zbirni finansijski pregled) i Excel (šablon, uvoz sa pregledom i proverom duplikata, izvoz primalaca).
+- **2b ✅** Statistika: 9 zbirnih vrednosti, prikaz po kuriru, firmi, godini, mesecu i statusima; klik na vrednost ili dvoklik na red prikazuje te pošiljke u glavnoj tabeli.
+- **2c** (sledeće) PDF (izbor kolona, zbirni finansijski pregled) i Excel (šablon, uvoz sa pregledom i proverom duplikata, izvoz primalaca).
 - **2d** Vraćanje baze iz kopije, automatska kopija pri zatvaranju, evidencija kopija.
 
 FAZA 1 (detalji: `docs/07-rezultati-faze-1.md`): firme, primaoci sa predlozima, kurirske službe i formati brojeva (sa primerima; Post Express `PE`), pošiljke (unos, izmena, kopija, brisanje), statusi preuzimanja i isporuke sa istorijom, filteri i pregledi, datum sa automatskim tačkama, prozori prilagođeni manjim ekranima.
 
 ## Implementirane funkcionalnosti
 
-Sve iz FAZE 1 i dela 2a iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaza, rezervna kopija baze u izabrani folder, režim `--dijagnostika`.
+Sve iz FAZE 1 i delova 2a i 2b iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaza, rezervna kopija baze u izabrani folder, režim `--dijagnostika`.
 
-**Nije urađeno (FAZA 2–3):** statistika, prošireni PDF/Excel izveštaji, uvoz iz Excel-a, izvoz primalaca, vraćanje baze iz kopije, provera statusa kod kurira. Nema prozora za vraćanje obrisanih pošiljaka.
+**Nije urađeno (FAZA 2–3):** prošireni PDF/Excel izveštaji, uvoz iz Excel-a, izvoz primalaca, vraćanje baze iz kopije, provera statusa kod kurira. Nema prozora za vraćanje obrisanih pošiljaka.
 
 ## Testovi
 
-- `pytest`: **122 passed** (macOS arm64, Python 3.15.2), posle dela 2a. Dijagnostika iz izvornog koda prošla (Mac 556 MB).
+- `pytest`: **126 passed** (macOS arm64, Python 3.15.2), posle dela 2b. Dijagnostika iz izvornog koda prošla (Mac 556 MB).
 - Nadogradnja kopije stvarne baze sa 50.000 zapisa (0003 → 0005): 0,11 s, integritet u redu.
 - GitHub Actions, izdanje `v0.1.1` (run 47550727840): 113/113 na sve 4 platforme; dijagnostika: Windows x86 177 MB, x64 271 MB, macOS Intel 322 MB, arm64 352 MB.
 - Dijagnostika iz izvornog koda i iz zapakovane macOS aplikacije: sve provere prošle (memorija na Mac-u 523 MB, ranije 470 MB).
@@ -54,7 +54,7 @@ Sve iz FAZE 1 i dela 2a iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prika
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera.
-2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.1.1 (`main` na a3ebde1). Deo 2a je samo lokalno.
+2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.1.1 (`main` na a3ebde1). Delovi 2a i 2b su samo lokalno.
 3. Dužina City Express broja (8 cifara posle početka) je iz primera u specifikaciji — vlasnik treba da potvrdi (menja se u Šifarnici → Kurirske službe).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
 4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, redosled kolona se ne pamti, nema vraćanja obrisanih pošiljaka.
@@ -62,8 +62,8 @@ Sve iz FAZE 1 i dela 2a iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prika
 
 ## Sledeći koraci
 
-1. FAZA 2, deo 2b: statistika (dashboard) sa klikom na podatak koji otvara filtriranu listu.
-2. Zatim 2c (PDF/Excel, uvoz) i 2d (vraćanje kopije, automatska kopija).
+1. FAZA 2, deo 2c: PDF (izbor kolona, zbirni finansijski pregled, statusi) i Excel (šablon, uvoz sa pregledom i proverom duplikata, izvoz primalaca).
+2. Zatim 2d (vraćanje kopije, automatska kopija, evidencija).
 3. Push i izdanje (npr. `v0.2.0`) kada vlasnik zatraži; provera na Windows 10 32-bit; izveštaj o kraju FAZE 2.
 
 ## Kako nastaviti u novoj sesiji
@@ -83,3 +83,4 @@ Sve iz FAZE 1 i dela 2a iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prika
 - **2026-12-05 (5):** Vlasnik potvrdio 0.0.2 na Windows-u, odobrio wxPython i FAZU 1. FAZA 1 implementirana (0.1.0): firme, primaoci sa predlozima, kuriri i formati brojeva, izmena/kopija/brisanje, statusi sa istorijom, filteri, automatske tačke u datumu. 106 testova prolazi; čeka push i proveru na Windows-u.
 - **2026-12-05 (6):** 0.1.0 objavljen i potvrđen na Windows 10 32-bit (177 MB). Dopuna: prozori za manje ekrane, primeri brojeva kurira (zvanični izvori), Post Express `PE`, migracija `0004`. 113 testova prolazi. Lokalni commit, bez push-a (vlasnik).
 - **2026-12-05 (7):** v0.1.1 poslat i tagovan (GitHub: 113/113, sve 4 platforme). FAZA 1 zatvorena, FAZA 2 odobrena. Deo 2a: fakture, isplate otkupa, statusi, istorija finansija, migracija `0005`. 122 testa prolaze. Lokalni commit.
+- **2026-12-05 (8):** Deo 2b: statistika (zbirne vrednosti, raspodele, klik otvara filtriranu listu). 126 testova prolaze. Lokalni commit.

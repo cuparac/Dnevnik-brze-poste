@@ -35,6 +35,7 @@ from dnevnik.services.shipments import (
 )
 from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm, show_errors
 from dnevnik.ui.finance import DocumentDialog, DocumentsDialog, ShipmentFinanceDialog
+from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
 from dnevnik.ui.widgets import DateField, fit_to_screen
@@ -111,6 +112,7 @@ class MainFrame(wx.Frame):
             a_sizer.Add(b, 0, wx.RIGHT | wx.BOTTOM, 6)
         a_sizer.Add((18, 0))
         for key, label, handler in (
+            ("stats", "Statistika", self.on_statistics),
             ("pdf", "PDF izveštaj", lambda e: self._export("pdf")),
             ("xlsx", "Excel izvoz", lambda e: self._export("xlsx")),
             ("backup", "Rezervna kopija", self.on_backup),
@@ -241,6 +243,8 @@ class MainFrame(wx.Frame):
         self._menu(m_fin, "Fakture…", lambda e: self.show_documents(True))
         self._menu(m_fin, "Isplate otkupa…", lambda e: self.show_documents(False))
         m_rep = wx.Menu()
+        self._menu(m_rep, "Statistika…", self.on_statistics)
+        m_rep.AppendSeparator()
         self._menu(m_rep, "PDF izveštaj…", lambda e: self._export("pdf"))
         self._menu(m_rep, "Excel izvoz…", lambda e: self._export("xlsx"))
         bar.Append(m_file, "Datoteka")
@@ -333,6 +337,41 @@ class MainFrame(wx.Frame):
         match = next((i for i, (_n, f) in enumerate(PRESET_VIEWS) if f == current), len(PRESET_VIEWS))
         self.view_choice.SetSelection(match)
         self.refresh()
+
+    def show_filter(self, flt: ShipmentFilter) -> None:
+        """Postavlja sva polja filtera prema datom filteru (npr. iz statistike) i osvežava tabelu."""
+        def select(choice: wx.Choice, options: list, value) -> None:
+            choice.SetSelection(next((i for i, (_l, v) in enumerate(options) if v == value), 0))
+
+        self.reload_choices()
+        for choice, ids, value in ((self.company_choice, self.company_ids, flt.company_id),
+                                   (self.year_choice, self.years, flt.year),
+                                   (self.courier_choice, self.courier_ids, flt.courier_id)):
+            choice.SetSelection(ids.index(value) if value in ids else 0)
+        select(self.pickup_choice, PICKUP_CHOICES, flt.picked_up)
+        select(self.delivery_choice, DELIVERY_CHOICES, flt.delivery)
+        select(self.payer_choice, PAYER_CHOICES, flt.postage_payer)
+        select(self.cod_choice, COD_CHOICES, flt.with_cod)
+        select(self.invoice_choice, INVOICE_CHOICES, flt.invoice)
+        select(self.cod_paid_choice, COD_PAID_CHOICES, flt.cod_paid)
+        for field, value in ((self.date_from, flt.date_from), (self.date_to, flt.date_to)):
+            field.set_date(value)
+            field.SetBackgroundColour(wx.NullColour)
+        self.search.ChangeValue(flt.search or "")
+        self._search_timer.Stop()
+        current = {k: getattr(flt, k) for k in VIEW_FILTERS if getattr(flt, k) is not None}
+        self.view_choice.SetSelection(
+            next((i for i, (_n, f) in enumerate(PRESET_VIEWS) if f == current), len(PRESET_VIEWS)))
+        cid = self.current_company_id()
+        self._save_setting("active_company", "" if cid is None else str(cid))
+        self.refresh([])
+
+    def on_statistics(self, _event) -> None:
+        with StatisticsDialog(self, self.db, self.current_company_id(), self.current_year()) as dlg:
+            dlg.ShowModal()
+            chosen = dlg.chosen_filter
+        if chosen is not None:
+            self.show_filter(chosen)
 
     def reset_filters(self) -> None:
         """Poništava sve filtere osim aktivne firme."""

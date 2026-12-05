@@ -8,8 +8,8 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
 | Deo | Sadržaj | Stanje |
 |---|---|---|
 | 2a | Finansijska evidencija: fakture kurira za poštarinu, isplate otkupa, delimično fakturisanje i delimične isplate, statusi fakturisanja i isplate otkupa, istorija finansijskih izmena, filteri, pregledi, kolone, zbirovi | ✅ urađeno (lokalno) |
-| 2b | Statistika (dashboard): ukupno, isporučeno, čeka preuzimanje, poštarina/nefakturisano, otkup/isplaćeno/neisplaćeno; po firmi, godini, mesecu, kurirskoj službi, statusu; klik otvara filtriranu listu | sledeće |
-| 2c | PDF (izbor kolona, zaglavlje sa firmom, period, numeracija, statusi, zbirni finansijski pregled) i Excel (izvoz, šablon, uvoz sa pregledom, proverom grešaka i duplikata pre upisa; izvoz primalaca) | čeka |
+| 2b | Statistika (dashboard): ukupno, isporučeno, čeka preuzimanje, poštarina/nefakturisano, otkup/isplaćeno/neisplaćeno; po firmi, godini, mesecu, kurirskoj službi, statusu; klik otvara filtriranu listu | ✅ urađeno (lokalno) |
+| 2c | PDF (izbor kolona, zaglavlje sa firmom, period, numeracija, statusi, zbirni finansijski pregled) i Excel (izvoz, šablon, uvoz sa pregledom, proverom grešaka i duplikata pre upisa; izvoz primalaca) | sledeće |
 | 2d | Backup i restore: vraćanje baze iz kopije (provera fajla, kopija trenutne baze pre zamene), automatska kopija pri zatvaranju prema podešavanju, evidencija kopija | čeka |
 
 ## 2a — Finansijska evidencija (urađeno)
@@ -55,6 +55,34 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
 - Ukupno **122 testa, svi prolaze**; dijagnostika prošla (memorija na Mac-u 556 MB zbog dve nove kolone;
   na Windows 10 32-bit je u 0.1.0 bilo 177 MB).
 
-### Nije urađeno u 2a
+### Nije urađeno u 2a (2b je ispod)
 - Faktura se ne štampa i ne izvozi posebno (izveštaji su deo 2c).
 - Nema provere statusa kod kurira (FAZA 3).
+
+## 2b — Statistika (urađeno)
+
+### Kako se koristi
+- Dugme „Statistika“ ili meni Izveštaji → „Statistika…“. Otvara se za firmu i godinu izabranu u glavnom prozoru;
+  obe se mogu promeniti u samom prozoru.
+- **Zbirne vrednosti (9 polja):** ukupno pošiljaka, isporučeno, neisporučeno, čeka preuzimanje, poštarina koju
+  plaća pošiljalac, nefakturisana poštarina, ukupan otkup, isplaćeni otkupi, neisplaćeni otkupi.
+- **Prikaz po:** kurirskoj službi, firmi, godini, mesecu, statusu isporuke, preuzimanja, fakturisanja i isplate
+  otkupa. Za svaki red: broj pošiljaka, isporučeno, neisporučeno, čeka preuzimanje, poštarina, nefakturisano,
+  otkup, neisplaćeno; poslednji red je „Ukupno“. Prikaz po kurirskoj službi pokazuje i obaveze kurira
+  (nefakturisana poštarina i neisplaćeni otkup po kuriru).
+- **Klik na zbirnu vrednost ili dvoklik na red** zatvara statistiku i u glavnoj tabeli prikazuje baš te pošiljke
+  (postavlja filtere firme, godine, kurira, perioda za mesec i statusa; ostali filteri se poništavaju).
+
+### Napomene
+- „Isplaćeni otkupi“ kao iznos uključuje i delimične isplate; klik na to polje prikazuje pošiljke čiji je otkup
+  isplaćen u celosti (delimično isplaćeni su u „Neisplaćeni otkupi“).
+- Redovi „Ne odnosi se“ (fakturisanje) i „Bez otkupa“ nemaju odgovarajući filter u glavnoj tabeli, pa se ne otvaraju.
+- Brojevi u statistici i u statusnoj traci glavnog prozora se računaju istim pravilima (proverava test).
+- Brzina na kopiji stvarne baze sa 50.000 zapisa (Mac): zbirne vrednosti 0,01 s, svaka raspodela do 0,03 s.
+
+### Testovi
+- `tests/test_stats.py` (3): zbirne vrednosti i poređenje sa statusnom trakom, svaka raspodela, filteri
+  (svaki red otvara tačno onoliko pošiljaka koliko piše u redu), prazna baza.
+- `tests/test_ui.py` (+1): prozor statistike, promena prikaza, otvaranje reda i zbirne vrednosti u glavnoj tabeli.
+- Ukupno **126 testova, svi prolaze**.
+
