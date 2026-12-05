@@ -1,4 +1,4 @@
-"""Modeli baze (FAZA 0: firme, kurirske službe, pošiljke)."""
+"""Modeli baze: firme, primaoci, kurirske službe, pošiljke, istorija statusa, podešavanja."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import enum
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from dnevnik.db.types import Money
@@ -41,6 +41,39 @@ class DeliveryStatus(str, enum.Enum):
         }[self.value]
 
 
+class PickupStatus(str, enum.Enum):
+    """Status preuzimanja; u bazi je logička kolona `shipment.picked_up`."""
+
+    WAITING = "ceka"
+    PICKED_UP = "preuzeto"
+
+    @property
+    def label(self) -> str:
+        return {"ceka": "Čeka kurira", "preuzeto": "Kurir preuzeo"}[self.value]
+
+    @classmethod
+    def from_bool(cls, picked_up: bool) -> "PickupStatus":
+        return cls.PICKED_UP if picked_up else cls.WAITING
+
+
+class RecipientKind(str, enum.Enum):
+    PERSON = "fizicko"
+    COMPANY = "pravno"
+
+    @property
+    def label(self) -> str:
+        return {"fizicko": "Fizičko lice", "pravno": "Pravno lice"}[self.value]
+
+
+class StatusKind(str, enum.Enum):
+    PICKUP = "preuzimanje"
+    DELIVERY = "isporuka"
+
+    @property
+    def label(self) -> str:
+        return {"preuzimanje": "Preuzimanje", "isporuka": "Isporuka"}[self.value]
+
+
 class Company(Base):
     __tablename__ = "company"
 
@@ -65,10 +98,33 @@ class Courier(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Dozvoljeni početci broja pošiljke, razdvojeni zarezom (npr. City Express: 688001,688002,688005).
     tracking_prefixes: Mapped[str | None] = mapped_column(String(200))
+    # Oblik broja: „#“ je cifra, ostali znaci se ubacuju automatski (npr. „### ###/########“).
+    number_format: Mapped[str | None] = mapped_column(String(50))
+    # Za kurire bez oblika: najmanja/najveća dužina broja i da li su dozvoljene samo cifre.
+    min_length: Mapped[int | None] = mapped_column(Integer)
+    max_length: Mapped[int | None] = mapped_column(Integer)
+    digits_only: Mapped[bool] = mapped_column(Boolean, default=False)
 
     @property
     def prefixes(self) -> list[str]:
         return [p.strip() for p in (self.tracking_prefixes or "").split(",") if p.strip()]
+
+
+class Recipient(Base):
+    __tablename__ = "recipient"
+    __table_args__ = (Index("ix_recipient_name", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(20), default=RecipientKind.PERSON.value)
+    pib: Mapped[str | None] = mapped_column(String(9))
+    registration_number: Mapped[str | None] = mapped_column(String(8))
+    phone: Mapped[str | None] = mapped_column(String(50))
+    phone2: Mapped[str | None] = mapped_column(String(50))
+    address: Mapped[str | None] = mapped_column(String(200))
+    city: Mapped[str | None] = mapped_column(String(100))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
 class Shipment(Base):
@@ -94,6 +150,36 @@ class Shipment(Base):
     picked_up: Mapped[bool] = mapped_column(Boolean, default=False)
     delivery_status: Mapped[str] = mapped_column(String(20), default=DeliveryStatus.IN_TRANSIT.value)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    recipient_id: Mapped[int | None] = mapped_column(ForeignKey("recipient.id"))
+    recipient_kind: Mapped[str | None] = mapped_column(String(20))
+    address: Mapped[str | None] = mapped_column(String(200))
+    city: Mapped[str | None] = mapped_column(String(100))
+    note: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     company: Mapped[Company] = relationship()
     courier: Mapped[Courier] = relationship()
+    recipient: Mapped[Recipient | None] = relationship()
+
+
+class StatusChange(Base):
+    """Istorija statusa: svaka ručna promena preuzimanja ili isporuke."""
+
+    __tablename__ = "status_change"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipment.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    old_value: Mapped[str | None] = mapped_column(String(30))
+    new_value: Mapped[str] = mapped_column(String(30))
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    source: Mapped[str] = mapped_column(String(20), default="rucno")
+
+
+class Setting(Base):
+    """Podešavanja programa (aktivna firma, vidljive kolone...)."""
+
+    __tablename__ = "setting"
+
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[str | None] = mapped_column(Text)

@@ -1,6 +1,6 @@
 # 02 — Arhitektura (jednostavna desktop aplikacija)
 
-_Status: PREDLOG za FAZU 0. GUI framework (wxPython) je predlog dok ga ne potvrdi test na stvarnom 32-bitnom Windows-u._
+_Status: wxPython 4.3.2 + Python 3.15 odobreni 2026-12-05 (posle testa na Windows 10 32-bit). Odeljak 4a opisuje šta je stvarno implementirano zaključno sa FAZOM 1._
 
 ## 1. Princip
 
@@ -57,6 +57,23 @@ Dnevnik brze poste/
 - **BackupRecord** (evidencija backup/restore operacija).
 
 Nema tabela za korisnike, uloge, organizacije ni sinhronizaciju.
+
+## 4a. Implementirano zaključno sa FAZOM 1 (razlike u odnosu na osnovu iznad)
+
+| Tabela | Šta postoji |
+|---|---|
+| `company` | sva polja + `is_archived` (izmena i arhiviranje kroz prozor „Firme“) |
+| `recipient` | ime/naziv, vrsta lica, PIB, MB, **telefon i dodatni telefon**, adresa, mesto, napomena |
+| `courier` | naziv, aktivna, `tracking_prefixes`, `number_format` (# = cifra), `min_length`, `max_length`, `digits_only` |
+| `shipment` | + `recipient_id`, `recipient_kind`, `address`, `city`, `note`, `updated_at`; statusi preuzimanja (`picked_up`) i isporuke; meko brisanje |
+| `status_change` | istorija ručnih promena preuzimanja i isporuke (prethodni, novi, vreme, izvor) |
+| `setting` | aktivna firma, sakrivene kolone |
+
+Pojednostavljenja (manje tabela, isto ponašanje za jednog korisnika):
+- **Umesto tabela RecipientAddress/RecipientPhone:** primalac ima dva telefona; „više adresa“ su glavna adresa primaoca + sve adrese iz njegovih ranijih pošiljaka (pošiljka čuva svoju adresu), koje forma nudi u padajućoj listi.
+- **Broj pošiljke** se čuva u jednoj koloni, u obliku kurira (npr. `688 001/12345678`); oblik samo dodaje razmake i kose crte, cifre ostaju iste. Pretraga ignoriše razmake i kose crte. Regex pravila i zvanična stranica za praćenje nisu urađeni (praćenje je FAZA 3).
+- Statusi fakturisanja i isplate otkupa, fakture, isplate i finansijska istorija su FAZA 2.
+
 
 ## 5. Više firmi
 

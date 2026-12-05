@@ -26,10 +26,16 @@ class Database:
         self.engine.dispose()
 
 
+def _unicode_lower(value):
+    return value.lower() if isinstance(value, str) else value
+
+
 def _enable_foreign_keys(dbapi_connection, _record) -> None:
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+    # SQLite-ov lower() menja samo ASCII slova; pretraga mora da nađe „Šabac“ i kad se ukuca „šabac“.
+    dbapi_connection.create_function("lower", 1, _unicode_lower, deterministic=True)
 
 
 def migrations_dir() -> Path:

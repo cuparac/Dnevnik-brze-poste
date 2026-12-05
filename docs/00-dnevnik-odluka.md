@@ -14,3 +14,5 @@
 | 2026-12-05 | Datum se svuda unosi i prikazuje kao dan.mesec.godina, nezavisno od podešavanja sistema | Vlasnik |
 | 2026-12-05 | City Express broj pošiljke počinje sa 688001, 688002 ili 688005; početci se čuvaju u bazi uz kurira | Vlasnik |
 | 2026-12-05 | PySide6 isključen: nijedna verzija nema Windows 32-bit paket. **Predlog: wxPython 4.3.2 + Python 3.15**, rezerva Tkinter | `docs/01-izbor-gui-frameworka.md`; čeka test prototipa i odobrenje |
+| 2026-12-05 | **wxPython 4.3.2 + Python 3.15 odobreni kao konačna tehnologija; FAZA 0 završena; odobren početak FAZE 1** | Vlasnik, posle provere v0.0.2 na Windows 10 32-bit |
+| 2026-12-05 | Datum: korisnik može da kuca samo cifre, program sam dodaje tačke (05122026 → 05.12.2026.) | Vlasnik |

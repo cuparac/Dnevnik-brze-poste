@@ -2,23 +2,35 @@
 
 Uslovi za završetak faze: `AGENTS.md`, pravilo 13. Prelazak na sledeću fazu samo uz potvrdu vlasnika.
 
-## FAZA 0 — Tehnička provera (u toku — čeka test na Windows 10 32-bit)
+## FAZA 0 — Tehnička provera (ZAVRŠENA 2026-12-05, wxPython odobren)
 
 | # | Zadatak | Stanje |
 |---|---|---|
 | 1 | Provera Python-a, GUI frameworka i zavisnosti za Windows 32-bit | ✅ dostupnost paketa proverena (`01-izbor-gui-frameworka.md`): PySide6 ❌, wxPython ✅ |
 | 2 | Mali prototip: glavni prozor (izbor firme, tabela), SQLite baza sa migracijom, unos pošiljke | ✅ urađeno, 44 automatska testa prolaze |
-| 3 | Samostalni Windows 32-bit build (PyInstaller, jedan portable .exe) | ⏳ skripta spremna; build radi GitHub Actions (`06-github-build-i-verzije.md`) |
-| 4 | Test na stvarnom Windows 10 32-bit sistemu | ⏳ zahteva 32-bitni Windows |
-| 5 | Provera Windows 64-bit | ⏳ skripta spremna; zahteva Windows računar |
-| 6 | Provera macOS Apple Silicon i Intel | ✅ oba build-a rade (Intel preko Rosetta-e) |
+| 3 | Samostalni Windows 32-bit build (PyInstaller, jedan portable .exe) | ✅ GitHub Actions (`06-github-build-i-verzije.md`) |
+| 4 | Test na stvarnom Windows 10 32-bit sistemu | ✅ vlasnik, v0.0.1 i v0.0.2 |
+| 5 | Provera Windows 64-bit | ✅ GitHub Actions (testovi + dijagnostika) |
+| 6 | Provera macOS Apple Silicon i Intel | ✅ oba build-a rade (Rosetta i GitHub Intel runner) |
 | 7 | PDF i Excel izvoz | ✅ (testovi + dijagnostika) |
 | 8 | Dokumentacija rezultata i ograničenja | ✅ `05-rezultati-faze-0.md`, protokol `04-protokol-testa-windows.md` |
 
 Testovi FAZE 0 (pytest, 44): kreiranje baze i migracija, upis i čitanje pošiljke, tačnost novca, filter po firmi, 50.000 zapisa, PDF i Excel izvoz, rezervna kopija (vraćanje baze je u FAZI 2), forme i glavni prozor. Plus dijagnostika i ručni protokol na svakoj platformi (`04-protokol-testa-windows.md`).
 
-## FAZA 1 — Osnovna aplikacija
+## FAZA 1 — Osnovna aplikacija (implementirana 2026-12-05, čeka proveru vlasnika — `07-rezultati-faze-1.md`)
 Glavni prozor, firme (aktivna firma, „Sve firme“, arhiviranje), primaoci sa predlozima, kurirske službe i formati brojeva, pošiljke (unos, izmena, kopiranje, brisanje uz potvrdu, automatsko čuvanje), ručni statusi sa istorijom, filteri i pretraga.
+
+| Zadatak | Stanje |
+|---|---|
+| Firme: nova, izmena, arhiviranje/vraćanje, aktivna firma se pamti | ✅ |
+| Primaoci: automatsko čuvanje, predlozi dok se kuca (ime, telefon, PIB), izmena, dva telefona, ranije adrese, pošiljke primaoca | ✅ (izvoz primalaca: FAZA 2, uz Excel) |
+| Kurirske službe: nova, izmena, početci broja, oblik broja, dužina, samo cifre, aktivna | ✅ |
+| Pošiljke: unos, izmena, kopiranje, brisanje uz potvrdu (meko), vrsta primaoca, adresa, mesto, napomena | ✅ |
+| Automatsko čuvanje (u bazu odmah pri potvrdi; pitanje pri zatvaranju forme sa nesačuvanim izmenama) | ✅ |
+| Ručni statusi preuzimanja i isporuke, grupna promena uz potvrdu, istorija | ✅ (fakturisanje i otkup: FAZA 2) |
+| Filteri: godina, od–do, firma, kurir, preuzimanje, isporuka, plaćanje, otkup, pretraga; unapred definisani pregledi | ✅ (finansijski pregledi: FAZA 2) |
+| Tabela: kvačica „Preuzeto“, izbor vidljivih kolona (pamti se), kopiranje broja, dvoklik = izmena, desni klik = meni | ✅ |
+| Datum: samo cifre → tačke same | ✅ |
 
 ## FAZA 2 — Finansije i izveštaji
 Fakture, isplate otkupa, istorija finansijskih izmena, statistika, PDF, Excel izvoz i uvoz, backup i restore.

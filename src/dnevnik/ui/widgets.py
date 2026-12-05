@@ -1,0 +1,226 @@
+"""Zajedničke kontrole: polje datuma sa automatskim tačkama, kalendar, lista predloga ispod polja."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Callable
+
+import wx
+import wx.adv
+
+from dnevnik.dates import DateError, auto_dots, format_date, parse_date
+
+
+class DateField(wx.TextCtrl):
+    """Datum kao dan.mesec.godina. Dok se kucaju cifre, tačke se dodaju same (05122026 → 05.12.2026.)."""
+
+    def __init__(self, parent, value: date | None = None, allow_empty: bool = False, size=wx.DefaultSize):
+        super().__init__(parent, value=format_date(value) if value else "", size=size)
+        self.allow_empty = allow_empty
+        self.SetHint("dd.mm.gggg.")
+        self._last = self.GetValue()
+        self.Bind(wx.EVT_TEXT, self._on_text)
+        self.Bind(wx.EVT_SET_FOCUS, self._on_focus)
+
+    def _on_text(self, event) -> None:
+        new = self.GetValue()
+        # Samo pri dodavanju znakova na kraj (brisanje i izmena u sredini ostaju kako ih korisnik radi).
+        if len(new) > len(self._last) and self.GetInsertionPoint() >= len(new) - 1:
+            formatted = auto_dots(new)
+            if formatted != new:
+                self.ChangeValue(formatted)
+                self.SetInsertionPointEnd()
+        self._last = self.GetValue()
+        event.Skip()
+
+    def _on_focus(self, event) -> None:
+        # Ceo datum se označi, pa novi unos odmah zamenjuje stari.
+        wx.CallAfter(self._select_all)
+        event.Skip()
+
+    def _select_all(self) -> None:
+        if self:
+            self.SelectAll()
+
+    def type_text(self, text: str) -> None:
+        """Unos znak po znak kao sa tastature (koristi se u testovima)."""
+        for ch in text:
+            self.AppendText(ch)
+
+    def get_date(self) -> date | None:
+        text = self.GetValue().strip()
+        if not text and self.allow_empty:
+            return None
+        return parse_date(text)
+
+    def set_date(self, value: date | None) -> None:
+        self.ChangeValue(format_date(value) if value else "")
+        self._last = self.GetValue()
+
+
+class CalendarDialog(wx.Dialog):
+    """Izbor datuma mišem; dupli klik ili „Izaberi“ potvrđuje."""
+
+    def __init__(self, parent, current: date):
+        super().__init__(parent, title="Izaberite datum")
+        self.selected = current
+        self.calendar = wx.adv.CalendarCtrl(
+            self, date=wx.DateTime.FromDMY(current.day, current.month - 1, current.year),
+            style=wx.adv.CAL_MONDAY_FIRST | wx.adv.CAL_SHOW_HOLIDAYS,
+        )
+        self.calendar.Bind(wx.adv.EVT_CALENDAR, self._on_ok)
+        buttons = wx.StdDialogButtonSizer()
+        ok = wx.Button(self, wx.ID_OK, "Izaberi")
+        ok.SetDefault()
+        ok.Bind(wx.EVT_BUTTON, self._on_ok)
+        buttons.AddButton(ok)
+        buttons.AddButton(wx.Button(self, wx.ID_CANCEL, "Otkaži"))
+        buttons.Realize()
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.calendar, 0, wx.ALL | wx.ALIGN_CENTER, 12)
+        sizer.Add(buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        self.SetSizerAndFit(sizer)
+        self.CentreOnParent()
+
+    def pick(self) -> date:
+        dt = self.calendar.GetDate()
+        return date(dt.GetYear(), dt.GetMonth() + 1, dt.GetDay())
+
+    def _on_ok(self, _event) -> None:
+        self.selected = self.pick()
+        self.EndModal(wx.ID_OK)
+
+
+def date_row(parent: wx.Window, field: DateField) -> wx.BoxSizer:
+    """Polje datuma i dugme „Kalendar…“ jedno pored drugog."""
+    button = wx.Button(parent, label="Kalendar…", style=wx.BU_EXACTFIT)
+
+    def on_calendar(_event) -> None:
+        try:
+            current = field.get_date() or date.today()
+        except DateError:
+            current = date.today()
+        with CalendarDialog(field.GetTopLevelParent(), current) as dlg:
+            if dlg.ShowModal() == wx.ID_OK:
+                field.set_date(dlg.selected)
+        field.SetFocus()
+
+    button.Bind(wx.EVT_BUTTON, on_calendar)
+    field.calendar_button = button
+    row = wx.BoxSizer(wx.HORIZONTAL)
+    row.Add(field, 1, wx.EXPAND | wx.RIGHT, 4)
+    row.Add(button, 0)
+    return row
+
+
+class SuggestionPopup:
+    """Lista predloga ispod tekstualnog polja (npr. primaoci dok se kuca ime).
+
+    `fetch(text)` vraća listu (oznaka, vrednost); `on_pick(vrednost)` se poziva pri izboru.
+    Tastatura: strelice gore/dole biraju, Enter potvrđuje, Esc zatvara.
+    """
+
+    MIN_CHARS = 2
+
+    def __init__(self, field: wx.TextCtrl, fetch: Callable[[str], list[tuple[str, object]]],
+                 on_pick: Callable[[object], None]):
+        self.field = field
+        self.fetch = fetch
+        self.on_pick = on_pick
+        self.values: list[object] = []
+        self.enabled = True
+        self.popup = wx.PopupWindow(field.GetTopLevelParent(), wx.BORDER_SIMPLE)
+        self.listbox = wx.ListBox(self.popup, style=wx.LB_SINGLE)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.listbox, 1, wx.EXPAND)
+        self.popup.SetSizer(sizer)
+        self.listbox.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.pick())
+        self.listbox.Bind(wx.EVT_LEFT_UP, self._on_click)
+        field.Bind(wx.EVT_TEXT, self._on_text)
+        field.Bind(wx.EVT_KILL_FOCUS, self._on_kill_focus)
+
+    def is_shown(self) -> bool:
+        return self.popup.IsShown()
+
+    def _on_text(self, event) -> None:
+        event.Skip()
+        if self.enabled:
+            self.update()
+
+    def update(self) -> None:
+        text = self.field.GetValue().strip()
+        items = self.fetch(text) if len(text) >= self.MIN_CHARS else []
+        if not items:
+            self.hide()
+            return
+        self.values = [v for _label, v in items]
+        self.listbox.Set([label for label, _v in items])
+        self.listbox.SetSelection(wx.NOT_FOUND)
+        width = max(self.field.GetSize().width, 360)
+        row_h = self.listbox.GetCharHeight() + 6
+        self.popup.SetSize((width, min(len(items), 8) * row_h + 8))
+        self.popup.Layout()
+        self.popup.Position(self.field.ClientToScreen((0, 0)), (0, self.field.GetSize().height))
+        if not self.popup.IsShown():
+            self.popup.Show()
+
+    def hide(self) -> None:
+        if self.popup.IsShown():
+            self.popup.Hide()
+
+    def move(self, step: int) -> None:
+        count = self.listbox.GetCount()
+        if count:
+            current = self.listbox.GetSelection()
+            new = 0 if current == wx.NOT_FOUND else max(0, min(count - 1, current + step))
+            self.listbox.SetSelection(new)
+
+    def has_selection(self) -> bool:
+        return self.is_shown() and self.listbox.GetSelection() != wx.NOT_FOUND
+
+    def pick(self) -> None:
+        idx = self.listbox.GetSelection()
+        if idx == wx.NOT_FOUND:
+            return
+        value = self.values[idx]
+        self.hide()
+        self.enabled = False  # popunjavanje polja ne sme ponovo da otvori listu
+        try:
+            self.on_pick(value)
+        finally:
+            self.enabled = True
+
+    def _on_click(self, event) -> None:
+        event.Skip()
+        wx.CallAfter(self.pick)
+
+    def _on_kill_focus(self, event) -> None:
+        event.Skip()
+        # Kasnije, da klik mišem na listu stigne da se obradi.
+        wx.CallLater(200, self._hide_if_unfocused)
+
+    def _hide_if_unfocused(self) -> None:
+        if self.field and wx.Window.FindFocus() not in (self.field, self.listbox):
+            self.hide()
+
+    def handle_key(self, key: int) -> bool:
+        """Obrada tastera iz dijaloga; vraća True ako je taster iskorišćen."""
+        if not self.is_shown():
+            return False
+        if key == wx.WXK_DOWN:
+            self.move(1)
+            return True
+        if key == wx.WXK_UP:
+            self.move(-1)
+            return True
+        if key == wx.WXK_ESCAPE:
+            self.hide()
+            return True
+        if key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and self.has_selection():
+            self.pick()
+            return True
+        return False
+
+    def destroy(self) -> None:
+        if self.popup:
+            self.popup.Destroy()

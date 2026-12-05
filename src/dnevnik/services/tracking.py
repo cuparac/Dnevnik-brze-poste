@@ -1,0 +1,67 @@
+"""Brojevi pošiljaka: provera i automatsko formatiranje prema podešavanjima kurirske službe.
+
+Pravila nisu ugrađena u kod za pojedinačne kurire; čitaju se iz tabele `courier`
+(početci broja, oblik broja, dužina, samo cifre) i menjaju kroz prozor „Kurirske službe“.
+"""
+
+from __future__ import annotations
+
+import re
+
+from dnevnik.db.models import Courier
+
+# Znaci koji se ignorišu pri poređenju i pretrazi broja (razmak, kosa crta, crtica, tačka).
+_SEPARATORS = re.compile(r"[\s/\-.]")
+
+
+def compact(text: str | None) -> str:
+    """Broj bez razmaka i razdvajača: „688 001/12345678“ → „68800112345678“."""
+    return _SEPARATORS.sub("", text or "")
+
+
+def format_digit_count(number_format: str | None) -> int:
+    return (number_format or "").count("#")
+
+
+def apply_format(number_format: str, digits: str) -> str:
+    """Popunjava oblik ciframa: „### ###/########“ + „68800112345678“ → „688 001/12345678“."""
+    it = iter(digits)
+    return "".join(next(it) if ch == "#" else ch for ch in number_format)
+
+
+def _or_list(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " ili " + items[-1]
+
+
+def normalize_tracking(courier: Courier | None, text: str | None) -> tuple[str | None, list[str]]:
+    """Vraća (broj za čuvanje, greške). Prazan broj je dozvoljen (vraća None)."""
+    raw = "".join((text or "").split())
+    if not raw:
+        return None, []
+    if courier is None:
+        return raw, []
+    name = courier.name
+    errors: list[str] = []
+    if courier.number_format:
+        digits = compact(raw)
+        needed = format_digit_count(courier.number_format)
+        if not digits.isdigit() or len(digits) != needed:
+            errors.append(
+                f"Broj pošiljke za {name} mora imati {needed} cifara "
+                f"(oblik {courier.number_format}, # je cifra)."
+            )
+            return None, errors
+        if courier.prefixes and not digits.startswith(tuple(courier.prefixes)):
+            errors.append(f"Broj pošiljke za {name} mora počinjati sa {_or_list(courier.prefixes)}.")
+            return None, errors
+        return apply_format(courier.number_format, digits), []
+
+    if courier.digits_only and not raw.isdigit():
+        errors.append(f"Broj pošiljke za {name} može sadržati samo cifre.")
+    if courier.min_length and len(raw) < courier.min_length:
+        errors.append(f"Broj pošiljke za {name} mora imati najmanje {courier.min_length} znakova.")
+    if courier.max_length and len(raw) > courier.max_length:
+        errors.append(f"Broj pošiljke za {name} može imati najviše {courier.max_length} znakova.")
+    if courier.prefixes and not compact(raw).startswith(tuple(courier.prefixes)):
+        errors.append(f"Broj pošiljke za {name} mora počinjati sa {_or_list(courier.prefixes)}.")
+    return (None, errors) if errors else (raw, [])

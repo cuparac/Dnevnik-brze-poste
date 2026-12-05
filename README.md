@@ -2,7 +2,9 @@
 
 Desktop aplikacija za evidenciju pošiljaka kurirskih službi, za jednog korisnika na jednom računaru. Podaci se čuvaju lokalno u SQLite bazi; nema prijave, servera ni interneta.
 
-**Stanje:** FAZA 0, tehnički prototip. Detalji su u `PROJECT_STATUS.md` i `docs/`.
+**Stanje:** FAZA 1 (osnovna aplikacija, verzija 0.1.0) implementirana; čeka proveru vlasnika. Detalji su u `PROJECT_STATUS.md` i `docs/`.
+
+Šta program sada radi: firme (aktivna firma, „Sve firme“, arhiviranje), baza primalaca sa predlozima dok se kuca, kurirske službe sa pravilima za broj pošiljke (City Express `688 001/12345678`), unos/izmena/kopiranje/brisanje pošiljaka, ručni statusi preuzimanja i isporuke sa istorijom, filteri i pretraga, PDF i Excel izvoz prikaza, rezervna kopija baze. Finansije (fakture, isplate otkupa), uvoz, vraćanje kopije i statistika su FAZA 2.
 
 ## Platforme
 

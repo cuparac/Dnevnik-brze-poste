@@ -44,11 +44,11 @@ def validate_company(data: CompanyInput) -> list[str]:
     return errors
 
 
-def create_company(session: Session, data: CompanyInput) -> Company:
+def _fields(data: CompanyInput) -> dict:
     errors = validate_company(data)
     if errors:
         raise ValidationError(errors)
-    company = Company(
+    return dict(
         name=data.name.strip(),
         pib=_clean(data.pib),
         registration_number=_clean(data.registration_number),
@@ -57,15 +57,45 @@ def create_company(session: Session, data: CompanyInput) -> Company:
         phone=_clean(data.phone),
         email=_clean(data.email),
         note=_clean(data.note),
-        is_archived=False,
     )
+
+
+def create_company(session: Session, data: CompanyInput) -> Company:
+    company = Company(**_fields(data), is_archived=False)
     session.add(company)
     session.commit()
     return company
 
 
+def update_company(session: Session, company_id: int, data: CompanyInput) -> Company:
+    company = session.get(Company, company_id)
+    if company is None:
+        raise ValidationError(["Firma ne postoji."])
+    for key, value in _fields(data).items():
+        setattr(company, key, value)
+    session.commit()
+    return company
+
+
+def set_company_archived(session: Session, company_id: int, archived: bool) -> Company:
+    """Arhivirana firma se ne nudi za nove pošiljke; njene pošiljke ostaju u evidenciji."""
+    company = session.get(Company, company_id)
+    if company is None:
+        raise ValidationError(["Firma ne postoji."])
+    company.is_archived = archived
+    session.commit()
+    return company
+
+
+def company_to_input(c: Company) -> CompanyInput:
+    return CompanyInput(
+        name=c.name, pib=c.pib or "", registration_number=c.registration_number or "", address=c.address or "",
+        city=c.city or "", phone=c.phone or "", email=c.email or "", note=c.note or "",
+    )
+
+
 def list_companies(session: Session, include_archived: bool = False) -> list[Company]:
-    stmt = select(Company).order_by(Company.name)
+    stmt = select(Company).order_by(Company.is_archived, Company.name)
     if not include_archived:
         stmt = stmt.where(Company.is_archived.is_(False))
     return list(session.scalars(stmt))

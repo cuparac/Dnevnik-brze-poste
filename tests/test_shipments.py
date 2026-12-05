@@ -150,17 +150,31 @@ def test_city_express_has_tracking_prefixes(city_express, session):
     assert all(c.prefixes == [] for c in list_couriers(session) if c.name != "City Express")
 
 
-@pytest.mark.parametrize("number", ["688001123456", "688 002 123456", "688005/99"])
-def test_city_express_accepts_allowed_prefixes(session, two_companies, city_express, today, number):
+@pytest.mark.parametrize(
+    "number, stored",
+    [
+        ("68800112345678", "688 001/12345678"),
+        ("688 002 12345678", "688 002/12345678"),
+        ("688005/12345678", "688 005/12345678"),
+        ("688 005/12345678", "688 005/12345678"),
+    ],
+)
+def test_city_express_number_is_formatted(session, two_companies, city_express, today, number, stored):
     s = _new(session, two_companies[0], city_express, today, tracking=number)
-    assert s.tracking_number == "".join(number.split())
+    assert s.tracking_number == stored
 
 
-@pytest.mark.parametrize("number", ["688003123456", "123456", "68800"])
-def test_city_express_rejects_other_prefixes(session, two_companies, city_express, today, number):
+def test_city_express_rejects_other_prefix(session, two_companies, city_express, today):
+    with pytest.raises(ValidationError) as err:
+        _new(session, two_companies[0], city_express, today, tracking="68800312345678")
+    assert "Broj pošiljke za City Express mora počinjati sa 688001, 688002 ili 688005." in err.value.errors
+
+
+@pytest.mark.parametrize("number", ["123456", "6880011234567", "688001123456789", "688001/1234567A"])
+def test_city_express_rejects_wrong_length(session, two_companies, city_express, today, number):
     with pytest.raises(ValidationError) as err:
         _new(session, two_companies[0], city_express, today, tracking=number)
-    assert "Broj pošiljke za City Express mora počinjati sa 688001, 688002 ili 688005." in err.value.errors
+    assert err.value.errors == ["Broj pošiljke za City Express mora imati 14 cifara (oblik ### ###/########, # je cifra)."]
 
 
 def test_other_courier_has_no_prefix_rule_and_empty_number_is_allowed(session, two_companies, city_express, today):
@@ -172,5 +186,6 @@ def test_other_courier_has_no_prefix_rule_and_empty_number_is_allowed(session, t
 
 
 def test_search_finds_tracking_number_typed_with_spaces(session, two_companies, city_express, today):
-    _new(session, two_companies[0], city_express, today, tracking="688005777888")
-    assert len(list_rows(session, ShipmentFilter(search="688 005 777"))) == 1
+    _new(session, two_companies[0], city_express, today, tracking="68800577788899")
+    for text in ("688 005 777", "688005/7778", "6880057778", "005/777"):
+        assert len(list_rows(session, ShipmentFilter(search=text))) == 1, text

@@ -17,62 +17,61 @@ Android i iOS nisu deo projekta.
 ## Tehnologije
 
 - Python **3.15**, SQLite, SQLAlchemy **2.1.10**, Alembic **1.20.1**, openpyxl **3.1.5**, ReportLab **5.1.3**, PyInstaller **6.22.3**, pytest **9.2.0** (verzije su fiksirane u `requirements*.txt`).
-- **GUI: wxPython 4.3.2 — PREDLOG.** Konačni izbor čeka uspešan test na stvarnom Windows 10 32-bit sistemu i odobrenje vlasnika. PySide6 je isključen: nijedna verzija nema Windows 32-bit paket. Rezerva je Tkinter. Detalji: `docs/01-izbor-gui-frameworka.md`.
+- **GUI: wxPython 4.3.2 — ODOBREN** (vlasnik, 2026-12-05, posle testa na Windows 10 32-bit). PySide6 je isključen: nijedna verzija nema Windows 32-bit paket. Detalji: `docs/01-izbor-gui-frameworka.md`.
 - Arhitektura: `docs/02-arhitektura.md`. Delovi su `ui` → `services` → `db`. Novac je `Decimal` u kodu, a u SQLite-u se čuva kao cele pare (`INTEGER`).
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 0 — Tehnička provera
+## Trenutna faza: FAZA 1 — Osnovna aplikacija
 
-**Stanje: test na stvarnom Windows 10 32-bit PROŠAO (v0.0.1, dijagnostika sve OK, 173 MB). Dve primedbe vlasnika (format datuma, City Express broj) ispravljene u 0.0.2 i objavljene kao izdanje `v0.0.2`. Čeka se odobrenje wxPython-a i prelaska na FAZU 1.**
+**Stanje: FAZA 1 implementirana (verzija 0.1.0, lokalno). 106 testova prolazi na macOS-u, dijagnostika i zapakovana macOS aplikacija rade. Nije još poslato na GitHub (čeka odobrenje za push), pa nema Windows build-a ni provere vlasnika na Windows 10 32-bit. Za kraj faze potrebni su GitHub build, provera vlasnika i njegova potvrda.**
 
-Završeno:
-- Provera 32-bitnih Windows paketa za sve zavisnosti, uključujući stvarno razrešavanje preko `pip download --platform win32 --python-version 3.15` (sve uspešno).
-- Prototip (`src/dnevnik/`): glavni prozor sa izborom firme („Sve firme“) i godine, pretragom, virtuelnom tabelom (sortiranje, promena širine i redosleda kolona), forme „Nova firma“ i „Nova pošiljka“ (validacija, Enter za sledeće polje, logika ko plaća poštarinu), SQLite baza sa Alembic migracijom pri prvom pokretanju, PDF i Excel izvoz, rezervna kopija sa proverom integriteta, režim `--dijagnostika`.
-- 75 automatskih testova (pytest, verzija 0.0.2): svi prolaze na macOS arm64. (v0.0.1: 44, prolazili na sve 4 platforme na GitHub-u.)
-- 0.0.2: datum uvek dan.mesec.godina (tekstualno polje + „Kalendar…“, `src/dnevnik/dates.py`); City Express broj pošiljke sa početkom 688001/688002/688005 (migracija `0002`, kolona `courier.tracking_prefixes`, provera u servisu, izbor početka u formi). Nadogradnja baze iz 0.0.1 proverena i na stvarnoj bazi sa Windows testa (50.000 zapisa).
-- PyInstaller build-ovi: macOS arm64 i x86_64 (Rosetta). Oba zapakovana programa prolaze dijagnostiku i normalno startuju.
-- GitHub Actions build (run 47539113090, commit 524560c): Windows x86, Windows x64, macOS arm64 i macOS Intel (stvarni Intel runner) — svuda 44/44 testa i dijagnostika zapakovanog programa prošla. Windows x86: proces 32-bitni, vrh memorije 176 MB.
-- Windows: `packaging/build_windows_x86.bat`, `build_windows_x64.bat` (pokreću testove pa build) prave **jedan portable `.exe`, bez instalacije** (odluka vlasnika); uz njega ide `packaging/pokreni-dijagnostiku.bat`.
-- Dokumentacija: `docs/04-protokol-testa-windows.md` (šta vlasnik testira) i `docs/05-rezultati-faze-0.md` (rezultati, ispravljeni problemi, ograničenja). `README.md` napisan.
+FAZA 0 je završena 2026-12-05: test na stvarnom Windows 10 32-bit prošao (v0.0.1: dijagnostika sve OK, 173 MB; v0.0.2 vlasnik potvrdio da radi), wxPython odobren.
 
-Nije urađeno:
-- Verzija 0.0.2 još nije isprobana na stvarnom Windows 10 32-bit (GitHub build je prošao).
+Urađeno u FAZI 1 (detalji: `docs/07-rezultati-faze-1.md`):
+- Firme: nova, izmena, arhiviranje/vraćanje; aktivna firma se pamti.
+- Primaoci: automatsko čuvanje, predlozi dok se kuca (ime, telefon, PIB), izmena, dva telefona, ranije adrese, pošiljke primaoca. Isto ime sa drugim telefonom se ne spaja.
+- Kurirske službe: nova/izmena, početci broja, oblik broja (`#` = cifra), dužina, samo cifre, aktivna. City Express: `### ###/########`, početci 688001/002/005.
+- Pošiljke: unos, izmena, kopiranje, brisanje uz potvrdu (meko), vrsta primaoca, adresa, mesto, napomena; pitanje pri zatvaranju forme sa nesačuvanim unosom.
+- Statusi preuzimanja i isporuke: kvačica u tabeli, grupna promena uz potvrdu, istorija (`status_change`).
+- Filteri: firma, godina, od–do, kurir, preuzimanje, isporuka, plaćanje, otkup, pretraga; pregledi; poništavanje.
+- Tabela: nove kolone, izbor vidljivih kolona (pamti se), kopiranje broja, meni na desni klik.
+- Datum: cifre → tačke same (`05122026` → `05.12.2026.`), „Kalendar…“.
+- Pretraga ne razlikuje velika/mala slova ni za č ć š ž đ (SQLite `lower` zamenjen Python verzijom).
+- Migracija `0003`; nadogradnja stvarne baze sa 50.000 zapisa iz Windows testa: 0,23 s, bez gubitka podataka.
 
-## Implementirane funkcionalnosti (prototip, nije puna aplikacija)
+## Implementirane funkcionalnosti
 
-Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, sortiranje, zbirovi (poštarina pošiljaoca i otkup odvojeno), PDF i Excel izvoz trenutnog prikaza, rezervna kopija baze u izabrani folder.
+Sve iz FAZE 1 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaza, rezervna kopija baze u izabrani folder, režim `--dijagnostika`.
 
-**Nije u prototipu:** izmena, brisanje i kopiranje pošiljke, primaoci sa predlozima, formati brojeva kurira, statusi sa istorijom, finansije, uvoz iz Excel-a, vraćanje baze iz kopije, statistika. Sve to je FAZA 1–3.
+**Nije urađeno (FAZA 2–3):** fakturisanje i isplate otkupa (statusi, fakture, isplate, finansijska istorija), finansijski pregledi, statistika, uvoz iz Excel-a, izvoz primalaca, vraćanje baze iz kopije, provera statusa kod kurira. Nema prozora za vraćanje obrisanih pošiljaka.
 
 ## Testovi
 
-- `pytest`: **44 passed** (macOS arm64, Python 3.15.2; isto i u x86_64 okruženju).
-- Dijagnostika zapakovanog programa: sve provere prošle (macOS arm64 i x86_64).
-- GitHub Actions: 44/44 i dijagnostika prošla na Windows x86 (32-bitni proces na 64-bitnom Windows Server-u), Windows x64, macOS arm64 i macOS Intel.
-- Prvi CI pokušaj: 4 UI testa padala na Windows-u (modalni dijalozi). Ispravljeno: forme imaju `save()`, testovi ga zovu direktno.
-- Ispravljeno posle toga: dijagnostika na Windows x64 prikazivala „0 MB“ memorije (ctypes bez zadatih tipova za 64-bitni HANDLE). Potvrđeno na GitHub-u: Windows x64 sada 265 MB, x86 175 MB.
-- **Stvarni Windows 10 32-bit (vlasnik, v0.0.1): dijagnostika sve prošla, 173 MB** — `docs/rezultati/dijagnostika-windows10-32bit-v0.0.1.txt`.
+- `pytest`: **106 passed** (macOS arm64, Python 3.15.2).
+- Dijagnostika iz izvornog koda i iz zapakovane macOS aplikacije: sve provere prošle (memorija na Mac-u 523 MB, ranije 470 MB).
+- Zapakovana macOS aplikacija pokrenuta normalno: baza verzije `0003` napravljena.
+- Windows (0.1.0): nije testirano — čeka GitHub build i vlasnika.
+- Prethodno: v0.0.2 na GitHub-u — sve platforme prošle; v0.0.1 na stvarnom Windows 10 32-bit — dijagnostika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.0.1.txt`).
 
 ## Otvoreni problemi / blokeri
 
-1. Nema blokera. FAZA 0 čeka odluku vlasnika: odobrenje wxPython-a kao konačne tehnologije i prelaska na FAZU 1.
-2. Vlasnik treba da proveri 0.0.2 (datum, City Express) na Windows 10 32-bit.
-5. Lokalni commit (nije poslat): workflow pogrešno prikazivao wx upozorenje „Class still has open windows“ umesto broja testova u Windows anotaciji; ispravljen filter i zatvaranje prozora posle UI testova. Provera tek na sledećem GitHub build-u.
-3. Ograničenja iz `docs/05-rezultati-faze-0.md`: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi; snimak prozora u dijagnostici na Windows-u ispada prazan (ograničenje snimanja, ne programa).
-4. Nepoznato: ukupna dužina City Express broja — zato se proverava samo početak.
+1. Nema blokera.
+2. Lokalni commit-i nisu poslati na GitHub (ispravka CI anotacije + FAZA 1). Push i eventualno izdanje `v0.1.0` samo uz odobrenje vlasnika.
+3. Dužina City Express broja (8 cifara posle početka) je iz primera u specifikaciji — vlasnik treba da potvrdi (menja se u Šifarnici → Kurirske službe).
+4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, redosled kolona se ne pamti, nema vraćanja obrisanih pošiljaka.
+5. Odstupanje od osnovnog modela u `docs/02-arhitektura.md` (odeljak 4a): umesto tabela RecipientAddress/RecipientPhone — dva telefona i adrese iz ranijih pošiljaka; broj pošiljke u jednoj koloni u obliku kurira.
 
 ## Sledeći koraci
 
-1. Vlasnik: provera datuma i City Express broja u `v0.0.2` na Windows-u (https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.2).
-2. Vlasnik: odobrenje wxPython 4.3.2 + Python 3.15 i prelaska na FAZU 1.
-3. FAZA 1 (posle odobrenja): po `docs/03-plan-razvoja.md`.
+1. Vlasnik: odobrenje push-a i izdanja `v0.1.0`; zatim provera na Windows 10 32-bit po listi u `docs/07-rezultati-faze-1.md` i slanje `dijagnostika.txt`.
+2. Posle uspešne provere i potvrde vlasnika: kraj FAZE 1, odobrenje FAZE 2 (finansije, fakture, isplate otkupa, statistika, uvoz/izvoz, vraćanje kopije).
 
 ## Kako nastaviti u novoj sesiji
 
 - Okruženje: `.venv` (Python 3.15, arm64) i `build/venv-x86_64` (Rosetta). Testovi: `.venv/bin/python -m pytest -q`.
 - Pokretanje: `PYTHONPATH=src .venv/bin/python -m dnevnik`. Dijagnostika: `... -m dnevnik --dijagnostika <folder>`.
-- Build-ovi su u `build/` (ne čuvaju se u Git-u).
+- Build-ovi su u `build/` (ne čuvaju se u Git-u). Lokalni macOS build: `.venv/bin/python -m PyInstaller --noconfirm --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec`.
 - GitHub: `main` u `cuparac/Dnevnik-brze-poste` je na 2345188; **izdanje `v0.0.2`** (run 47545061653: svi poslovi uspešni, macOS 75/75, Windows testovi prošli jer build skripta inače prekida build; dijagnostika x86 176 MB, x64 265 MB). Ranije: **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
 - GitHub Actions (`.github/workflows/build.yml`, `docs/06-github-build-i-verzije.md`): build za Windows x86/x64 i macOS arm64/x64 na svaki push; tag `v0.x.y` pravi pre-release. Vlasnik je 2026-12-05 tražio v0 izdanja dok projekat ne bude kompletan.
 
@@ -82,3 +81,4 @@ Unos firme, unos pošiljke, pregled sa filterom po firmi i godini i pretragom, s
 - **2026-12-05 (2):** FAZA 0 prototip sa wxPython-om: 44 testa, macOS arm64 i x86_64 build-ovi rade, Windows skripte i protokol spremni. Ispravljeni: pad zapakovanog programa pri startu (`wx.UILocale`) i velika memorija Excel izvoza. Čeka se test na Windows 10 32-bit.
 - **2026-12-05 (3):** GitHub repo i GitHub Actions build za 4 platforme; Windows kao jedan portable `.exe` (instaler uklonjen); v0 pre-release na tag. Svi build-ovi prolaze; ispravljeni Windows UI testovi i merenje memorije na Windows x64.
 - **2026-12-05 (4):** Vlasnik testirao v0.0.1 na stvarnom Windows 10 32-bit: dijagnostika sve prošla (173 MB). Po njegovim primedbama u 0.0.2: datum dan.mesec.godina i City Express početci 688001/002/005. 75 testova prolazi.
+- **2026-12-05 (5):** Vlasnik potvrdio 0.0.2 na Windows-u, odobrio wxPython i FAZU 1. FAZA 1 implementirana (0.1.0): firme, primaoci sa predlozima, kuriri i formati brojeva, izmena/kopija/brisanje, statusi sa istorijom, filteri, automatske tačke u datumu. 106 testova prolazi; čeka push i proveru na Windows-u.

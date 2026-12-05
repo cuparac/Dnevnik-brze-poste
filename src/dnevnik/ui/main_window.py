@@ -1,4 +1,4 @@
-"""Glavni prozor (FAZA 0 prototip): izbor firme i godine, pretraga, tabela, izvoz, backup."""
+"""Glavni prozor: aktivna firma, filteri i pregledi, tabela pošiljaka, akcije nad pošiljkama, šifarnici."""
 
 from __future__ import annotations
 
@@ -9,25 +9,50 @@ import wx
 import wx.grid as gridlib
 
 from dnevnik import APP_NAME
+from dnevnik.dates import DateError, format_date
+from dnevnik.db.models import DeliveryStatus, PickupStatus, PostagePayer
 from dnevnik.db.session import Database
 from dnevnik.money import format_amount
 from dnevnik.services.backup import BackupError, create_backup
 from dnevnik.services.companies import list_companies
+from dnevnik.services.couriers import list_couriers
 from dnevnik.services.exports import FontNotFoundError, ReportInfo, export_pdf, export_xlsx
-from dnevnik.services.shipments import ShipmentFilter, list_rows, totals, years_with_data
-from dnevnik.ui.dialogs import CompanyDialog, ShipmentDialog
-from dnevnik.ui.shipment_table import COLUMNS, create_shipment_grid
+from dnevnik.services.settings import get_setting, set_setting
+from dnevnik.services.shipments import (
+    NOT_DELIVERED,
+    PRESET_VIEWS,
+    ShipmentFilter,
+    copy_input,
+    delete_shipments,
+    list_rows,
+    set_delivery_status,
+    set_picked_up,
+    totals,
+    years_with_data,
+)
+from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm
+from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, HistoryDialog, RecipientsDialog
+from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
+from dnevnik.ui.widgets import DateField
 
 HEADER_BG = wx.Colour(31, 58, 95)  # tamnoplava poslovna boja
 ALL_COMPANIES = "Sve firme"
 ALL_YEARS = "Sve godine"
+CUSTOM_VIEW = "Prilagođen pregled"
+
+PICKUP_CHOICES = [("Svi", None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
+DELIVERY_CHOICES = [("Sve", None), ("Nisu isporučene", NOT_DELIVERED)] + [(s.label, s.value) for s in DeliveryStatus]
+PAYER_CHOICES = [("Svi", None), (PostagePayer.SENDER.label, PostagePayer.SENDER.value),
+                 (PostagePayer.RECIPIENT.label, PostagePayer.RECIPIENT.value)]
+COD_CHOICES = [("Sve", None), ("Sa otkupom", True), ("Bez otkupa", False)]
 
 
 class MainFrame(wx.Frame):
     def __init__(self, db: Database):
-        super().__init__(None, title=APP_NAME, size=(1280, 760))
+        super().__init__(None, title=APP_NAME, size=(1320, 800))
         self.db = db
         self.company_ids: list[int | None] = [None]
+        self.courier_ids: list[int | None] = [None]
         self.years: list[int | None] = [None]
         self.sort_key, self.sort_desc, self.sort_col = "id", True, -1
         self._search_timer = wx.Timer(self)
@@ -44,73 +69,262 @@ class MainFrame(wx.Frame):
         hs.Add(title, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 12)
         header.SetSizer(hs)
 
-        bar = wx.Panel(root)
-        self.company_choice = wx.Choice(bar)
-        self.year_choice = wx.Choice(bar)
-        self.search = wx.SearchCtrl(bar, size=(240, -1))
-        self.search.SetDescriptiveText("Pretraga: primalac, telefon, artikal, broj")
+        # --- dugmad ---
+        actions = wx.Panel(root)
+        self.buttons: dict[str, wx.Button] = {}
+        a_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        for key, label, handler in (
+            ("new", "Nova pošiljka", self.on_new_shipment),
+            ("edit", "Izmeni", self.on_edit),
+            ("copy", "Kopiraj pošiljku", self.on_copy),
+            ("delete", "Obriši", self.on_delete),
+            ("status", "Promeni status…", self.on_status),
+            ("history", "Istorija statusa", self.on_history),
+        ):
+            b = wx.Button(actions, label=label)
+            b.Bind(wx.EVT_BUTTON, handler)
+            self.buttons[key] = b
+            a_sizer.Add(b, 0, wx.RIGHT, 6)
+        a_sizer.AddStretchSpacer()
+        for key, label, handler in (
+            ("pdf", "PDF izveštaj", lambda e: self._export("pdf")),
+            ("xlsx", "Excel izvoz", lambda e: self._export("xlsx")),
+            ("backup", "Rezervna kopija", self.on_backup),
+        ):
+            b = wx.Button(actions, label=label)
+            b.Bind(wx.EVT_BUTTON, handler)
+            self.buttons[key] = b
+            a_sizer.Add(b, 0, wx.LEFT, 6)
+        actions.SetSizer(a_sizer)
+
+        # --- filteri ---
+        filters = wx.Panel(root)
+        self.company_choice = wx.Choice(filters)
+        self.year_choice = wx.Choice(filters)
+        self.view_choice = wx.Choice(filters, choices=[name for name, _f in PRESET_VIEWS] + [CUSTOM_VIEW])
+        self.view_choice.SetSelection(0)
+        self.search = wx.SearchCtrl(filters, size=(300, -1))
+        self.search.SetDescriptiveText("Pretraga: primalac, telefon, adresa, artikal, broj")
         self.search.ShowCancelButton(True)
-        btn_new = wx.Button(bar, label="Nova pošiljka")
-        btn_company = wx.Button(bar, label="Nova firma")
-        btn_pdf = wx.Button(bar, label="PDF izveštaj")
-        btn_xlsx = wx.Button(bar, label="Excel izvoz")
-        btn_backup = wx.Button(bar, label="Rezervna kopija")
-        bs = wx.BoxSizer(wx.HORIZONTAL)
-        for label, ctrl in (("Firma:", self.company_choice), ("Godina:", self.year_choice)):
-            bs.Add(wx.StaticText(bar, label=label), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
-            bs.Add(ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 14)
-        bs.Add(self.search, 0, wx.ALIGN_CENTER_VERTICAL)
-        bs.AddStretchSpacer()
-        for b in (btn_new, btn_company, btn_pdf, btn_xlsx, btn_backup):
-            bs.Add(b, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 6)
-        bar.SetSizer(bs)
+        self.courier_choice = wx.Choice(filters)
+        self.pickup_choice = wx.Choice(filters, choices=[c[0] for c in PICKUP_CHOICES])
+        self.delivery_choice = wx.Choice(filters, choices=[c[0] for c in DELIVERY_CHOICES])
+        self.payer_choice = wx.Choice(filters, choices=[c[0] for c in PAYER_CHOICES])
+        self.cod_choice = wx.Choice(filters, choices=[c[0] for c in COD_CHOICES])
+        for c in (self.pickup_choice, self.delivery_choice, self.payer_choice, self.cod_choice):
+            c.SetSelection(0)
+        self.date_from = DateField(filters, allow_empty=True, size=(105, -1))
+        self.date_to = DateField(filters, allow_empty=True, size=(105, -1))
+        reset = wx.Button(filters, label="Poništi filtere")
+        reset.Bind(wx.EVT_BUTTON, lambda e: self.reset_filters())
+        self.buttons["reset"] = reset
+
+        def labeled(sizer, label, ctrl, gap=12):
+            sizer.Add(wx.StaticText(filters, label=label), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+            sizer.Add(ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, gap)
+
+        row1 = wx.BoxSizer(wx.HORIZONTAL)
+        labeled(row1, "Firma:", self.company_choice)
+        labeled(row1, "Godina:", self.year_choice)
+        labeled(row1, "Pregled:", self.view_choice)
+        row1.Add(self.search, 1, wx.ALIGN_CENTER_VERTICAL)
+        row2 = wx.BoxSizer(wx.HORIZONTAL)
+        labeled(row2, "Kurir:", self.courier_choice)
+        labeled(row2, "Preuzimanje:", self.pickup_choice)
+        labeled(row2, "Isporuka:", self.delivery_choice)
+        labeled(row2, "Plaća:", self.payer_choice)
+        labeled(row2, "Otkup:", self.cod_choice)
+        labeled(row2, "Od:", self.date_from, 6)
+        labeled(row2, "Do:", self.date_to)
+        row2.AddStretchSpacer()
+        row2.Add(reset, 0, wx.ALIGN_CENTER_VERTICAL)
+        f_sizer = wx.BoxSizer(wx.VERTICAL)
+        f_sizer.Add(row1, 0, wx.EXPAND | wx.BOTTOM, 6)
+        f_sizer.Add(row2, 0, wx.EXPAND)
+        filters.SetSizer(f_sizer)
 
         self.grid, self.table = create_shipment_grid(root)
 
         main = wx.BoxSizer(wx.VERTICAL)
         main.Add(header, 0, wx.EXPAND)
-        main.Add(bar, 0, wx.EXPAND | wx.ALL, 10)
+        main.Add(actions, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+        main.Add(filters, 0, wx.EXPAND | wx.ALL, 10)
         main.Add(self.grid, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
         root.SetSizer(main)
 
         self.status = self.CreateStatusBar(3)
         self.status.SetStatusWidths([-1, -2, -3])
+        self._build_menu()
 
-        self.company_choice.Bind(wx.EVT_CHOICE, lambda e: self.refresh())
-        self.year_choice.Bind(wx.EVT_CHOICE, lambda e: self.refresh())
+        # --- događaji ---
+        self.company_choice.Bind(wx.EVT_CHOICE, self._on_company_changed)
+        for c in (self.year_choice, self.courier_choice, self.payer_choice, self.cod_choice):
+            c.Bind(wx.EVT_CHOICE, lambda e: self.refresh())
+        for c in (self.pickup_choice, self.delivery_choice):
+            c.Bind(wx.EVT_CHOICE, lambda e: self._on_status_filter())
+        self.view_choice.Bind(wx.EVT_CHOICE, lambda e: self.apply_view(self.view_choice.GetSelection()))
         self.search.Bind(wx.EVT_TEXT, lambda e: self._search_timer.StartOnce(300))
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, self._on_search_cancel)
+        for f in (self.date_from, self.date_to):
+            f.Bind(wx.EVT_TEXT, self._on_date_filter)
         self.Bind(wx.EVT_TIMER, lambda e: self.refresh(), self._search_timer)
         self.grid.Bind(gridlib.EVT_GRID_LABEL_LEFT_CLICK, self._on_label_click)
-        btn_new.Bind(wx.EVT_BUTTON, self._on_new_shipment)
-        btn_company.Bind(wx.EVT_BUTTON, self._on_new_company)
-        btn_pdf.Bind(wx.EVT_BUTTON, self._on_pdf)
-        btn_xlsx.Bind(wx.EVT_BUTTON, self._on_xlsx)
-        btn_backup.Bind(wx.EVT_BUTTON, self._on_backup)
+        self.grid.Bind(gridlib.EVT_GRID_LABEL_RIGHT_CLICK, self._on_label_right_click)
+        self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_DCLICK, lambda e: self.on_edit(None))
+        self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_CLICK, self._on_cell_click)
+        self.grid.Bind(gridlib.EVT_GRID_CELL_RIGHT_CLICK, self._on_cell_right_click)
+        self.grid.Bind(wx.EVT_KEY_DOWN, self._on_grid_key)
 
         self.reload_choices()
+        self._restore_settings()
         self.refresh()
-        self.SetMinSize((960, 560))
+        self.SetMinSize((1040, 600))
         self.Centre()
 
-    # --- podaci ---------------------------------------------------------------
+    # --- meni ------------------------------------------------------------------
+    def _build_menu(self) -> None:
+        bar = wx.MenuBar()
+        m_file = wx.Menu()
+        self._menu(m_file, "Rezervna kopija…", self.on_backup)
+        m_file.AppendSeparator()
+        item = m_file.Append(wx.ID_EXIT, "Izlaz")
+        self.Bind(wx.EVT_MENU, lambda e: self.Close(), item)
+        m_ship = wx.Menu()
+        self._menu(m_ship, "Nova pošiljka\tCtrl+N", self.on_new_shipment)
+        self._menu(m_ship, "Izmeni pošiljku", self.on_edit)
+        self._menu(m_ship, "Kopiraj pošiljku\tCtrl+D", self.on_copy)
+        self._menu(m_ship, "Obriši pošiljku", self.on_delete)
+        m_ship.AppendSeparator()
+        self._menu(m_ship, "Kurir preuzeo", lambda e: self.set_pickup_selected(True))
+        self._menu(m_ship, "Čeka kurira", lambda e: self.set_pickup_selected(False))
+        self._menu(m_ship, "Promeni status…", self.on_status)
+        self._menu(m_ship, "Istorija statusa", self.on_history)
+        m_ship.AppendSeparator()
+        self._menu(m_ship, "Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers())
+        m_reg = wx.Menu()
+        self._menu(m_reg, "Firme…", self.on_companies)
+        self._menu(m_reg, "Primaoci…", self.on_recipients)
+        self._menu(m_reg, "Kurirske službe…", self.on_couriers)
+        m_rep = wx.Menu()
+        self._menu(m_rep, "PDF izveštaj…", lambda e: self._export("pdf"))
+        self._menu(m_rep, "Excel izvoz…", lambda e: self._export("xlsx"))
+        bar.Append(m_file, "Datoteka")
+        bar.Append(m_ship, "Pošiljke")
+        bar.Append(m_reg, "Šifarnici")
+        bar.Append(m_rep, "Izveštaji")
+        self.SetMenuBar(bar)
+
+    def _menu(self, menu: wx.Menu, label: str, handler) -> wx.MenuItem:
+        item = menu.Append(wx.ID_ANY, label)
+        self.Bind(wx.EVT_MENU, handler, item)
+        return item
+
+    # --- podešavanja -----------------------------------------------------------
+    def _restore_settings(self) -> None:
+        with self.db.session() as s:
+            active = get_setting(s, "active_company")
+            hidden = get_setting(s, "hidden_columns", "")
+        if active and active.isdigit() and int(active) in self.company_ids:
+            self.company_choice.SetSelection(self.company_ids.index(int(active)))
+        for label in filter(None, (hidden or "").split("|")):
+            idx = next((i for i, c in enumerate(COLUMNS) if c.label == label), None)
+            if idx is not None:
+                self.grid.HideCol(idx)
+
+    def _save_setting(self, key: str, value: str) -> None:
+        with self.db.session() as s:
+            set_setting(s, key, value)
+
+    def _on_company_changed(self, _event) -> None:
+        cid = self.current_company_id()
+        self._save_setting("active_company", "" if cid is None else str(cid))
+        self.refresh()
+
+    # --- filteri ---------------------------------------------------------------
     def current_filter(self) -> ShipmentFilter:
-        ci, yi = self.company_choice.GetSelection(), self.year_choice.GetSelection()
+        def pick(choice: wx.Choice, options):
+            i = choice.GetSelection()
+            return options[i][1] if 0 <= i < len(options) else None
+
+        ci = self.courier_choice.GetSelection()
         return ShipmentFilter(
-            company_id=self.company_ids[ci] if ci >= 0 else None,
-            year=self.years[yi] if yi >= 0 else None,
+            company_id=self.current_company_id(),
+            year=self.current_year(),
             search=self.search.GetValue(),
+            date_from=self._safe_date(self.date_from),
+            date_to=self._safe_date(self.date_to),
+            courier_id=self.courier_ids[ci] if 0 <= ci < len(self.courier_ids) else None,
+            picked_up=pick(self.pickup_choice, PICKUP_CHOICES),
+            delivery=pick(self.delivery_choice, DELIVERY_CHOICES),
+            postage_payer=pick(self.payer_choice, PAYER_CHOICES),
+            with_cod=pick(self.cod_choice, COD_CHOICES),
         )
+
+    @staticmethod
+    def _safe_date(field: DateField) -> date | None:
+        try:
+            return field.get_date()
+        except DateError:
+            return None
+
+    def _on_date_filter(self, event) -> None:
+        event.Skip()
+        field = event.GetEventObject()
+        try:
+            field.get_date()
+            field.SetBackgroundColour(wx.NullColour)
+            self._search_timer.StartOnce(300)
+        except DateError:
+            # Nedovršen ili pogrešan datum: filter se ne primenjuje dok se ne ispravi.
+            field.SetBackgroundColour(wx.Colour(255, 228, 228))
+        field.Refresh()
+
+    def apply_view(self, index: int) -> None:
+        """Unapred definisan pregled postavlja filtere preuzimanja i isporuke."""
+        if index >= len(PRESET_VIEWS):
+            return
+        preset = PRESET_VIEWS[index][1]
+        self.pickup_choice.SetSelection(
+            next(i for i, (_l, v) in enumerate(PICKUP_CHOICES) if v == preset.get("picked_up")))
+        self.delivery_choice.SetSelection(
+            next(i for i, (_l, v) in enumerate(DELIVERY_CHOICES) if v == preset.get("delivery")))
+        self.view_choice.SetSelection(index)
+        self.refresh()
+
+    def _on_status_filter(self) -> None:
+        flt = self.current_filter()
+        current = {k: v for k, v in (("picked_up", flt.picked_up), ("delivery", flt.delivery)) if v is not None}
+        match = next((i for i, (_n, f) in enumerate(PRESET_VIEWS) if f == current), len(PRESET_VIEWS))
+        self.view_choice.SetSelection(match)
+        self.refresh()
+
+    def reset_filters(self) -> None:
+        """Poništava sve filtere osim aktivne firme."""
+        for c in (self.courier_choice, self.pickup_choice, self.delivery_choice, self.payer_choice,
+                  self.cod_choice, self.view_choice, self.year_choice):
+            c.SetSelection(0)
+        for f in (self.date_from, self.date_to):
+            f.set_date(None)
+            f.SetBackgroundColour(wx.NullColour)
+        self.search.ChangeValue("")
+        self.refresh()
 
     def reload_choices(self, select_company_id: int | None = None) -> None:
         keep_company = select_company_id if select_company_id is not None else self.current_company_id()
         keep_year = self.current_year()
+        ci = self.courier_choice.GetSelection()
+        keep_courier = self.courier_ids[ci] if 0 <= ci < len(self.courier_ids) else None
         with self.db.session() as s:
-            companies = list_companies(s)
+            companies = list_companies(s, include_archived=True)
+            couriers = list_couriers(s, only_active=False)
             years = set(years_with_data(s)) | {date.today().year}
         self.company_ids = [None] + [c.id for c in companies]
-        self.company_choice.SetItems([ALL_COMPANIES] + [c.name for c in companies])
+        self.company_choice.SetItems(
+            [ALL_COMPANIES] + [c.name + (" (arhivirana)" if c.is_archived else "") for c in companies])
         self.company_choice.SetSelection(self.company_ids.index(keep_company) if keep_company in self.company_ids else 0)
+        self.courier_ids = [None] + [c.id for c in couriers]
+        self.courier_choice.SetItems(["Svi kuriri"] + [c.name for c in couriers])
+        self.courier_choice.SetSelection(self.courier_ids.index(keep_courier) if keep_courier in self.courier_ids else 0)
         self.years = [None] + sorted(years, reverse=True)
         self.year_choice.SetItems([ALL_YEARS] + [str(y) for y in self.years[1:]])
         self.year_choice.SetSelection(self.years.index(keep_year) if keep_year in self.years else 0)
@@ -124,12 +338,25 @@ class MainFrame(wx.Frame):
         i = self.year_choice.GetSelection()
         return self.years[i] if 0 <= i < len(self.years) else None
 
-    def refresh(self) -> None:
+    def refresh(self, select_ids: list[int] | None = None) -> None:
+        if select_ids is None:
+            select_ids = self.selected_ids()
         flt = self.current_filter()
         with self.db.session() as s:
             rows = list_rows(s, flt, self.sort_key, self.sort_desc)
             t = totals(s, flt)
         self.table.replace_rows(self.grid, rows)
+        self.grid.ClearSelection()
+        if select_ids:
+            positions = {r.id: i for i, r in enumerate(rows)}
+            first = None
+            for sid in select_ids:
+                if sid in positions:
+                    self.grid.SelectRow(positions[sid], addToSelected=True)
+                    first = positions[sid] if first is None else first
+            if first is not None:
+                self.grid.SetGridCursor(first, 0)
+                self.grid.MakeCellVisible(first, 0)
         self.status.SetStatusText(f"Pošiljaka: {t.count}", 0)
         self.status.SetStatusText(
             f"Poštarina (plaća pošiljalac): {format_amount(t.postage_sender)} RSD   ·   "
@@ -138,7 +365,169 @@ class MainFrame(wx.Frame):
         )
         self.status.SetStatusText(f"Baza: {self.db.path}", 2)
 
-    # --- događaji -------------------------------------------------------------
+    # --- izbor u tabeli --------------------------------------------------------
+    def selected_rows(self) -> list[int]:
+        rows = set(self.grid.GetSelectedRows())
+        for block in self.grid.GetSelectedRowBlocks():
+            rows.update(range(block.GetTopRow(), block.GetBottomRow() + 1))
+        if not rows and self.grid.GetNumberRows() and self.grid.GetGridCursorRow() >= 0 and self.grid.IsSelection():
+            rows.add(self.grid.GetGridCursorRow())
+        return sorted(r for r in rows if 0 <= r < len(self.table.rows))
+
+    def selected_ids(self) -> list[int]:
+        return [self.table.rows[r].id for r in self.selected_rows()]
+
+    def select_rows(self, rows: list[int]) -> None:
+        """Označava redove (koristi se i u testovima)."""
+        self.grid.ClearSelection()
+        for r in rows:
+            self.grid.SelectRow(r, addToSelected=True)
+        if rows:
+            self.grid.SetGridCursor(rows[0], 0)
+
+    def _need_selection(self, single: bool = False) -> list[int] | None:
+        ids = self.selected_ids()
+        if not ids:
+            wx.MessageBox("Označite pošiljku u tabeli.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            return None
+        if single and len(ids) > 1:
+            wx.MessageBox("Za ovu radnju označite samo jednu pošiljku.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            return None
+        return ids
+
+    # --- akcije nad pošiljkama -------------------------------------------------
+    def on_new_shipment(self, _event) -> None:
+        with self.db.session() as s:
+            has_company = bool(list_companies(s))
+        if not has_company:
+            wx.MessageBox("Prvo dodajte firmu (Šifarnici → Firme).", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            return
+        with ShipmentDialog(self, self.db, self.current_company_id()) as dlg:
+            if dlg.ShowModal() == wx.ID_OK:
+                self.after_change([dlg.saved_id])
+
+    def on_edit(self, _event) -> None:
+        ids = self._need_selection(single=True)
+        if not ids:
+            return
+        from dnevnik.services.shipments import shipment_to_input
+
+        with self.db.session() as s:
+            initial = shipment_to_input(s, ids[0])
+        with ShipmentDialog(self, self.db, self.current_company_id(), shipment_id=ids[0], initial=initial) as dlg:
+            if dlg.ShowModal() == wx.ID_OK:
+                self.after_change(ids)
+
+    def on_copy(self, _event) -> None:
+        ids = self._need_selection(single=True)
+        if not ids:
+            return
+        with self.db.session() as s:
+            initial = copy_input(s, ids[0])
+        with ShipmentDialog(self, self.db, self.current_company_id(), initial=initial) as dlg:
+            if dlg.ShowModal() == wx.ID_OK:
+                self.after_change([dlg.saved_id])
+
+    def on_delete(self, _event) -> None:
+        ids = self._need_selection()
+        if not ids:
+            return
+        if len(ids) == 1:
+            row = self.table.rows[self.selected_rows()[0]]
+            text = f"Obrisati pošiljku za „{row.recipient_name}“ od {format_date(row.sent_date)}?"
+        else:
+            text = f"Obrisati {len(ids)} označenih pošiljaka?"
+        if not confirm(self, text, "Brisanje pošiljke"):
+            return
+        self.delete(ids)
+
+    def delete(self, ids: list[int]) -> int:
+        with self.db.session() as s:
+            count = delete_shipments(s, ids)
+        self.after_change([])
+        return count
+
+    def on_status(self, _event) -> None:
+        ids = self._need_selection()
+        if not ids:
+            return
+        with StatusDialog(self, len(ids)) as dlg:
+            if dlg.ShowModal() != wx.ID_OK:
+                return
+            pickup, delivery = dlg.chosen_pickup(), dlg.chosen_delivery()
+        self.change_status(ids, pickup, delivery)
+
+    def change_status(self, ids: list[int], pickup: bool | None, delivery: DeliveryStatus | None) -> None:
+        with self.db.session() as s:
+            if pickup is not None:
+                set_picked_up(s, ids, pickup)
+            if delivery is not None:
+                set_delivery_status(s, ids, delivery)
+        self.refresh(ids)
+
+    def set_pickup_selected(self, picked_up: bool) -> None:
+        ids = self._need_selection()
+        if not ids:
+            return
+        if len(ids) > 1 and not confirm(
+            self, f"Postaviti „{PickupStatus.from_bool(picked_up).label}“ za {len(ids)} pošiljaka?"
+        ):
+            return
+        self.change_status(ids, picked_up, None)
+
+    def toggle_pickup(self, row: int) -> None:
+        """Klik na kvačicu „Preuzeto“ menja status preuzimanja jedne pošiljke (upisuje se u istoriju)."""
+        r = self.table.rows[row]
+        with self.db.session() as s:
+            set_picked_up(s, [r.id], not r.picked_up)
+        if self.current_filter().picked_up is None:
+            r.picked_up = not r.picked_up
+            self.grid.ForceRefresh()
+        else:
+            self.refresh()
+
+    def on_history(self, _event) -> None:
+        ids = self._need_selection(single=True)
+        if not ids:
+            return
+        row = self.table.rows[self.selected_rows()[0]]
+        with HistoryDialog(self, self.db, row.id, f"{row.recipient_name}, {format_date(row.sent_date)}") as dlg:
+            dlg.ShowModal()
+
+    def copy_tracking_numbers(self) -> str:
+        numbers = [self.table.rows[r].tracking_number for r in self.selected_rows()]
+        text = "\n".join(n for n in numbers if n)
+        if not text:
+            wx.MessageBox("Označene pošiljke nemaju broj pošiljke.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            return ""
+        if wx.TheClipboard.Open():
+            wx.TheClipboard.SetData(wx.TextDataObject(text))
+            wx.TheClipboard.Close()
+        self.status.SetStatusText("Broj pošiljke je kopiran." if "\n" not in text else "Brojevi su kopirani.", 0)
+        return text
+
+    def after_change(self, select_ids: list[int]) -> None:
+        self.reload_choices()
+        self.refresh(select_ids)
+
+    # --- šifarnici -------------------------------------------------------------
+    def on_companies(self, _event) -> None:
+        with CompaniesDialog(self, self.db) as dlg:
+            dlg.ShowModal()
+        self.reload_choices()
+        self.refresh()
+
+    def on_recipients(self, _event) -> None:
+        with RecipientsDialog(self, self.db) as dlg:
+            dlg.ShowModal()
+
+    def on_couriers(self, _event) -> None:
+        with CouriersDialog(self, self.db) as dlg:
+            dlg.ShowModal()
+        self.reload_choices()
+        self.refresh()
+
+    # --- tabela ----------------------------------------------------------------
     def _on_search_cancel(self, _event) -> None:
         self.search.SetValue("")
         self.refresh()
@@ -155,27 +544,79 @@ class MainFrame(wx.Frame):
         self.grid.SetSortingColumn(col, ascending=not self.sort_desc)
         self.refresh()
 
-    def _on_new_company(self, _event) -> None:
-        with CompanyDialog(self, self.db) as dlg:
-            if dlg.ShowModal() == wx.ID_OK:
-                self.reload_choices(select_company_id=dlg.created_id)
-                self.refresh()
+    def _on_label_right_click(self, event: gridlib.GridEvent) -> None:
+        """Izbor vidljivih kolona (desni klik na zaglavlje tabele)."""
+        menu = wx.Menu()
+        for idx, col in enumerate(COLUMNS):
+            if idx == 0:
+                continue
+            item = menu.AppendCheckItem(wx.ID_ANY, col.label)
+            item.Check(self.grid.IsColShown(idx))
+            self.Bind(wx.EVT_MENU, lambda e, i=idx: self.set_column_visible(i, e.IsChecked()), item)
+        self.PopupMenu(menu)
+        menu.Destroy()
 
-    def _on_new_shipment(self, _event) -> None:
-        if len(self.company_ids) <= 1:
-            wx.MessageBox("Prvo dodajte firmu (dugme „Nova firma“).", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+    def set_column_visible(self, idx: int, visible: bool) -> None:
+        if visible:
+            self.grid.ShowCol(idx)
+        else:
+            self.grid.HideCol(idx)
+        hidden = [c.label for i, c in enumerate(COLUMNS) if not self.grid.IsColShown(i)]
+        self._save_setting("hidden_columns", "|".join(hidden))
+
+    def _on_cell_click(self, event: gridlib.GridEvent) -> None:
+        if event.GetCol() == PICKED_UP_COL and 0 <= event.GetRow() < len(self.table.rows):
+            self.grid.SelectRow(event.GetRow())
+            self.toggle_pickup(event.GetRow())
             return
-        with ShipmentDialog(self, self.db, self.current_company_id()) as dlg:
-            if dlg.ShowModal() == wx.ID_OK:
-                self.reload_choices()
-                self.refresh()
+        event.Skip()
 
+    def _on_cell_right_click(self, event: gridlib.GridEvent) -> None:
+        row = event.GetRow()
+        if row not in self.selected_rows():
+            self.select_rows([row])
+        menu = wx.Menu()
+        for label, handler in (
+            ("Izmeni…", self.on_edit), ("Kopiraj pošiljku…", self.on_copy),
+            ("Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers()), (None, None),
+            ("Kurir preuzeo", lambda e: self.set_pickup_selected(True)),
+            ("Čeka kurira", lambda e: self.set_pickup_selected(False)),
+            ("Promeni status…", self.on_status), ("Istorija statusa", self.on_history), (None, None),
+            ("Obriši…", self.on_delete),
+        ):
+            if label is None:
+                menu.AppendSeparator()
+            else:
+                item = menu.Append(wx.ID_ANY, label)
+                self.Bind(wx.EVT_MENU, handler, item)
+        self.PopupMenu(menu)
+        menu.Destroy()
+
+    def _on_grid_key(self, event: wx.KeyEvent) -> None:
+        key = event.GetKeyCode()
+        if key == wx.WXK_DELETE:
+            self.on_delete(None)
+        elif key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            self.on_edit(None)
+        elif event.CmdDown() and key == ord("C"):
+            self.copy_tracking_numbers()
+        else:
+            event.Skip()
+
+    # --- izvoz i rezervna kopija -----------------------------------------------
     def _report_info(self) -> ReportInfo:
-        year = self.current_year()
+        flt = self.current_filter()
+        if flt.date_from or flt.date_to:
+            period = f"{format_date(flt.date_from) if flt.date_from else '…'} – " \
+                     f"{format_date(flt.date_to) if flt.date_to else '…'}"
+            if flt.year:
+                period = f"{flt.year}, {period}"
+        else:
+            period = str(flt.year) if flt.year else ALL_YEARS
         return ReportInfo(
             title="Pregled pošiljaka",
             company_label=self.company_choice.GetStringSelection() or ALL_COMPANIES,
-            period_label=str(year) if year else ALL_YEARS,
+            period_label=period,
         )
 
     def _ask_save_path(self, wildcard: str, default_name: str) -> Path | None:
@@ -208,13 +649,7 @@ class MainFrame(wx.Frame):
             return
         wx.MessageBox(f"Sačuvano:\n{path}", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
 
-    def _on_pdf(self, _event) -> None:
-        self._export("pdf")
-
-    def _on_xlsx(self, _event) -> None:
-        self._export("xlsx")
-
-    def _on_backup(self, _event) -> None:
+    def on_backup(self, _event) -> None:
         with wx.DirDialog(self, "Izaberite folder za rezervnu kopiju", style=wx.DD_DEFAULT_STYLE) as dlg:
             if dlg.ShowModal() != wx.ID_OK:
                 return
@@ -226,4 +661,3 @@ class MainFrame(wx.Frame):
             return
         wx.MessageBox(f"Rezervna kopija je napravljena i proverena:\n{path}", APP_NAME,
                       wx.OK | wx.ICON_INFORMATION, self)
-

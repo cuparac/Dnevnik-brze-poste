@@ -1,0 +1,171 @@
+"""Baza primalaca: automatsko čuvanje pri unosu pošiljke, predlozi dok se kuca, izmena."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from dnevnik.db.models import Recipient, RecipientKind, Shipment
+from dnevnik.services import ValidationError
+
+
+@dataclass
+class RecipientInput:
+    name: str
+    kind: RecipientKind = RecipientKind.PERSON
+    pib: str = ""
+    registration_number: str = ""
+    phone: str = ""
+    phone2: str = ""
+    address: str = ""
+    city: str = ""
+    note: str = ""
+
+
+def _clean(value: str | None) -> str | None:
+    value = (value or "").strip()
+    return value or None
+
+
+def phone_digits(text: str | None) -> str:
+    return "".join(ch for ch in (text or "") if ch.isdigit())
+
+
+def _sql_digits(column):
+    """Telefon bez razmaka, crtica, kosih crta i zagrada (za poređenje i pretragu)."""
+    expr = column
+    for ch in (" ", "-", "/", "(", ")", "+", "."):
+        expr = func.replace(expr, ch, "")
+    return expr
+
+
+def _fields(data: RecipientInput) -> dict:
+    errors = []
+    if not (data.name or "").strip():
+        errors.append("Ime i prezime / naziv primaoca je obavezno.")
+    pib = (data.pib or "").strip()
+    if pib and not (pib.isdigit() and len(pib) == 9):
+        errors.append("PIB primaoca mora imati tačno 9 cifara.")
+    mb = (data.registration_number or "").strip()
+    if mb and not (mb.isdigit() and len(mb) == 8):
+        errors.append("Matični broj primaoca mora imati tačno 8 cifara.")
+    if errors:
+        raise ValidationError(errors)
+    return dict(
+        name=data.name.strip(), kind=RecipientKind(data.kind).value, pib=_clean(pib),
+        registration_number=_clean(mb), phone=_clean(data.phone), phone2=_clean(data.phone2),
+        address=_clean(data.address), city=_clean(data.city), note=_clean(data.note),
+    )
+
+
+def create_recipient(session: Session, data: RecipientInput, commit: bool = True) -> Recipient:
+    recipient = Recipient(**_fields(data))
+    session.add(recipient)
+    if commit:
+        session.commit()
+    else:
+        session.flush()
+    return recipient
+
+
+def update_recipient(session: Session, recipient_id: int, data: RecipientInput) -> Recipient:
+    recipient = session.get(Recipient, recipient_id)
+    if recipient is None:
+        raise ValidationError(["Primalac ne postoji."])
+    for key, value in _fields(data).items():
+        setattr(recipient, key, value)
+    session.commit()
+    return recipient
+
+
+def recipient_to_input(r: Recipient) -> RecipientInput:
+    return RecipientInput(
+        name=r.name, kind=RecipientKind(r.kind), pib=r.pib or "", registration_number=r.registration_number or "",
+        phone=r.phone or "", phone2=r.phone2 or "", address=r.address or "", city=r.city or "", note=r.note or "",
+    )
+
+
+def search_recipients(session: Session, text: str = "", limit: int | None = 20) -> list[Recipient]:
+    """Pretraga po imenu/nazivu, telefonu (oba broja, bez obzira na razmake) i PIB-u."""
+    stmt = select(Recipient)
+    text = (text or "").strip()
+    if text:
+        conditions = [Recipient.name.ilike(f"%{text}%"), Recipient.pib.ilike(f"%{text}%")]
+        digits = phone_digits(text)
+        if len(digits) >= 3:
+            conditions += [
+                _sql_digits(Recipient.phone).like(f"%{digits}%"),
+                _sql_digits(Recipient.phone2).like(f"%{digits}%"),
+            ]
+        stmt = stmt.where(or_(*conditions))
+        # Prvo oni čije ime počinje ukucanim tekstom.
+        stmt = stmt.order_by(Recipient.name.ilike(f"{text}%").desc(), Recipient.name, Recipient.id)
+    else:
+        stmt = stmt.order_by(Recipient.name, Recipient.id)
+    if limit:
+        stmt = stmt.limit(limit)
+    return list(session.scalars(stmt))
+
+
+def recipient_label(r: Recipient) -> str:
+    """Tekst predloga: ime, telefon, mesto."""
+    extra = [x for x in (r.phone, r.city) if x]
+    return r.name + (f" — {', '.join(extra)}" if extra else "")
+
+
+def recipient_addresses(session: Session, recipient_id: int) -> list[tuple[str, str]]:
+    """Sve poznate adrese primaoca: glavna adresa i adrese iz ranijih pošiljaka (najnovije prvo)."""
+    result: list[tuple[str, str]] = []
+    recipient = session.get(Recipient, recipient_id)
+    if recipient is not None and recipient.address:
+        result.append((recipient.address, recipient.city or ""))
+    stmt = (
+        select(Shipment.address, Shipment.city, func.max(Shipment.id).label("last"))
+        .where(Shipment.recipient_id == recipient_id, Shipment.address.is_not(None), Shipment.is_deleted.is_(False))
+        .group_by(Shipment.address, Shipment.city)
+        .order_by(func.max(Shipment.id).desc())
+    )
+    for address, city, _last in session.execute(stmt):
+        pair = (address, city or "")
+        if pair not in result:
+            result.append(pair)
+    return result
+
+
+def resolve_recipient(
+    session: Session, recipient_id: int | None, name: str, phone: str, kind: RecipientKind, address: str, city: str
+) -> Recipient:
+    """Primalac za pošiljku.
+
+    - Izabran iz predloga (recipient_id): koristi se taj; prazna polja primaoca se dopune iz pošiljke.
+    - Nije izabran: traži se primalac sa istim imenom I istim telefonom; ako ga nema, pravi se novi.
+      Isto ime sa drugim (ili bez) telefona se NE spaja automatski.
+    """
+    recipient = session.get(Recipient, recipient_id) if recipient_id else None
+    if recipient is not None and recipient.name.strip().lower() != name.strip().lower():
+        recipient = None  # korisnik je posle izbora promenio ime: to je drugi primalac
+    digits = phone_digits(phone)
+    if recipient is None and digits:
+        recipient = session.scalars(
+            select(Recipient).where(
+                func.lower(Recipient.name) == name.strip().lower(),
+                or_(_sql_digits(Recipient.phone) == digits, _sql_digits(Recipient.phone2) == digits),
+            ).order_by(Recipient.id)
+        ).first()
+    if recipient is None:
+        return create_recipient(
+            session,
+            RecipientInput(name=name, kind=kind, phone=phone, address=address, city=city),
+            commit=False,
+        )
+    if not recipient.phone and phone.strip():
+        recipient.phone = phone.strip()
+    elif phone.strip() and digits not in (phone_digits(recipient.phone), phone_digits(recipient.phone2)):
+        if not recipient.phone2:
+            recipient.phone2 = phone.strip()
+    if not recipient.address and address.strip():
+        recipient.address = address.strip()
+        recipient.city = city.strip() or recipient.city
+    return recipient

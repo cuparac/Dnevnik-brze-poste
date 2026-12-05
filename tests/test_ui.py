@@ -1,12 +1,31 @@
 """Provera glavnog prozora i formi (zahteva grafičko okruženje)."""
 
+from datetime import date
+
 import pytest
 
 wx = pytest.importorskip("wx")
 
-from dnevnik.ui import dialogs  # noqa: E402
-from dnevnik.ui.dialogs import CompanyDialog, ShipmentDialog  # noqa: E402
+from dnevnik.db.models import DeliveryStatus, Shipment  # noqa: E402
+from dnevnik.services.recipients import RecipientInput, create_recipient  # noqa: E402
+from dnevnik.services.settings import get_setting  # noqa: E402
+from dnevnik.services.shipments import status_history  # noqa: E402
+from dnevnik.ui import dialogs, main_window  # noqa: E402
+from dnevnik.ui.dialogs import CompanyDialog, CourierDialog, RecipientDialog, ShipmentDialog  # noqa: E402
 from dnevnik.ui.main_window import MainFrame  # noqa: E402
+from dnevnik.ui.registers import (  # noqa: E402
+    CompaniesDialog,
+    CouriersDialog,
+    HistoryDialog,
+    RecipientsDialog,
+    RecipientShipmentsDialog,
+)
+from dnevnik.ui.shipment_table import COLUMNS  # noqa: E402
+from dnevnik.ui.widgets import CalendarDialog, DateField  # noqa: E402
+
+
+def col(key):
+    return [c.key for c in COLUMNS].index(key)
 
 
 @pytest.fixture(scope="module")
@@ -27,6 +46,16 @@ def frame(app, db):
     f.Destroy()
 
 
+@pytest.fixture
+def no_dialogs(monkeypatch):
+    """Poruke i potvrde se ne prikazuju; potvrde vraćaju „Da“, a greške se pamte."""
+    shown = []
+    monkeypatch.setattr(dialogs, "show_errors", lambda parent, errors: shown.append(errors))
+    monkeypatch.setattr(main_window, "confirm", lambda *a, **k: True)
+    monkeypatch.setattr(wx, "MessageBox", lambda *a, **k: wx.OK)
+    return shown
+
+
 def _add_company(frame, db, name):
     dlg = CompanyDialog(frame, db)
     dlg.name.SetValue(name)
@@ -39,18 +68,20 @@ def _add_company(frame, db, name):
     return created
 
 
-def _add_shipment(frame, db, recipient, postage="350,00"):
+def _add_shipment(frame, db, recipient, postage="350,00", tracking="12345678", **fields):
     dlg = ShipmentDialog(frame, db, frame.current_company_id())
     dlg.recipient.SetValue(recipient)
     dlg.postage.SetValue(postage)
     dlg.cod.SetValue("1.000,00")
-    dlg.tracking.SetValue("688 001/12345678")
+    dlg.tracking.SetValue(tracking)  # City Express: početak 688001 je izabran, kuca se ostatak
+    for name, value in fields.items():
+        getattr(dlg, name).SetValue(value)
     saved = dlg.save()
+    saved_id = dlg.saved_id
     dlg.Destroy()
     if saved:
-        frame.reload_choices()
-        frame.refresh()
-    return saved
+        frame.after_change([saved_id])
+    return saved_id if saved else None
 
 
 def test_main_window_starts_empty(frame):
@@ -62,23 +93,23 @@ def test_main_window_starts_empty(frame):
 def test_add_company_and_shipment_through_forms(frame, db):
     _add_company(frame, db, "Firma Šabac")
     assert frame.company_choice.GetStringSelection() == "Firma Šabac"
-    assert _add_shipment(frame, db, "Đura Jakšić")
+    assert _add_shipment(frame, db, "Đura Jakšić", address="Glavna 1", city="Šabac")
     assert frame.grid.GetNumberRows() == 1
-    assert frame.grid.GetCellValue(0, 5) == "Đura Jakšić"
-    assert frame.grid.GetCellValue(0, 9) == "350,00"
+    assert frame.grid.GetCellValue(0, col("recipient_name")) == "Đura Jakšić"
+    assert frame.grid.GetCellValue(0, col("postage")) == "350,00"
+    assert frame.grid.GetCellValue(0, col("tracking_number")) == "688 001/12345678"
+    assert frame.grid.GetCellValue(0, col("city")) == "Šabac"
     assert "Pošiljaka: 1" in frame.status.GetStatusText(0)
 
 
-def test_validation_shows_errors_and_saves_nothing(frame, db, monkeypatch):
-    shown = []
-    monkeypatch.setattr(dialogs, "show_errors", lambda parent, errors: shown.append(errors))
+def test_validation_shows_errors_and_saves_nothing(frame, db, no_dialogs):
     _add_company(frame, db, "Firma X")
     assert not _add_shipment(frame, db, "", postage="")
-    assert shown and "Primalac je obavezan." in shown[0]
+    assert no_dialogs and "Primalac je obavezan." in no_dialogs[0]
     assert frame.grid.GetNumberRows() == 0
 
 
-def test_switching_company_refreshes_table(frame, db):
+def test_switching_company_refreshes_table_and_is_remembered(frame, db):
     a = _add_company(frame, db, "Firma A")
     _add_shipment(frame, db, "Primalac A")
     _add_company(frame, db, "Firma B")
@@ -86,8 +117,14 @@ def test_switching_company_refreshes_table(frame, db):
     _add_shipment(frame, db, "Primalac B2")
 
     frame.company_choice.SetSelection(frame.company_ids.index(a))
-    frame.refresh()
+    frame._on_company_changed(None)
     assert frame.grid.GetNumberRows() == 1
+    with db.session() as s:
+        assert get_setting(s, "active_company") == str(a)
+    # Novi prozor (novo pokretanje) otvara poslednju aktivnu firmu.
+    second = MainFrame(db)
+    assert second.current_company_id() == a
+    second.Destroy()
     frame.company_choice.SetSelection(0)  # Sve firme
     frame.refresh()
     assert frame.grid.GetNumberRows() == 3
@@ -100,12 +137,13 @@ def test_sort_by_column_click(frame, db):
 
     class FakeEvent:
         def GetCol(self):
-            return 5  # Primalac
+            return col("recipient_name")
 
+    c = col("recipient_name")
     frame._on_label_click(FakeEvent())
-    assert [frame.grid.GetCellValue(r, 5) for r in range(3)] == ["Ana", "Bojan", "Ceca"]
+    assert [frame.grid.GetCellValue(r, c) for r in range(3)] == ["Ana", "Bojan", "Ceca"]
     frame._on_label_click(FakeEvent())
-    assert [frame.grid.GetCellValue(r, 5) for r in range(3)] == ["Ceca", "Bojan", "Ana"]
+    assert [frame.grid.GetCellValue(r, c) for r in range(3)] == ["Ceca", "Bojan", "Ana"]
 
 
 def test_app_configuration_used_at_startup(app):
@@ -116,9 +154,8 @@ def test_app_configuration_used_at_startup(app):
     assert app.locale.IsOk()
 
 
+# --- datum ---------------------------------------------------------------------
 def test_date_field_is_day_month_year(frame, db):
-    from datetime import date
-
     _add_company(frame, db, "Firma D")
     dlg = ShipmentDialog(frame, db, frame.current_company_id())
     assert dlg.sent.GetValue() == date.today().strftime("%d.%m.%Y.")
@@ -127,27 +164,43 @@ def test_date_field_is_day_month_year(frame, db):
     dlg.postage.SetValue("100")
     assert dlg.save()
     dlg.Destroy()
-    frame.reload_choices()
-    frame.refresh()
-    from dnevnik.ui.shipment_table import COLUMNS
-
-    col = [c.key for c in COLUMNS].index("sent_date")
-    assert frame.grid.GetCellValue(0, col) == "03.04.2026."
+    frame.after_change([])
+    assert frame.grid.GetCellValue(0, col("sent_date")) == "03.04.2026."
 
 
-def test_invalid_date_is_rejected(frame, db, monkeypatch):
+def test_date_field_adds_dots_automatically(app):
+    f = wx.Frame(None)
+    field = DateField(f)
+    field.type_text("05122026")
+    assert field.GetValue() == "05.12.2026."
+    assert field.get_date() == date(2026, 12, 5)
+    field.set_date(None)
+    field.type_text("5.3.")  # korisnik sam kuca tačke: ostaje kako je ukucao
+    assert field.GetValue() == "5.3."
+    field.set_date(None)
+    field.type_text("0503")
+    assert field.GetValue() == "05.03."
+    f.Destroy()
+
+
+def test_invalid_date_is_rejected(frame, db, no_dialogs):
     _add_company(frame, db, "Firma E")
-    shown = []
-    monkeypatch.setattr(dialogs, "show_errors", lambda parent, errors: shown.extend(errors))
     dlg = ShipmentDialog(frame, db, frame.current_company_id())
     dlg.sent.SetValue("31.02.2026")
     dlg.recipient.SetValue("X")
     dlg.postage.SetValue("100")
     assert not dlg.save()
     dlg.Destroy()
-    assert any("ne postoji" in e for e in shown)
+    assert any("ne postoji" in e for errors in no_dialogs for e in errors)
 
 
+def test_calendar_dialog_starts_on_current_date(frame):
+    dlg = CalendarDialog(frame, date(2026, 3, 7))
+    assert dlg.pick() == date(2026, 3, 7)
+    dlg.Destroy()
+
+
+# --- broj pošiljke ---------------------------------------------------------------
 def test_city_express_prefix_choice(frame, db):
     _add_company(frame, db, "Firma F")
     dlg = ShipmentDialog(frame, db, frame.current_company_id())
@@ -156,11 +209,12 @@ def test_city_express_prefix_choice(frame, db):
     dlg._update_prefixes()
     assert dlg.prefix.IsShown()
     assert [dlg.prefix.GetString(i) for i in range(dlg.prefix.GetCount())] == ["688001", "688002", "688005"]
+    assert "8 cifara" in dlg.tracking.GetHint()
     dlg.prefix.SetSelection(2)
-    dlg.tracking.SetValue("123 456")
-    assert dlg.tracking_number() == "688005123456"
-    dlg.tracking.SetValue("688002999")  # ceo broj ukucan: početak se ne dodaje dvaput
-    assert dlg.tracking_number() == "688002999"
+    dlg.tracking.SetValue("1234 5678")
+    assert dlg.tracking_number() == "68800512345678"
+    dlg.tracking.SetValue("688 002/99998888")  # ceo broj ukucan: početak se ne dodaje dvaput
+    assert dlg.tracking_number() == "68800299998888"
     dlg.courier.SetSelection(names.index("BEX"))
     dlg._update_prefixes()
     assert not dlg.prefix.IsShown()
@@ -169,11 +223,214 @@ def test_city_express_prefix_choice(frame, db):
     dlg.Destroy()
 
 
-def test_calendar_dialog_starts_on_current_date(frame):
-    from datetime import date
-
-    from dnevnik.ui.dialogs import CalendarDialog
-
-    dlg = CalendarDialog(frame, date(2026, 3, 7))
-    assert dlg.pick() == date(2026, 3, 7)
+# --- primaoci i predlozi -------------------------------------------------------
+def test_recipient_suggestions_fill_form(frame, db):
+    _add_company(frame, db, "Firma P")
+    with db.session() as s:
+        r = create_recipient(s, RecipientInput(name="Milica Milić", phone="064 555 444", address="Kralja Petra 3",
+                                               city="Valjevo"))
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    dlg.recipient.SetFocus()
+    dlg.recipient.SetValue("mili")
+    assert dlg.suggestions.is_shown()
+    assert dlg.suggestions.listbox.GetString(0).startswith("Milica Milić")
+    assert dlg.handle_special_key(wx.WXK_DOWN, dlg.recipient)
+    assert dlg.handle_special_key(wx.WXK_RETURN, dlg.recipient)
+    assert not dlg.suggestions.is_shown()
+    assert (dlg.recipient.GetValue(), dlg.phone.GetValue(), dlg.address.GetValue(), dlg.city.GetValue()) == (
+        "Milica Milić", "064 555 444", "Kralja Petra 3", "Valjevo")
+    assert dlg.recipient_id == r.id
+    dlg.postage.SetValue("200")
+    dlg.tracking.SetValue("11112222")
+    assert dlg.save()
+    with db.session() as s:
+        assert s.get(Shipment, dlg.saved_id).recipient_id == r.id
     dlg.Destroy()
+
+
+def test_unsaved_form_asks_before_closing(frame, db, monkeypatch):
+    _add_company(frame, db, "Firma U")
+    asked = []
+    monkeypatch.setattr(dialogs, "confirm", lambda *a, **k: asked.append(a[1]) or False)
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    assert not dlg.is_dirty()
+    assert dlg.cancel()  # bez izmena: zatvara se bez pitanja
+    assert asked == []
+    dlg.recipient.SetValue("Nešto")
+    assert dlg.is_dirty()
+    assert not dlg.cancel()  # korisnik je odgovorio „Ne“: forma ostaje otvorena
+    assert asked and "nisu sačuvani" in asked[0]
+    dlg.Destroy()
+
+
+# --- izmena, kopiranje, brisanje, statusi -------------------------------------
+def test_edit_copy_delete_through_main_window(frame, db, no_dialogs):
+    _add_company(frame, db, "Firma I")
+    sid = _add_shipment(frame, db, "Original", article="Knjiga", address="Ulica 5", city="Niš")
+    frame.refresh([sid])
+    assert frame.selected_ids() == [sid]
+
+    from dnevnik.services.shipments import copy_input, shipment_to_input
+
+    with db.session() as s:
+        initial = shipment_to_input(s, sid)
+    dlg = ShipmentDialog(frame, db, None, shipment_id=sid, initial=initial)
+    assert dlg.GetTitle() == "Izmena pošiljke"
+    assert dlg.prefix.GetStringSelection() == "688001" and dlg.tracking.GetValue() == "12345678"
+    assert (dlg.article.GetValue(), dlg.address.GetValue(), dlg.city.GetValue()) == ("Knjiga", "Ulica 5", "Niš")
+    dlg.article.SetValue("Dve knjige")
+    dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
+    assert dlg.save()
+    dlg.Destroy()
+    frame.after_change([sid])
+    assert frame.grid.GetCellValue(0, col("article")) == "Dve knjige"
+    assert frame.grid.GetCellValue(0, col("delivery_status")) == "Isporučena"
+
+    with db.session() as s:
+        copy = copy_input(s, sid)
+    dlg = ShipmentDialog(frame, db, None, initial=copy)
+    assert dlg.GetTitle() == "Nova pošiljka (kopija)"
+    assert dlg.tracking.GetValue() == "" and dlg.recipient.GetValue() == "Original"
+    dlg.tracking.SetValue("87654321")
+    assert dlg.save()
+    copy_id = dlg.saved_id
+    dlg.Destroy()
+    frame.after_change([copy_id])
+    assert frame.grid.GetNumberRows() == 2
+
+    frame.select_rows([0, 1])
+    assert sorted(frame.selected_ids()) == sorted([sid, copy_id])
+    frame.on_delete(None)  # potvrda je u testu uvek „Da“
+    assert frame.grid.GetNumberRows() == 0
+    with db.session() as s:
+        assert s.get(Shipment, sid).is_deleted
+
+
+def test_pickup_checkbox_and_group_status(frame, db, no_dialogs):
+    _add_company(frame, db, "Firma K")
+    a = _add_shipment(frame, db, "Prvi")
+    b = _add_shipment(frame, db, "Drugi", tracking="22223333")
+    frame.refresh([])
+    row_a = [r.id for r in frame.table.rows].index(a)
+    assert frame.grid.GetCellValue(row_a, col("picked_up")) == ""
+    frame.toggle_pickup(row_a)
+    assert frame.grid.GetCellValue(row_a, col("picked_up")) == "1"
+    frame.change_status([a, b], None, DeliveryStatus.PROBLEM)
+    assert {frame.grid.GetCellValue(r, col("delivery_status")) for r in range(2)} == {"Problem sa isporukom"}
+    with db.session() as s:
+        assert len(status_history(s, a)) == 2
+        assert len(status_history(s, b)) == 1
+    dlg = HistoryDialog(frame, db, a, "Prvi")
+    assert dlg.count == 2 and dlg.list.GetItemText(0, 1) == "Isporuka"
+    dlg.Destroy()
+
+    frame.pickup_choice.SetSelection(1)  # Čeka kurira
+    frame._on_status_filter()
+    assert [r.id for r in frame.table.rows] == [b]
+    assert frame.view_choice.GetStringSelection() == "Čekaju preuzimanje"
+    frame.reset_filters()
+    assert frame.grid.GetNumberRows() == 2
+
+
+def test_filters_and_preset_views(frame, db):
+    _add_company(frame, db, "Firma V")
+    first = _add_shipment(frame, db, "Prvi")
+    second = _add_shipment(frame, db, "Drugi", tracking="33334444")
+    from dnevnik.services.shipments import set_delivery_status
+
+    with db.session() as s:
+        set_delivery_status(s, [first], DeliveryStatus.DELIVERED)
+    frame.apply_view(3)  # Nisu isporučene
+    assert [r.id for r in frame.table.rows] == [second]
+    frame.apply_view(0)
+    assert frame.grid.GetNumberRows() == 2
+    frame.date_from.SetValue("01.01.2000.")
+    frame.date_to.SetValue(date.today().strftime("%d.%m.%Y."))
+    frame.refresh()
+    assert frame.grid.GetNumberRows() == 2
+    frame.date_from.SetValue("01.01.2999.")
+    frame.refresh()
+    assert frame.grid.GetNumberRows() == 0
+    frame.reset_filters()
+    frame.courier_choice.SetSelection(frame.courier_choice.FindString("BEX"))
+    frame.refresh()
+    assert frame.grid.GetNumberRows() == 0
+
+
+def test_column_visibility_is_saved(frame, db):
+    idx = col("note")
+    frame.set_column_visible(idx, False)
+    assert not frame.grid.IsColShown(idx)
+    second = MainFrame(db)
+    assert not second.grid.IsColShown(idx)
+    second.set_column_visible(idx, True)
+    second.Destroy()
+    third = MainFrame(db)
+    assert third.grid.IsColShown(idx)
+    third.Destroy()
+
+
+def test_copy_tracking_number(frame, db, no_dialogs):
+    _add_company(frame, db, "Firma C")
+    sid = _add_shipment(frame, db, "Kopija broja")
+    frame.refresh([sid])
+    assert frame.copy_tracking_numbers() == "688 001/12345678"
+
+
+# --- šifarnici -------------------------------------------------------------------
+def test_companies_dialog_edit_and_archive(frame, db, monkeypatch):
+    cid = _add_company(frame, db, "Firma Arhiva")
+    dlg = CompaniesDialog(frame, db)
+    assert dlg.list.GetItemCount() == 1
+    dlg.select_id(cid)
+    assert dlg.archive_button.GetLabel() == "Arhiviraj"
+    dlg.set_archived(cid, True)
+    assert dlg.list.GetItemText(0, 4) == "Arhivirana"
+    assert dlg.archive_button.GetLabel() == "Vrati iz arhive"
+    dlg.Destroy()
+    frame.reload_choices()
+    assert "Firma Arhiva (arhivirana)" in frame.company_choice.GetItems()
+    edit = CompanyDialog(frame, db, cid)
+    assert edit.name.GetValue() == "Firma Arhiva"
+    edit.city.SetValue("Kragujevac")
+    assert edit.save()
+    edit.Destroy()
+
+
+def test_couriers_dialog_and_new_format(frame, db, no_dialogs):
+    dlg = CourierDialog(frame, db)
+    dlg.name.SetValue("Moj Kurir")
+    dlg.prefixes.SetValue("55")
+    dlg.number_format.SetValue("##-######")
+    assert dlg.save()
+    new_id = dlg.courier_id
+    dlg.Destroy()
+    lst = CouriersDialog(frame, db)
+    assert "Moj Kurir" in [lst.list.GetItemText(i) for i in range(lst.list.GetItemCount())]
+    lst.Destroy()
+    edit = CourierDialog(frame, db, new_id)
+    assert (edit.prefixes.GetValue(), edit.number_format.GetValue()) == ("55", "##-######")
+    edit.number_format.SetValue("abc")
+    assert not edit.save()
+    edit.Destroy()
+    assert no_dialogs
+
+
+def test_recipients_dialog_search_and_history(frame, db):
+    _add_company(frame, db, "Firma R")
+    _add_shipment(frame, db, "Zoran Zorić", phone="061 222 333")
+    dlg = RecipientDialog(frame, db)
+    dlg.name.SetValue("Ivana Ivić")
+    dlg.phone.SetValue("062 111 000")
+    assert dlg.save()
+    dlg.Destroy()
+    lst = RecipientsDialog(frame, db)
+    assert lst.list.GetItemCount() == 2
+    lst.search.SetValue("zor")
+    lst.reload()
+    assert lst.list.GetItemCount() == 1 and lst.list.GetItemText(0) == "Zoran Zorić"
+    rid = lst.ids[0]
+    lst.Destroy()
+    hist = RecipientShipmentsDialog(frame, db, rid, "Zoran Zorić")
+    assert hist.count == 1
+    hist.Destroy()
