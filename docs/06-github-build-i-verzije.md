@@ -6,18 +6,19 @@ Workflow: `.github/workflows/build.yml` (GitHub Actions).
 
 | Događaj | Šta radi |
 |---|---|
-| Push na `main` (ili ručno: *Actions → Build → Run workflow*) | Testovi i build za Windows x86, Windows x64, macOS arm64 i macOS Intel; dijagnostika zapakovanog programa. Fajlovi su u *Actions → izabrani build → Artifacts* (vidljivi prijavljenim korisnicima GitHub-a, čuvaju se 90 dana). |
+| Push na `main` (ili ručno: *Actions → Build → Run workflow*) | Testovi i build za Windows x86, Windows x64, Windows ARM64, macOS arm64 i macOS Intel; dijagnostika zapakovanog programa. Fajlovi su u *Actions → izabrani build → Artifacts* (vidljivi prijavljenim korisnicima GitHub-a, čuvaju se 90 dana). |
 | Tag `v0.x.y` | Isto, pa pravi **GitHub Release** označen kao *pre-release*, sa programima (javno dostupni na stranici *Releases*). |
 
 ## Šta se pravi
 
 - `DnevnikBrzePoste-<verzija>-windows-x86.exe` — Windows 32-bit (radi i na 64-bit); **jedan portable fajl, bez instalacije**
 - `DnevnikBrzePoste-<verzija>-windows-x64.exe` — Windows 64-bit; portable
+- `DnevnikBrzePoste-<verzija>-windows-arm64.exe` — Windows na ARM procesoru (gradi se na GitHub-ovom ARM64 Windows-u); portable
 - `pokreni-dijagnostiku.bat` — tehnička provera (staviti u isti folder kao `.exe`)
 - `DnevnikBrzePoste-<verzija>-macos-arm64.zip`, `...-macos-x64.zip`
 - `dijagnostika-*.txt` — rezultat tehničke provere na GitHub-ovim mašinama
 
-Windows build koristi iste skripte kao ručni build (`packaging/build_windows_x86.bat`, `build_windows_x64.bat`).
+Windows build koristi iste skripte kao ručni build (`packaging/build_windows_x86.bat`, `build_windows_x64.bat`, `build_windows_arm64.bat`).
 
 ## Pravila za verzije
 

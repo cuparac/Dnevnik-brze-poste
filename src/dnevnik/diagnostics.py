@@ -12,6 +12,7 @@ import os
 import platform
 import sqlite3
 import struct
+import sysconfig
 import sys
 import time
 import traceback
@@ -83,6 +84,8 @@ def _cpu_features() -> str:
     """Skup instrukcija procesora (Windows); bitno za starije procesore bez SSE4.2."""
     if sys.platform != "win32":
         return "nije dostupno na ovom sistemu"
+    if sysconfig.get_platform() == "win-arm64":
+        return "ARM64 procesor (SSE/AVX se odnose samo na x86 procesore)"
     try:
         present = ctypes.windll.kernel32.IsProcessorFeaturePresent
         names = [("SSE2", 10), ("SSE3", 13), ("SSE4.1", 37), ("SSE4.2", 38), ("AVX", 39), ("AVX2", 40)]
@@ -116,7 +119,8 @@ def _system_info(report: Report) -> None:
     report.info(f"Procesor (machine): {platform.machine()}")
     report.info(f"Procesor (mogućnosti): {_cpu_features()}")
     report.info(f"Python: {sys.version.split()[0]}, proces je {struct.calcsize('P') * 8}-bitni")
-    report.info(f"Zapakovano (PyInstaller): {'da' if getattr(sys, 'frozen', False) else 'ne'}")
+    report.info(f"Zapakovano (PyInstaller): {'da' if getattr(sys, 'frozen', False) else 'ne'} | "
+                f"program za: {sysconfig.get_platform()}")
     # Biblioteke tek posle podataka o sistemu: ako neka padne pri učitavanju, podaci o sistemu ostaju u izveštaju.
     import openpyxl
     import reportlab

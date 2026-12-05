@@ -1,5 +1,5 @@
 # Build Dnevnika brze pošte na GitHub-u.
-# - Svaki push na main (i ručno pokretanje): testovi + build za Windows x86/x64 i macOS arm64/x64,
+# - Svaki push na main (i ručno pokretanje): testovi + build za Windows x86/x64/ARM64 i macOS arm64/x64,
 #   dijagnostika zapakovanog programa; fajlovi su dostupni kao "artifacts" u Actions.
 # - Tag v0.x.y: isto + GitHub Release označen kao pre-release (v0 = verzije pre 1.0).
 #
@@ -44,8 +44,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86, x64]
-    runs-on: windows-2025
+        include:
+          - arch: x86
+            runner: windows-2025
+          - arch: x64
+            runner: windows-2025
+          - arch: arm64  # Windows na ARM procesorima (npr. Snapdragon); gradi se i testira na pravom ARM64 Windows-u
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -164,6 +170,7 @@ jobs:
           |---|---|
           | `DnevnikBrzePoste-*-windows-x86.exe` | Windows 32-bit (radi i na 64-bit) — portable, bez instalacije |
           | `DnevnikBrzePoste-*-windows-x64.exe` | Windows 64-bit — portable, bez instalacije |
+          | `DnevnikBrzePoste-*-windows-arm64.exe` | Windows na ARM procesoru (npr. Snapdragon) — portable, bez instalacije |
           | `pokreni-dijagnostiku.bat` | tehnička provera: staviti u isti folder kao `.exe` i pokrenuti dvoklikom |
           | `*-macos-arm64.zip` / `*-macos-x64.zip` | macOS Apple Silicon / Intel |
           | `dijagnostika-*.txt` | rezultat tehničke provere na GitHub-ovim mašinama |

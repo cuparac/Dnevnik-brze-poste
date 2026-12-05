@@ -76,3 +76,22 @@ def test_system_info_kept_when_library_fails(tmp_path, monkeypatch):
         diagnostics._system_info(report)
     text = "\\n".join(report.lines)
     assert "Python:" in text and "Procesor (mogućnosti):" in text
+
+
+def test_cpu_features_on_windows_arm64(monkeypatch):
+    """Na Windows ARM64 nema SSE/AVX provere (to su x86 instrukcije)."""
+    import sysconfig
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sysconfig, "get_platform", lambda: "win-arm64")
+    assert diagnostics._cpu_features().startswith("ARM64")
+
+
+def test_arm64_build_script_matches_other_windows_scripts():
+    script = (ROOT / "packaging" / "build_windows_arm64.bat").read_bytes()
+    assert b"\r\n" in script  # Windows kraj reda, kao ostale .bat skripte
+    text = script.decode("ascii")
+    assert "sysconfig.get_platform()=='win-arm64'" in text
+    assert "build\\dist-win-arm64" in text and "packaging\\DnevnikBrzePoste.spec" in text
+    workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+    assert "runner: windows-11-arm" in workflow and "arch: arm64" in workflow

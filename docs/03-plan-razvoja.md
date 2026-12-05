@@ -52,5 +52,13 @@ Okvir za adaptere; adapteri samo za zvanično dokumentovane integracije; ručna 
 | 3b Provera statusa kod kurira na zahtev, pošiljku po pošiljku (bez API-ja) | ✅ (v0.3.0, ispravka v0.3.1) |
 | 3c–3e Adapteri (Pošta, BEX, ostali) | nisu rađeni — vlasnik: bez API-ja (moguće kasnije uz zvanični pristup) |
 
-## FAZA 4 — Završetak (čeka odobrenje vlasnika)
+## FAZA 4 — Završetak (odobrena 2026-12-06; plan — `10-faza-4.md`)
 Završno testiranje na svim platformama, portable programi (Windows .exe, macOS .app), korisničko uputstvo, priprema za GitHub, verzija 1.0.
+
+| Deo | Stanje |
+|---|---|
+| 4a Windows ARM64 (zahtev vlasnika) | urađeno lokalno, čeka GitHub build |
+| 4b Korisničko uputstvo, meni Pomoć | predlog |
+| 4c Priprema za GitHub (README, build uputstvo, provera ličnih podataka) | predlog |
+| 4d Završno testiranje | predlog |
+| 4e Verzija 1.0 | predlog |

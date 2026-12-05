@@ -10,7 +10,8 @@ Jednostavna, stabilna desktop aplikacija za **jednog korisnika na jednom računa
 
 1. **Windows 10 32-bit — primarna i obavezna** (Windows 11 ne postoji u 32-bitnoj verziji).
 2. Windows 10/11 64-bit.
-3. macOS Intel i Apple Silicon.
+3. Windows na ARM procesoru (ARM64) — dodato u FAZI 4 na zahtev vlasnika.
+4. macOS Intel i Apple Silicon.
 
 Android i iOS nisu deo projekta.
 
@@ -22,7 +23,11 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 3 ZAVRŠENA (v0.3.1) — FAZA 4 (završetak) čeka odobrenje vlasnika
+## Trenutna faza: FAZA 4 — Završetak (odobrena 2026-12-06; plan u `docs/10-faza-4.md`)
+
+**FAZA 4:** dodata platforma **Windows ARM64** (zahtev vlasnika): `packaging/build_windows_arm64.bat`, posao `windows (arm64)` na GitHub-u (`windows-11-arm`), dijagnostika prepoznaje ARM64; urađeno lokalno (verzija 0.4.0), čeka GitHub build. Predlog ostalih delova: 4b korisničko uputstvo i meni Pomoć, 4c priprema za GitHub, 4d završno testiranje, 4e verzija 1.0.
+
+### FAZA 3
 
 **FAZA 3 završena 2026-12-06** uz potvrdu vlasnika: 3a i 3b objavljeni u `v0.3.0`, ispravka `v0.3.1` (clipboard u prozoru provere); provera na Windows 10 32-bit (virtuelna mašina): sva 4 koraka prošla. Adapteri 3c–3e nisu rađeni — vlasnik je odlučio da program ostaje bez API-ja; mogu se dodati kasnije ako vlasnik dobije zvanični pristup.
 
@@ -56,6 +61,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **Vlasnik, v0.3.0 na Windows 10 32-bit (VM):** koraci 1, 2 i 4 prošli; korak 3 — greška „OpenClipboard Failed“ u prozoru provere (broj se kopirao dvaput zaredom). Ispravka 0.3.1 lokalno: jedno kopiranje, ponovni pokušaji, bez prozora sa greškom; `pytest` **176 passed**, lokalni build i dijagnostika prošli. Dijagnostika vlasnika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.3.0.txt`).
 - GitHub Actions, izdanje `v0.3.1` (run 47582974764): 176/176 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 179 MB, x64 272 MB, macOS Intel 322 MB, arm64 348 MB).
 - GitHub Actions, izdanje `v0.3.0` (run 47580313014): 173/173 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 323 MB, arm64 350 MB).
+- FAZA 4a (0.4.0, ARM64): `pytest` **178 passed**; ARM64 build još nije pokrenut (GitHub).
 - FAZA 3a/3b (0.3.0): `pytest` **173 passed**; lokalni macOS build — dijagnostika zapakovanog programa prošla (492 MB); nadogradnja kopije stvarne baze sa 50.000 zapisa 0006 → 0007: 0,01 s, integritet u redu.
 - Ispravka 0.2.1: `pytest` **162 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
 - `pytest`: **156 passed** (macOS arm64, Python 3.15.2), posle dela 2e. Ranije posle 2d: 146. Vraćanje stvarne Windows kopije (50.000 zapisa, šema 0003): 0,13 s. Lokalni macOS build sa ikonom: dijagnostika prošla (497 MB). Dijagnostika iz izvornog koda prošla (Mac 556 MB).
@@ -80,7 +86,8 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Odobrenje vlasnika za FAZU 4 (završetak, `docs/03-plan-razvoja.md`): završno testiranje na svim platformama, portable programi (Windows .exe, macOS .app), korisničko uputstvo, priprema za GitHub (README, .gitignore, uputstvo za instalaciju/pokretanje/build, provera da nema ličnih i osetljivih podataka — pravilo 12), verzija 1.0.
+1. Uz odobrenje vlasnika: push i tag `v0.4.0` — prvi ARM64 build na GitHub-u (provera da ARM64 build, testovi i dijagnostika prolaze).
+2. Vlasnik: potvrda predloga 4b–4e (`docs/10-faza-4.md`); zatim 4b korisničko uputstvo i meni Pomoć.
 
 ## Kako nastaviti u novoj sesiji
 
@@ -115,3 +122,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-06 (21):** Vlasnik: v0.3.0 koraci 1, 2, 4 prošli, korak 3 greška clipboard-a. Uzrok: dvostruko kopiranje; ispravka 0.3.1 (jedno kopiranje, ponovni pokušaji, bez prozora sa greškom), 3 nova testa, 176 prolaze. Lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (22):** Vlasnik odobrio slanje: `v0.3.1` poslata i tagovana; GitHub build 176/176 na sve 4 platforme, dijagnostika x86 179 MB. Čeka se ponovljena provera koraka 3.
 - **2026-12-06 (23):** Vlasnik potvrdio da na v0.3.1 sve radi (korak 3 bez greške) — **FAZA 3 završena** (3a, 3b; bez API-ja). FAZA 4 čeka odobrenje.
+- **2026-12-06 (24):** Vlasnik odobrio FAZU 4 i tražio Windows ARM64. Provereni ARM64 paketi svih biblioteka; ARM64 build skripta, GitHub posao, dijagnostika; 2 testa, 178 prolaze. Plan FAZE 4 (`docs/10-faza-4.md`). Verzija 0.4.0, lokalni commit; čeka se odobrenje za push.

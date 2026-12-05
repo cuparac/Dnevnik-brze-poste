@@ -23,6 +23,7 @@
 | 2026-12-05 | Automatska rezervna kopija pri zatvaranju programa je podrazumevano uključena (folder `rezervne-kopije` pored baze, poslednjih 7); menja se u prozoru „Rezervne kopije“ | Zaštita podataka; bez servisa u pozadini |
 | 2026-12-05 | Ikona programa iz slike vlasnika (`packaging/icons/izvor-ikone.png`) | Vlasnik |
 | 2026-12-05 | City Express: posle početka 688001/688002/688005 dolazi **8 cifara** (potvrda pravila koje je već bilo u programu) | Vlasnik |
+| 2026-12-06 | **Odobren početak FAZE 4**; dodaje se **Windows ARM64** kao platforma (zahtev vlasnika): build na GitHub-ovom ARM64 Windows-u | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | **FAZA 3 završena** (v0.3.1: 3a i 3b provereni na Windows 10 32-bit); adapteri 3c–3e nisu rađeni (bez API-ja); FAZA 4 čeka odobrenje | Vlasnik |
 | 2026-12-06 | Provereni besplatni API servisi treće strane (17TRACK: jednokratno 200 brojeva, bez D Express-a i AKS-a; Ship24: 10 mesečno); **vlasnik odlučio: ostaje bez API-ja**, pravilo 16 se ne menja | Vlasnik; `docs/09-faza-3.md` |
 | 2026-12-05 | FAZA 3 bez API-ja (vlasnik nema pristup): 3a zvanična stranica za praćenje + kopiranje broja, 3b provera statusa pošiljku po pošiljku uz ručni upis; bez servisa treće strane i bez automatskog čitanja stranica; adapteri čekaju pristup | Vlasnik; pravilo 16; `docs/09-faza-3.md` |
