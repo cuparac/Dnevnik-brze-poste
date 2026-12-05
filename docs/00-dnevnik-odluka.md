@@ -20,3 +20,5 @@
 | 2026-12-05 | Kod kurira se upisuje **primer broja** (samo pomoć pri unosu). Pravila se uvode samo ako ih kurir zvanično objavljuje: Post Express mora početi sa `PE`; za BEX, D Express i AKS nema objavljenog pravila | Vlasnik tražio oblike brojeva; izvori u `docs/07-rezultati-faze-1.md` |
 | 2026-12-05 | **FAZA 1 završena** (v0.1.0 i v0.1.1 na GitHub-u, potvrda na Windows 10 32-bit); **odobren početak FAZE 2** | Vlasnik |
 | 2026-12-05 | Finansije: statusi fakturisanja i isplate otkupa se računaju iz faktura i isplata (nisu ručni); faktura/isplata je za jednu firmu i jednog kurira; pošiljka na fakturi/isplati se ne briše i iznosi joj se ne smanjuju ispod pokrivenog | `docs/08-faza-2.md` |
+| 2026-12-05 | Automatska rezervna kopija pri zatvaranju programa je podrazumevano uključena (folder `rezervne-kopije` pored baze, poslednjih 7); menja se u prozoru „Rezervne kopije“ | Zaštita podataka; bez servisa u pozadini |
+| 2026-12-05 | Ikona programa iz slike vlasnika (`packaging/icons/izvor-ikone.png`) | Vlasnik |

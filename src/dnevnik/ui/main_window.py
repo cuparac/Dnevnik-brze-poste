@@ -14,7 +14,7 @@ from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PickupSt
 from dnevnik.db.session import Database
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError
-from dnevnik.services.backup import BackupError, create_backup
+from dnevnik.services.backup import BackupError, auto_backup
 from dnevnik.services.companies import list_companies
 from dnevnik.services.couriers import list_couriers
 from dnevnik.services.exports import (
@@ -42,6 +42,7 @@ from dnevnik.services.shipments import (
 )
 from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm, show_errors
 from dnevnik.ui.finance import DocumentDialog, DocumentsDialog, ShipmentFinanceDialog
+from dnevnik.ui.backup import BackupDialog
 from dnevnik.ui.data_io import ColumnsDialog, ImportDialog
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
@@ -211,6 +212,7 @@ class MainFrame(wx.Frame):
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_CLICK, self._on_cell_click)
         self.grid.Bind(gridlib.EVT_GRID_CELL_RIGHT_CLICK, self._on_cell_right_click)
         self.grid.Bind(wx.EVT_KEY_DOWN, self._on_grid_key)
+        self.Bind(wx.EVT_CLOSE, self._on_close)
 
         self.reload_choices()
         self._restore_settings()
@@ -227,7 +229,7 @@ class MainFrame(wx.Frame):
         m_file = wx.Menu()
         self._menu(m_file, "Uvoz pošiljaka iz Excel-a…", self.on_import)
         m_file.AppendSeparator()
-        self._menu(m_file, "Rezervna kopija…", self.on_backup)
+        self._menu(m_file, "Rezervne kopije i vraćanje baze…", self.on_backup)
         m_file.AppendSeparator()
         item = m_file.Append(wx.ID_EXIT, "Izlaz")
         self.Bind(wx.EVT_MENU, lambda e: self.Close(), item)
@@ -825,14 +827,31 @@ class MainFrame(wx.Frame):
             self.after_change([])
 
     def on_backup(self, _event) -> None:
-        with wx.DirDialog(self, "Izaberite folder za rezervnu kopiju", style=wx.DD_DEFAULT_STYLE) as dlg:
-            if dlg.ShowModal() != wx.ID_OK:
-                return
-            target = Path(dlg.GetPath())
+        with BackupDialog(self, self.db, self.set_database) as dlg:
+            dlg.ShowModal()
+
+    def set_database(self, db: Database) -> None:
+        """Posle vraćanja baze iz kopije: prozor radi sa novom (vraćenom) bazom."""
+        self.db = db
+        for i in range(len(COLUMNS)):
+            self.grid.ShowCol(i)  # vidljive kolone i aktivna firma se čitaju iz vraćene baze
+        self.reload_choices()
+        self._restore_settings()
+        self.refresh([])
+
+    def close_with_backup(self) -> bool:
+        """Automatska kopija pri zatvaranju (ako je uključena). Vraća False ako korisnik odustane od zatvaranja."""
         try:
-            path = create_backup(self.db.path, target)
-        except (BackupError, OSError) as err:
-            wx.MessageBox(f"Rezervna kopija nije napravljena:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
+            with wx.BusyInfo("Pravim automatsku rezervnu kopiju..."):
+                auto_backup(self.db)
+        except BackupError as err:
+            return confirm(self, f"Automatska rezervna kopija nije napravljena:\n{err}\n\n"
+                                 "Zatvoriti program bez kopije?", "Rezervna kopija")
+        return True
+
+    def _on_close(self, event: wx.CloseEvent) -> None:
+        if event.CanVeto() and not self.close_with_backup():
+            event.Veto()
             return
-        wx.MessageBox(f"Rezervna kopija je napravljena i proverena:\n{path}", APP_NAME,
-                      wx.OK | wx.ICON_INFORMATION, self)
+        self.db.close()
+        event.Skip()

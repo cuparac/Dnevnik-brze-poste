@@ -22,27 +22,27 @@ Android i iOS nisu deo projekta.
 
 **Radni proces:** razvoj lokalno. Lokalni Git repozitorijum sa remote-om `origin` = `https://github.com/cuparac/Dnevnik-brze-poste` (slanje odobrio vlasnik 2026-12-05; push samo kad vlasnik zatraži, bez force push-a). Fazno završavanje: `AGENTS.md`, pravilo 13.
 
-## Trenutna faza: FAZA 2 — Finansije i izveštaji (u toku)
+## Trenutna faza: FAZA 2 — Finansije i izveštaji (svi delovi urađeni lokalno)
 
-**Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2, delovi 2a (finansije), 2b (statistika) i 2c (PDF/Excel/uvoz, ikona) urađeni lokalno** — commit-i nisu poslati na GitHub. Plan i detalji: `docs/08-faza-2.md`.
+**Stanje: FAZA 1 završena** (izdanja `v0.1.0` i `v0.1.1`; v0.1.0 potvrđen na stvarnom Windows 10 32-bit, 177 MB; vlasnik odobrio FAZU 2 posle v0.1.1). **FAZA 2: svi delovi (2a–2d) urađeni lokalno** — commit-i nisu poslati na GitHub. Za kraj faze: push i izdanje `v0.2.0` (kad vlasnik odobri), GitHub build, provera na Windows 10 32-bit, potvrda vlasnika. Izveštaj: kraj `docs/08-faza-2.md`. Plan i detalji: `docs/08-faza-2.md`.
 
 FAZA 2 po delovima:
 - **2a ✅** Fakture kurira za poštarinu i isplate otkupa: jedna faktura/isplata za više pošiljaka (ista firma i kurir), delimično fakturisanje i delimične isplate, statusi „Fakturisanje“ i „Isplata otkupa“ (računaju se iz stavki), istorija finansijskih izmena, spiskovi sa izmenom i brisanjem, kolone, filteri, pregledi „Nisu fakturisane“ i „Otkupi nisu isplaćeni“, zbirovi u statusnoj traci. Migracija `0005`.
 - **2b ✅** Statistika: 9 zbirnih vrednosti, prikaz po kuriru, firmi, godini, mesecu i statusima; klik na vrednost ili dvoklik na red prikazuje te pošiljke u glavnoj tabeli.
 - **2c ✅** PDF i Excel sa izborom kolona i zbirnim finansijskim pregledom; uvoz pošiljaka iz Excel-a (prepoznavanje kolona, pregled svakog reda, duplikati, izmena postojećih samo uz izbor, sve-ili-ništa); šablon za uvoz; izvoz primalaca. Ikona programa (Windows .ico, macOS .icns, ikona prozora) iz slike vlasnika.
-- **2d** (sledeće) Vraćanje baze iz kopije, automatska kopija pri zatvaranju, evidencija kopija.
+- **2d ✅** Rezervne kopije: ručna, automatska pri zatvaranju (podrazumevano uključena, poslednjih 7), vraćanje baze iz kopije (provera fajla, kopija trenutne baze pre zamene, nadogradnja starijih kopija), evidencija. Migracija `0006`.
 
 FAZA 1 (detalji: `docs/07-rezultati-faze-1.md`): firme, primaoci sa predlozima, kurirske službe i formati brojeva (sa primerima; Post Express `PE`), pošiljke (unos, izmena, kopija, brisanje), statusi preuzimanja i isporuke sa istorijom, filteri i pregledi, datum sa automatskim tačkama, prozori prilagođeni manjim ekranima.
 
 ## Implementirane funkcionalnosti
 
-Sve iz FAZE 1 i delova 2a–2c iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaza, rezervna kopija baze u izabrani folder, režim `--dijagnostika`.
+Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaza, rezervna kopija baze u izabrani folder, režim `--dijagnostika`.
 
-**Nije urađeno (FAZA 2–3):** vraćanje baze iz kopije, automatska kopija, provera statusa kod kurira. Nema prozora za vraćanje obrisanih pošiljaka.
+**Nije urađeno (FAZA 3–4):** provera statusa kod kurira (zvanične integracije), korisničko uputstvo, verzija 1.0. Nema prozora za vraćanje obrisanih pošiljaka.
 
 ## Testovi
 
-- `pytest`: **139 passed** (macOS arm64, Python 3.15.2), posle dela 2c. Lokalni macOS build sa ikonom: dijagnostika prošla (497 MB). Dijagnostika iz izvornog koda prošla (Mac 556 MB).
+- `pytest`: **146 passed** (macOS arm64, Python 3.15.2), posle dela 2d. Vraćanje stvarne Windows kopije (50.000 zapisa, šema 0003): 0,13 s. Lokalni macOS build sa ikonom: dijagnostika prošla (497 MB). Dijagnostika iz izvornog koda prošla (Mac 556 MB).
 - Nadogradnja kopije stvarne baze sa 50.000 zapisa (0003 → 0005): 0,11 s, integritet u redu.
 - GitHub Actions, izdanje `v0.1.1` (run 47550727840): 113/113 na sve 4 platforme; dijagnostika: Windows x86 177 MB, x64 271 MB, macOS Intel 322 MB, arm64 352 MB.
 - Dijagnostika iz izvornog koda i iz zapakovane macOS aplikacije: sve provere prošle (memorija na Mac-u 523 MB, ranije 470 MB).
@@ -54,7 +54,7 @@ Sve iz FAZE 1 i delova 2a–2c iznad, plus iz FAZE 0: PDF i Excel izvoz trenutno
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera.
-2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.1.1 (`main` na a3ebde1). Delovi 2a–2c su samo lokalno.
+2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.1.1 (`main` na a3ebde1). FAZA 2 (2a–2d) je samo lokalno.
 3. Dužina City Express broja (8 cifara posle početka) je iz primera u specifikaciji — vlasnik treba da potvrdi (menja se u Šifarnici → Kurirske službe).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
 4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, redosled kolona se ne pamti, nema vraćanja obrisanih pošiljaka.
@@ -62,9 +62,8 @@ Sve iz FAZE 1 i delova 2a–2c iznad, plus iz FAZE 0: PDF i Excel izvoz trenutno
 
 ## Sledeći koraci
 
-1. FAZA 2, deo 2d: vraćanje baze iz kopije (provera fajla, kopija trenutne baze pre zamene), automatska kopija pri zatvaranju prema podešavanju, evidencija kopija.
-2. Izveštaj o kraju FAZE 2.
-3. Push i izdanje (npr. `v0.2.0`) kada vlasnik zatraži; provera na Windows 10 32-bit; izveštaj o kraju FAZE 2.
+1. Vlasnik: odobrenje za push i izdanje `v0.2.0`; zatim GitHub build (4 platforme) i provera na Windows 10 32-bit po listi na kraju `docs/08-faza-2.md`.
+2. Posle potvrde vlasnika: kraj FAZE 2 i odobrenje FAZE 3 (kurirske integracije).
 
 ## Kako nastaviti u novoj sesiji
 
@@ -85,3 +84,4 @@ Sve iz FAZE 1 i delova 2a–2c iznad, plus iz FAZE 0: PDF i Excel izvoz trenutno
 - **2026-12-05 (7):** v0.1.1 poslat i tagovan (GitHub: 113/113, sve 4 platforme). FAZA 1 zatvorena, FAZA 2 odobrena. Deo 2a: fakture, isplate otkupa, statusi, istorija finansija, migracija `0005`. 122 testa prolaze. Lokalni commit.
 - **2026-12-05 (8):** Deo 2b: statistika (zbirne vrednosti, raspodele, klik otvara filtriranu listu). 126 testova prolaze. Lokalni commit.
 - **2026-12-05 (9):** Deo 2c: PDF/Excel sa izborom kolona i finansijskim pregledom, uvoz iz Excel-a sa pregledom, šablon, izvoz primalaca; ikona programa. 139 testova prolaze. Lokalni commit.
+- **2026-12-05 (10):** Deo 2d: rezervne kopije (ručna, automatska, vraćanje, evidencija), migracija `0006`. FAZA 2 urađena lokalno; 146 testova prolaze. Lokalni commit; čeka se odobrenje za push i `v0.2.0`.

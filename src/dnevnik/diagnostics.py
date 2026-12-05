@@ -207,6 +207,11 @@ def _gui_check(db, folder: Path) -> str:
 
     from dnevnik.ui.main_window import MainFrame
 
+    from dnevnik.services.backup import SETTING_AUTO
+    from dnevnik.services.settings import set_setting
+
+    with db.session() as s:
+        set_setting(s, SETTING_AUTO, "0")  # test baza: bez automatske kopije pri zatvaranju prozora
     app = wx.App(False)
     result: dict = {}
     t0 = time.perf_counter()

@@ -292,6 +292,20 @@ class FinanceChange(Base):
     changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
+class BackupRecord(Base):
+    """Evidencija rezervnih kopija i vraćanja baze."""
+
+    __tablename__ = "backup_record"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    kind: Mapped[str] = mapped_column(String(30))  # rucna, automatska, pre_vracanja, vracanje
+    path: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    ok: Mapped[bool] = mapped_column(Boolean, default=True)
+    message: Mapped[str | None] = mapped_column(Text)
+
+
 class Setting(Base):
     """Podešavanja programa (aktivna firma, vidljive kolone...)."""
 

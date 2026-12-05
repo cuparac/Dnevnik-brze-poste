@@ -1,6 +1,6 @@
 # 02 — Arhitektura (jednostavna desktop aplikacija)
 
-_Status: wxPython 4.3.2 + Python 3.15 odobreni 2026-12-05 (posle testa na Windows 10 32-bit). Odeljak 4a opisuje šta je stvarno implementirano (FAZA 1 i deo 2a FAZE 2)._
+_Status: wxPython 4.3.2 + Python 3.15 odobreni 2026-12-05 (posle testa na Windows 10 32-bit). Odeljak 4a opisuje šta je stvarno implementirano (FAZA 1 i FAZA 2)._
 
 ## 1. Princip
 
@@ -69,8 +69,9 @@ Nema tabela za korisnike, uloge, organizacije ni sinhronizaciju.
 | `invoice`, `invoice_item` | faktura kurira za poštarinu (firma, kurir, broj, datum, napomena) i stavke po pošiljci sa iznosom (delimično fakturisanje) |
 | `cod_payout`, `cod_payout_item` | isplata otkupa (firma, kurir, datum, izvod/nalog, napomena) i stavke po pošiljci sa iznosom (delimične isplate) |
 | `finance_change` | istorija finansijskih izmena (polje, staro, novo, vreme), samo dodavanje |
+| `backup_record` | evidencija kopija i vraćanja (vreme, vrsta, putanja, veličina, uspeh, poruka) |
 | `status_change` | istorija promena preuzimanja, isporuke, fakturisanja i isplate otkupa (prethodni, novi, vreme, izvor: ručno, faktura, isplata, izmena pošiljke) |
-| `setting` | aktivna firma, sakrivene kolone |
+| `setting` | aktivna firma, sakrivene kolone, podešavanja automatske kopije |
 
 Pojednostavljenja (manje tabela, isto ponašanje za jednog korisnika):
 - **Umesto tabela RecipientAddress/RecipientPhone:** primalac ima dva telefona; „više adresa“ su glavna adresa primaoca + sve adrese iz njegovih ranijih pošiljaka (pošiljka čuva svoju adresu), koje forma nudi u padajućoj listi.

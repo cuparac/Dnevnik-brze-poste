@@ -1,6 +1,6 @@
 # 08 — FAZA 2: Finansije i izveštaji
 
-_Početak: 2026-12-05 (vlasnik: „možemo preći na sledeću fazu“, posle izdanja `v0.1.1`)._
+_Početak: 2026-12-05 (vlasnik: „možemo preći na sledeću fazu“, posle izdanja `v0.1.1`). Svi delovi urađeni 2026-12-05; za kraj faze nedostaju GitHub build, provera na Windows 10 32-bit i potvrda vlasnika (vidi izveštaj na kraju)._
 
 Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-om. Izveštaj o kraju faze
 (build na GitHub-u, provera na Windows 10 32-bit, potvrda vlasnika) ide posle poslednjeg dela.
@@ -10,7 +10,7 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
 | 2a | Finansijska evidencija: fakture kurira za poštarinu, isplate otkupa, delimično fakturisanje i delimične isplate, statusi fakturisanja i isplate otkupa, istorija finansijskih izmena, filteri, pregledi, kolone, zbirovi | ✅ urađeno (lokalno) |
 | 2b | Statistika (dashboard): ukupno, isporučeno, čeka preuzimanje, poštarina/nefakturisano, otkup/isplaćeno/neisplaćeno; po firmi, godini, mesecu, kurirskoj službi, statusu; klik otvara filtriranu listu | ✅ urađeno (lokalno) |
 | 2c | PDF (izbor kolona, zaglavlje sa firmom, period, numeracija, statusi, zbirni finansijski pregled) i Excel (izvoz, šablon, uvoz sa pregledom, proverom grešaka i duplikata pre upisa; izvoz primalaca) | ✅ urađeno (lokalno) |
-| 2d | Backup i restore: vraćanje baze iz kopije (provera fajla, kopija trenutne baze pre zamene), automatska kopija pri zatvaranju prema podešavanju, evidencija kopija | sledeće |
+| 2d | Backup i restore: vraćanje baze iz kopije (provera fajla, kopija trenutne baze pre zamene), automatska kopija pri zatvaranju prema podešavanju, evidencija kopija | ✅ urađeno (lokalno) |
 
 ## 2a — Finansijska evidencija (urađeno)
 
@@ -137,4 +137,74 @@ Faza je podeljena na delove; svaki deo se završava testovima i lokalnim commit-
   proverava statuse i zbirni pregled.
 - `tests/test_ui.py` (+3): izbor kolona i izveštaj, prozor uvoza (pregled, uvoz, posle uvoza duplikati), ikona.
 - Ukupno **139 testova, svi prolaze**. Pregledani su prva strana PDF-a i prozor uvoza (i u tamnom režimu).
+
+## 2d — Rezervne kopije i vraćanje baze (urađeno)
+
+### Kako se koristi
+- Dugme „Rezervna kopija“ ili Datoteka → „Rezervne kopije i vraćanje baze…“.
+- **Napravi kopiju sada…** — izbor foldera; kopija se pravi i dok program radi (SQLite backup API) i proverava
+  (`PRAGMA integrity_check`).
+- **Vrati bazu iz kopije…** — izbor `.sqlite3` fajla. Program proverava fajl (postoji, nije oštećen, jeste baza ovog
+  programa, nije iz novije verzije programa), traži potvrdu, **pravi kopiju trenutne baze** (folder automatskih
+  kopija, oznaka „Kopija pre vraćanja“), pa zamenjuje sadržaj baze i otvara je. Kopija iz starije verzije programa
+  se odmah nadograđuje. Ako zamena ne uspe, vraća se stanje od pre pokušaja. Glavni prozor odmah radi sa vraćenim podacima.
+- **Automatska kopija** pri svakom zatvaranju programa (bez servisa u pozadini). Podešava se u istom prozoru:
+  uključeno/isključeno, folder, koliko poslednjih automatskih kopija se čuva (starije se brišu; brišu se samo
+  fajlovi `dnevnik_auto_*.sqlite3`, ništa drugo u folderu). Ako automatska kopija ne uspe, program pita da li da se
+  zatvori bez kopije.
+- **Evidencija:** svaka kopija, neuspela kopija (sa razlogom), kopija pre vraćanja i vraćanje, sa vremenom, putanjom i
+  veličinom. Posle vraćanja u vraćenu bazu se upisuju i kopija pre vraćanja i samo vraćanje.
+
+### Podrazumevano
+- Automatska kopija je **uključena**, folder `rezervne-kopije` pored baze (`%APPDATA%\DnevnikBrzePoste\rezervne-kopije`),
+  čuva se poslednjih 7. Prozor savetuje folder na drugom disku ili USB-u (kopija na istom disku ne štiti od kvara diska).
+- Dijagnostika isključuje automatsku kopiju u svojoj test bazi.
+
+### Baza
+- Migracija `0006`: tabela `backup_record` (vreme, vrsta, putanja, veličina, uspeh, poruka).
+
+### Provera
+- Vraćanje stvarne kopije sa Windows 10 32-bit testa (50.000 zapisa, šema `0003`) u privremenu bazu: 0,13 s,
+  nadograđena na `0006`, svi zapisi prisutni, original kopije netaknut.
+- `tests/test_backup_restore.py` (6): evidencija i neuspela kopija, vraćanje sa sigurnosnom kopijom, odbijanje
+  pogrešnih fajlova (nepostojeći, nije SQLite, druga baza, trenutna baza), kopija iz novije verzije, nadogradnja
+  kopije iz starije verzije, podešavanja i brisanje starih automatskih kopija.
+- `tests/test_ui.py` (+1): prozor kopija — kopija, odbijanje lošeg fajla, vraćanje (glavni prozor prikazuje vraćene
+  podatke), podešavanja, automatska kopija pri zatvaranju.
+- Ukupno **146 testova, svi prolaze**; dijagnostika prošla.
+
+## Izveštaj o FAZI 2 (stanje 2026-12-05)
+
+**Urađeno:** finansijska evidencija (fakture, isplate otkupa, delimično, statusi, istorija), statistika sa otvaranjem
+filtrirane liste, PDF/Excel sa izborom kolona i zbirnim finansijskim pregledom, uvoz iz Excel-a sa pregledom,
+šablon, izvoz primalaca, rezervne kopije (ručna, automatska, vraćanje, evidencija), ikona programa.
+
+**Testovi:** 146 automatskih testova prolaze (macOS arm64); dijagnostika iz izvornog koda i iz lokalnog macOS build-a
+prošla; nadogradnja i vraćanje stvarne baze sa 50.000 zapisa provereni.
+
+**Build:** lokalni macOS arm64 build uspešan (ikona u `.app`). GitHub build za Windows x86/x64 i macOS još nije
+pokrenut — commit-i FAZE 2 nisu poslati (čeka se odobrenje vlasnika).
+
+**Poznata ograničenja:**
+1. Nema prozora za vraćanje obrisanih pošiljaka (zapisi ostaju u bazi).
+2. Faktura i isplata se ne štampaju kao poseban dokument (ulaze u izveštaje kroz statuse i zbirove).
+3. Memorija dijagnostike na Mac-u ~560 MB (dve nove kolone); na Windows 10 32-bit je u 0.1.0 bilo 177 MB — stvarni broj
+   daje sledeća Windows dijagnostika.
+4. Redosled kolona u tabeli se ne pamti (vidljivost se pamti).
+5. Dužina City Express broja (8 cifara) i dalje čeka potvrdu vlasnika.
+
+**Za kraj faze:** push i izdanje (predlog `v0.2.0`), GitHub build na sve 4 platforme, provera vlasnika na
+Windows 10 32-bit (lista ispod) i potvrda vlasnika.
+
+### Provera za vlasnika (Windows 10 32-bit, verzija 0.2.0)
+1. Pokrenuti novi `.exe` — postojeća baza se nadograđuje sama; ikona programa u naslovnoj traci i na traci zadataka.
+2. Označiti dve pošiljke istog kurira → „Fakturiši…“ → broj fakture, smanjiti iznos jedne → Sačuvaj; kolona
+   „Fakturisanje“: Fakturisano / Delimično fakturisano. Isto za „Isplata otkupa…“.
+3. Finansije → „Fakture…“: obrisati fakturu; statusi se vraćaju. „Istorija“ pošiljke: kartice Statusi i Finansije.
+4. „Statistika“: promeniti „Prikaz po“, dvoklik na red → glavna tabela prikazuje te pošiljke.
+5. „PDF izveštaj“ i „Excel izvoz“: izabrati kolone; na kraju zbirni finansijski pregled.
+6. Izveštaji → „Šablon za uvoz…“, popuniti 2–3 reda, Datoteka → „Uvoz pošiljaka iz Excel-a…“ → pregled → Uvezi.
+7. „Rezervna kopija“: napraviti kopiju na USB/drugi folder; zatvoriti program i proveriti da je u folderu
+   `rezervne-kopije` nastala automatska kopija; „Vrati bazu iz kopije…“ i proveriti podatke.
+8. Pokrenuti `pokreni-dijagnostiku.bat` i poslati `dijagnostika.txt`.
 

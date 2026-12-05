@@ -681,3 +681,37 @@ def test_import_dialog(frame, db, no_dialogs, tmp_path):
     dlg.Destroy()
     frame.after_change([])
     assert "Uvezeni Primalac" in [r.recipient_name for r in frame.table.rows]
+
+
+# --- rezervne kopije ------------------------------------------------------------------
+def test_backup_dialog_restore_and_settings(frame, db, no_dialogs, tmp_path):
+    from dnevnik.ui.backup import BackupDialog
+
+    _add_company(frame, db, "Firma Bk")
+    _add_shipment(frame, db, "Pre kopije")
+    target = tmp_path / "kopije"
+    target.mkdir()
+    dlg = BackupDialog(frame, db, frame.set_database)
+    copy = dlg.backup_to(target)
+    assert copy and dlg.list.GetItemCount() == 1
+    assert dlg.list.GetItemText(0, 1) == "Ručna kopija" and dlg.list.GetItemText(0, 2) == "U redu"
+    _add_shipment(frame, db, "Posle kopije", tracking="22223333")
+    assert frame.grid.GetNumberRows() == 2
+    # Neispravan fajl se odbija pre bilo kakve izmene.
+    bad = tmp_path / "los.sqlite3"
+    bad.write_text("x")
+    assert not dlg.restore_from(bad)
+    assert dlg.restore_from(copy)
+    assert frame.db is dlg.db and frame.db is not db
+    assert [r.recipient_name for r in frame.table.rows] == ["Pre kopije"]
+    kinds = [dlg.list.GetItemText(i, 1) for i in range(dlg.list.GetItemCount())]
+    assert kinds[:2] == ["Vraćanje baze", "Kopija pre vraćanja"]
+    # Podešavanja automatske kopije.
+    dlg.auto.SetValue(True)
+    dlg.folder.SetPath(str(tmp_path / "auto"))
+    dlg.keep.SetValue(3)
+    assert dlg.save_settings()
+    dlg.Destroy()
+    assert frame.close_with_backup()
+    assert len(list((tmp_path / "auto").glob("dnevnik_auto_*.sqlite3"))) == 1
+    frame.db.close()
