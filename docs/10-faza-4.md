@@ -188,7 +188,7 @@ SmartScreen jer program nije potpisan i nema „reputaciju“. Mogućnosti:
 - *Azure Artifact Signing* (Microsoft, jeftino) — trenutno nije dostupno pojedincima van SAD/Kanade ni firmama iz
   Srbije.
 - Sopstveni (self-signed) potpis ne pomaže.
-Ako Windows Defender prijavljuje konkretan virus (npr. „Trojan…“), to je lažna dojava čestа kod PyInstaller programa:
+Ako Windows Defender prijavljuje konkretan virus (npr. „Trojan…“), to je lažna dojava česta kod PyInstaller programa:
 prijava Microsoft-u kao lažna dojava, a instalacija (4e) umesto jednog `.exe` obično smanjuje takve dojave.
 
 **4c — Priprema za GitHub (pravilo 12).** `README.md` — **zahtev vlasnika (2026-12-06): moderan i što bolji**:
