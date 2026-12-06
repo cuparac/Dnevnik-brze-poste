@@ -87,8 +87,14 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   provera statusa kod kurira, finansije, statistika, izveštaji, uvoz, rezervne kopije, ažuriranja, česta pitanja;
   u meniju Pomoć „Korisničko uputstvo“ (isporučuje se uz program). Stavka se dodaje tek kad je uputstvo gotovo.
 
-**4c — Priprema za GitHub (pravilo 12).** `README.md` (opis, preuzimanje, pokretanje), uputstvo za razvoj i build
-na svim platformama, pregled `.gitignore`, provera da u projektu i Git istoriji nema ličnih ni osetljivih podataka.
+**4c — Priprema za GitHub (pravilo 12).** `README.md` — **zahtev vlasnika (2026-12-06): moderan i što bolji**:
+ikona i naziv na vrhu, značke (poslednje izdanje, stanje GitHub build-a, platforme, licenca/prava), kratak opis u
+jednoj rečenici, snimci ekrana programa (glavni prozor, unos pošiljke, statistika, „O programu“), sadržaj sa
+linkovima, glavne mogućnosti po grupama, tabela za preuzimanje po platformi (koji fajl za koji računar, uključujući
+Windows 32-bit i ARM64), prvo pokretanje (SmartScreen / macOS upozorenje), gde su podaci i rezervne kopije,
+ažuriranja, česta pitanja, razvoj i build (sažeto, sa linkom na detalje), autor i „Sva prava zadržana“. Samo
+mogućnosti koje stvarno postoje (pravilo 5); snimci sa test podacima, bez ličnih podataka. Uz to: uputstvo za razvoj i
+build na svim platformama, pregled `.gitignore`, provera da u projektu i Git istoriji nema ličnih ni osetljivih podataka.
 Prva provera (2026-12-06): u fajlovima u Git-u nema imena, telefona, adresa iz test pošiljaka vlasnika ni e-mail
 adrese; baze, rezervne kopije i folder dijagnostike su u `.gitignore`.
 

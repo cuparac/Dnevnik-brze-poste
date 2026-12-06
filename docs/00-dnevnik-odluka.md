@@ -23,6 +23,7 @@
 | 2026-12-05 | Automatska rezervna kopija pri zatvaranju programa je podrazumevano uključena (folder `rezervne-kopije` pored baze, poslednjih 7); menja se u prozoru „Rezervne kopije“ | Zaštita podataka; bez servisa u pozadini |
 | 2026-12-05 | Ikona programa iz slike vlasnika (`packaging/icons/izvor-ikone.png`) | Vlasnik |
 | 2026-12-05 | City Express: posle početka 688001/688002/688005 dolazi **8 cifara** (potvrda pravila koje je već bilo u programu) | Vlasnik |
+| 2026-12-06 | 4c: `README.md` treba da bude moderan i što bolji (značke, snimci ekrana, tabela preuzimanja, česta pitanja) | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | 4b dopuna: „O programu“ sa ikonom, autor **Milan Janković**, „Sva prava zadržana“; podrška za ažuriranja — provera samo na klik preko javnog GitHub API-ja izdanja, preuzimanje sa proverom SHA-256, pokretanje nove verzije posle zatvaranja stare | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | **Odobren početak FAZE 4**; dodaje se **Windows ARM64** kao platforma (zahtev vlasnika): build na GitHub-ovom ARM64 Windows-u | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | **FAZA 3 završena** (v0.3.1: 3a i 3b provereni na Windows 10 32-bit); adapteri 3c–3e nisu rađeni (bez API-ja); FAZA 4 čeka odobrenje | Vlasnik |
