@@ -90,7 +90,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera. v0.2.0 se nije pokretao na procesorima bez SSE4.2 — ispravljeno u v0.2.1 i potvrđeno kod vlasnika. Prevlačenje kolona nije radilo — ispravljeno u v0.2.2 i potvrđeno kod vlasnika.
-2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.4.1 (tag na f41d824). GitHub API bez ključa: 60 upita na sat po javnoj IP adresi — Mac i virtuelna mašina vlasnika dele adresu, pa praćenje build-a ne sme da troši upite (provera na 3 min ili preko stranice izdanja). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
+2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.4.3 (tag na 0c1d90d). GitHub API bez ključa: 60 upita na sat po javnoj IP adresi — Mac i virtuelna mašina vlasnika dele adresu, pa praćenje build-a ne sme da troši upite (provera na 3 min ili preko stranice izdanja). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
 3. City Express: 8 cifara posle početka — vlasnik potvrdio (2026-12-05).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
 4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi (odluka vlasnika 2026-12-06: za sada bez sertifikata, proveriti kasnije — `docs/10-faza-4.md`), širina kolona se ne pamti (ispravka zakazana kao sledeća).
@@ -103,7 +103,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 2a. Od sledećeg izdanja u release idu samo programi (urađeno lokalno u `build.yml`). Za v1: instalacije za Windows (4e, alat uz odobrenje vlasnika).
 3. ✅ `v0.4.2` objavljena; vlasnik potvrdio prelaz 0.4.1 → 0.4.2, F1/uputstvo i tamni izgled.
-3b. `v0.4.3` poslata i tagovana 2026-12-06 (build u toku): prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje i prikaz po stranama (meni Prikaz). Stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
+3b. ✅ `v0.4.3` objavljena 2026-12-06 — GitHub build (run 47593469004) prošao na svih 5 platformi, 230 passed svuda, dijagnostika prošla, izdanje sadrži samo 5 programa. Sadrži: prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje i prikaz po stranama (meni Prikaz). Stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
 3a. Sledeća ispravka: pamćenje širine kolona. Digitalni potpis: za sada ne.
 4. 4c: moderan README i uklanjanje internih fajlova iz javnog repozitorijuma (ostaju lokalno; spisak u `docs/10-faza-4.md`, potvrda vlasnika), zatim 4d, 4e.
 
@@ -153,4 +153,4 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 - **2026-12-06 (34):** Vlasnik potvrdio v0.4.2 (ažuriranje, uputstvo, tamni izgled); potpis — za sada bez sertifikata (poznato ograničenje). Urađeno 0.4.3: sopstveni prozor napretka stalne širine, nova verzija briše staru (`--obrisi-staru`, čeka da se stara zatvori); 8 testova (221 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (35):** Vlasnik odobrio kućice. Urađeno: Prikaz → Kućice za označavanje (podrazumevano isključeno, pamti se), kolona „Sve“ uvek prva, klik/razmak menja jedan red, naslov „Sve“ sve/ništa, štikliranje = označavanje; 5 testova (226 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push 0.4.3.
 - **2026-12-06 (36):** Vlasnik tražio strane kao opciju. Urađeno: Prikaz → Prikaz po stranama (podrazumevano isključeno, pamti se), strana = koliko staje u tabelu (prati veličinu prozora), dugmad Prva/Prethodna/Sledeća/Poslednja, Rb. se nastavlja, izvoz uvek sve pošiljke prikaza; 4 testa (230 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push 0.4.3.
-- **2026-12-06 (37):** Vlasnik odobrio slanje: `v0.4.3` poslata i tagovana (main 0c1d90d); GitHub build u toku.
+- **2026-12-06 (37):** Vlasnik odobrio slanje: `v0.4.3` poslata i tagovana (main 0c1d90d); GitHub build prošao na svih 5 platformi (230 passed). Vlasnik da proba kućice, strane i prelaz 0.4.2 → 0.4.3.
