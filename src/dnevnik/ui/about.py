@@ -7,6 +7,7 @@ import sysconfig
 from datetime import date
 
 import wx
+import wx.adv
 
 from dnevnik import APP_NAME, __version__
 from dnevnik.db.session import Database
@@ -14,6 +15,7 @@ from dnevnik.paths import manual_path, resource_dir
 from dnevnik.services.backup import auto_settings
 
 AUTHOR = "Milan Janković"
+CONTACT_EMAIL = "crazy.cuparac@gmail.com"  # kontakt autora (zahtev vlasnika 2026-12-06)
 COPYRIGHT_YEAR = 2026
 ICON_SIZE = 96
 
@@ -54,6 +56,11 @@ class AboutDialog(wx.Dialog):
         self.author = wx.StaticText(self, label=f"Autor: {AUTHOR}")
         self.author.SetFont(self.author.GetFont().Bold())
         self.copyright = wx.StaticText(self, label=copyright_text())
+        contact = wx.BoxSizer(wx.HORIZONTAL)
+        contact.Add(wx.StaticText(self, label="Kontakt:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        self.contact = wx.adv.HyperlinkCtrl(self, label=CONTACT_EMAIL, url=f"mailto:{CONTACT_EMAIL}")
+        self.contact.Bind(wx.adv.EVT_HYPERLINK, lambda e: self.write_email())
+        contact.Add(self.contact, 0, wx.ALIGN_CENTER_VERTICAL)
 
         details = wx.FlexGridSizer(cols=2, vgap=4, hgap=10)
         for label, value in (("Baza podataka:", str(db.path)), ("Automatske kopije:", str(backup_folder))):
@@ -68,7 +75,8 @@ class AboutDialog(wx.Dialog):
         text_col.Add(name, 0, wx.BOTTOM, 4)
         text_col.Add(self.version, 0, wx.BOTTOM, 12)
         text_col.Add(self.author, 0, wx.BOTTOM, 4)
-        text_col.Add(self.copyright, 0, wx.BOTTOM, 12)
+        text_col.Add(self.copyright, 0, wx.BOTTOM, 4)
+        text_col.Add(contact, 0, wx.BOTTOM, 12)
         text_col.Add(details, 0, wx.EXPAND)
 
         top = wx.BoxSizer(wx.HORIZONTAL)
@@ -82,6 +90,28 @@ class AboutDialog(wx.Dialog):
         sizer.Add(close, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 16)
         self.SetSizerAndFit(sizer)
         self.CentreOnParent()
+
+    launch = staticmethod(wx.LaunchDefaultBrowser)  # zamenjivo u testovima
+    copy_text = None  # zamenjivo u testovima
+
+    def write_email(self) -> bool:
+        """Klik na adresu otvara novu poruku u programu za e-poštu; ako ga nema, adresa se kopira."""
+        if self.launch(f"mailto:{CONTACT_EMAIL}"):
+            return True
+        copied = (self.copy_text or _copy_to_clipboard)(CONTACT_EMAIL)
+        message = ("Program za e-poštu nije mogao da se otvori. Adresa je kopirana — nalepite je u svoju e-poštu:"
+                   if copied else "Program za e-poštu nije mogao da se otvori. Pišite na adresu:")
+        wx.MessageBox(f"{message}\n{CONTACT_EMAIL}", "Kontakt", wx.OK | wx.ICON_INFORMATION, self)
+        return False
+
+
+def _copy_to_clipboard(text: str) -> bool:
+    if not wx.TheClipboard.Open():
+        return False
+    try:
+        return wx.TheClipboard.SetData(wx.TextDataObject(text))
+    finally:
+        wx.TheClipboard.Close()
 
 
 def open_manual(parent: wx.Window, launch=None) -> bool:

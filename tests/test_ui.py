@@ -1076,6 +1076,25 @@ def test_about_dialog_shows_author_rights_and_icon(frame, db):
     assert copyright_text(date(2028, 1, 1)) == "© 2026–2028 Milan Janković. Sva prava zadržana."
 
 
+def test_about_dialog_contact_email(frame, db, monkeypatch):
+    """Zahtev vlasnika: kontakt (e-mail) u prozoru „O programu“; klik otvara novu poruku ili kopira adresu."""
+    from dnevnik.ui.about import CONTACT_EMAIL, AboutDialog
+
+    assert CONTACT_EMAIL == "crazy.cuparac@gmail.com"
+    dlg = AboutDialog(frame, db)
+    assert dlg.contact.GetLabel() == CONTACT_EMAIL and dlg.contact.GetURL() == f"mailto:{CONTACT_EMAIL}"
+    opened, copied, messages = [], [], []
+    dlg.launch = lambda url: opened.append(url) or True
+    dlg.copy_text = lambda text: copied.append(text) or True
+    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    dlg.contact.ProcessEvent(wx.adv.HyperlinkEvent(dlg.contact, dlg.contact.GetId(), dlg.contact.GetURL()))
+    assert opened == [f"mailto:{CONTACT_EMAIL}"] and copied == [] and messages == []  # klik kao korisnik
+    dlg.launch = lambda url: False  # nema programa za e-poštu
+    assert not dlg.write_email()
+    assert copied == [CONTACT_EMAIL] and "kopirana" in messages[-1] and CONTACT_EMAIL in messages[-1]
+    dlg.Destroy()
+
+
 def _update_info(version="9.0.0", platform="windows-x86"):
     import hashlib
 
