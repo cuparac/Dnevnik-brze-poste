@@ -33,3 +33,8 @@ DnevnikBrzePoste-dijagnostika/
 # Slike u korenu projekta (lični snimci ekrana, prijave problema) — slike programa su u src/ i .github/slike/
 /*.png
 /*.jpg
+
+# Interni dokumenti projekta — samo lokalno, ne na GitHub-u (odluka vlasnika 2026-12-06)
+/AGENTS.md
+/PROJECT_STATUS.md
+/docs/
