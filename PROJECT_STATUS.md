@@ -65,6 +65,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **Vlasnik, v0.3.0 na Windows 10 32-bit (VM):** koraci 1, 2 i 4 prošli; korak 3 — greška „OpenClipboard Failed“ u prozoru provere (broj se kopirao dvaput zaredom). Ispravka 0.3.1 lokalno: jedno kopiranje, ponovni pokušaji, bez prozora sa greškom; `pytest` **176 passed**, lokalni build i dijagnostika prošli. Dijagnostika vlasnika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.3.0.txt`).
 - GitHub Actions, izdanje `v0.3.1` (run 47582974764): 176/176 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 179 MB, x64 272 MB, macOS Intel 322 MB, arm64 348 MB).
 - GitHub Actions, izdanje `v0.3.0` (run 47580313014): 173/173 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 323 MB, arm64 350 MB).
+- **Vlasnik, v0.4.1 na Windows 10 32-bit (VM): „Proveri ažuriranja“ radi.** GitHub izdanje `v0.4.1`: svi poslovi uspešni (izdanje je napravljeno), dijagnostika prošla na svih 5 platformi — Windows x86 183 MB, x64 277 MB, ARM64 279 MB, macOS arm64 350 MB, Intel 324 MB; HTTPS: 428 sertifikata (sistem + certifi) na Windows-u. Broj testova po platformi nije pročitan (GitHub API ograničenje upita), build skripte prekidaju build ako test padne.
 - **Vlasnik, v0.4.0 na Windows 10 32-bit (VM):** „Proveri ažuriranja“ — greška sertifikata (Windows nije imao koren GitHub-a). Ispravka **0.4.1** lokalno: lista sertifikata `certifi` uz program, jasnija poruka; `pytest` **203 passed**; veza sa GitHub-om samo sa tom listom proverena; lokalni macOS build i dijagnostika prošli.
 - GitHub Actions, izdanje `v0.4.0` (run 47585743415): svih 5 platformi uspešno — macOS 202/202, Windows x86/x64/ARM64 201 prošao + 1 preskočen (test samo za macOS); dijagnostika prošla svuda (Windows x86 182 MB, x64 277 MB, **ARM64 270 MB**, macOS Intel 326 MB, arm64 350 MB); korak HTTPS: 410 sistemskih sertifikata na Windows-u. Provera ažuriranja prepoznaje ARM64 fajl izdanja.
 - FAZA 4b deo (0.4.0, O programu i ažuriranja): `pytest` **202 passed**; stvarna provera prema GitHub API-ju i stvarno preuzimanje fajla iz v0.3.1 sa SHA-256; lokalni macOS build — dijagnostika prošla, i bez Python sertifikata (sistemski sertifikati macOS-a). „Preuzmi i pokreni“ se stvarno proverava tek kad posle v0.4.0 bude objavljena novija verzija.
@@ -85,7 +86,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera. v0.2.0 se nije pokretao na procesorima bez SSE4.2 — ispravljeno u v0.2.1 i potvrđeno kod vlasnika. Prevlačenje kolona nije radilo — ispravljeno u v0.2.2 i potvrđeno kod vlasnika.
-2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.4.0 (tag na 907a52a). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
+2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.4.1 (tag na f41d824). GitHub API bez ključa: 60 upita na sat po javnoj IP adresi — Mac i virtuelna mašina vlasnika dele adresu, pa praćenje build-a ne sme da troši upite (provera na 3 min ili preko stranice izdanja). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
 3. City Express: 8 cifara posle početka — vlasnik potvrdio (2026-12-05).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
 4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, širina kolona se ne pamti.
@@ -94,7 +95,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 ## Sledeći koraci
 
 1. ✅ `v0.4.0` objavljena (ARM64 + meni Pomoć), build prošao na svih 5 platformi.
-1a. Uz odobrenje vlasnika: push i tag `v0.4.1` (ispravka sertifikata); vlasnik ponovo proba „Proveri ažuriranja“.
+1a. ✅ `v0.4.1` objavljena; vlasnik potvrdio da provera ažuriranja radi. „Preuzmi i pokreni“ se proverava kad izađe sledeća verzija.
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 2a. Od sledećeg izdanja u release idu samo programi (urađeno lokalno u `build.yml`). Za v1: instalacije za Windows (4e, alat uz odobrenje vlasnika).
 3. 4b korisničko uputstvo (i stavka „Korisničko uputstvo“ u meniju Pomoć), zatim 4c–4e.
@@ -137,3 +138,4 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **2026-12-06 (26):** Vlasnik odobrio slanje: `v0.4.0` poslata i tagovana; GitHub build uspešan na 5 platformi (prvi Windows ARM64: testovi i dijagnostika prošli, 270 MB). Vlasnik dodao zahtev za 4c: moderan README. Čeka se provera v0.4.0 kod vlasnika.
 - **2026-12-06 (27):** Vlasnik: na v0.4.0 „Proveri ažuriranja“ — CERTIFICATE_VERIFY_FAILED. Uzrok: Windows 10 nema korene GitHub-a unapred, Python ih ne preuzima. Vlasnik izabrao mogućnost 1: `certifi` uz program; tačna poruka; korak dijagnostike; 203 testa prolaze; verzija 0.4.1, lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (28):** Vlasnik odobrio slanje `v0.4.1` (build u toku). Dopuna vlasnika: izdanje bez nepotrebnih fajlova (urađeno lokalno: objavljuju se samo programi, link na dijagnostiku u opisu; test) i instalacije za Windows od v1 (zapisano u 4e).
+- **2026-12-06 (29):** Vlasnik potvrdio: na v0.4.1 provera ažuriranja radi. Izdanje v0.4.1 uspešno, dijagnostika prošla na 5 platformi. Praćenje build-a potrošilo GitHub API ograničenje (60/sat po IP) — ubuduće ređe.

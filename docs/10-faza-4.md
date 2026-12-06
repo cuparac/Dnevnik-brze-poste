@@ -93,6 +93,8 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   sertifikata, kao na toj virtuelnoj mašini); lokalni macOS build — lista je u programu, dijagnostika prošla bez
   sistemskih sertifikata; `pytest` 203 passed (testovi: lista sadrži korene za GitHub i preuzimanje, poruka za grešku
   sertifikata, dijagnostika bez liste).
+- **Objavljeno u v0.4.1; vlasnik potvrdio da provera ažuriranja na Windows 10 32-bit radi.** Dijagnostika na
+  GitHub-u: 428 sertifikata (sistem + certifi) na Windows-u, sve provere prošle na 5 platformi.
 - Napomena za probu ažuriranja: v0.4.0 na toj mašini i dalje nema listu. Ako se pre toga u Edge-u otvori
   github.com, Windows preuzme koren i v0.4.0 može da proba „Preuzmi i pokreni“ prelaskom na 0.4.1.
 
