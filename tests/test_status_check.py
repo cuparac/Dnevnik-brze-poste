@@ -49,7 +49,7 @@ def test_check_items_order_numbers_and_problems(session, two_companies, city_exp
     items = check_items(session, [s3.id, s1.id, s2.id, s4.id])
     assert [i.recipient_name for i in items] == ["Ceca", "Ana", "Bojan"]  # redom kao izbor, bez obrisane
     ceca, ana, bojan = items
-    assert ana.tracking_number == "688 001/12345678" and ana.page_number == "68800112345678"
+    assert ana.tracking_number == "688 001/12345678" and ana.page_number == "12345678"
     assert ana.page_problem() is None
     assert "nema broj" in ceca.page_problem()
     assert "Ostalo" in bojan.page_problem() and "Kurirske službe" in bojan.page_problem()
@@ -67,3 +67,18 @@ def test_apply_check_records_history_with_source(session, two_companies, city_ex
     checked = [h for h in history if h.source == "Provera statusa kod kurira"]
     assert len(checked) == 2
     assert {h.new_label for h in checked} == {"Kurir preuzeo", "Isporučena"}
+
+
+def test_page_number_city_express_without_prefix_others_whole():
+    from dnevnik.services.status_check import CheckItem
+
+    def item(courier, number, prefixes):
+        return CheckItem(1, date(2026, 12, 6), "A", courier, number, "https://x", False, "u_toku", prefixes)
+
+    city = ("688001", "688002", "688005")
+    assert item("City Express", "688 005/12345678", city).page_number == "12345678"
+    assert item("City Express", "688 005/12345678", city).page_prefix == "688005"
+    assert item("City Express", "68800299998888", city).page_number == "99998888"
+    assert item("City Express", "12345678", city).page_number == "12345678"  # bez poznatog početka: ceo broj
+    assert item("Post Express", "PE123456789RS", ("PE",)).page_number == "PE123456789RS"  # ceo broj
+    assert item("Post Express", "PE123456789RS", ("PE",)).page_prefix == ""

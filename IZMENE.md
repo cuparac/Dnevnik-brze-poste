@@ -7,6 +7,8 @@ Izdanje se ne pravi ako za verziju nema odeljka.
 ## 1.0.0 — 06.12.2026.
 - Verzija 1.0: završno testiranje svih delova programa i Windows instalacije na Windows 10 32-bit.
 - „Šta je novo“ pri proveri ažuriranja prikazuje spisak izmena — i za sve preskočene verzije.
+- City Express: za stranicu za praćenje kopira se samo broj posle početka 688001/002/005 (početak se na stranici
+  bira iz padajućeg menija); poruka kaže koji početak da izaberete.
 
 ## 0.5.1 — 06.12.2026.
 - Ako je program otvoren, instalacija i uklanjanje čekaju da ga zatvorite (poruka sa *U redu* / *Otkaži*),

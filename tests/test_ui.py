@@ -869,8 +869,10 @@ def test_open_tracking_page_copies_number(frame, db, no_dialogs, opened_pages):
     frame.select_rows([0])
     assert frame.open_tracking_page()
     assert opened_pages == ["https://www.cityexpress.rs/pracenje-posiljke"]
-    assert _clipboard_text() == "68800112345678"  # bez razmaka i kose crte, kako ga prima stranica kurira
-    assert "68800112345678" in frame.status.GetStatusText(0)
+    # City Express: samo broj posle početka 688001 (početak se na stranici bira iz padajućeg menija)
+    assert _clipboard_text() == "12345678"
+    assert frame.status.GetStatusText(0) == ("Broj 12345678 je kopiran — na stranici kurira izaberite 688001, "
+                                             "pa nalepite ga (Ctrl+V).")
     assert sid
 
 
@@ -892,12 +894,12 @@ def test_status_check_dialog_walks_through_shipments(frame, db, no_dialogs, open
     first = _add_shipment(frame, db, "Ana", tracking="11111111")
     second = _add_shipment(frame, db, "Bojan", tracking="22222222")
     dlg = StatusCheckDialog(frame, db, [first, second])
-    assert dlg.index == 0 and _clipboard_text() == "68800111111111"  # broj prve se kopira odmah
+    assert dlg.index == 0 and _clipboard_text() == "11111111"  # broj prve se kopira odmah
     assert dlg.open_page() and opened_pages == ["https://www.cityexpress.rs/pracenje-posiljke"]
     dlg.picked_up.SetValue(True)
     dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
     assert dlg.save_current() == 2
-    assert dlg.index == 1 and _clipboard_text() == "68800122222222"  # prelazi na sledeću i kopira njen broj
+    assert dlg.index == 1 and _clipboard_text() == "22222222"  # prelazi na sledeću i kopira njen broj
     assert dlg.list.GetItemText(0, 5) == "Isporučena"
     dlg.skip()  # poslednja: ostaje na njoj
     assert dlg.index == 1 and "završena" in dlg.hint.GetLabel()
@@ -952,11 +954,11 @@ def test_status_check_copy_number_button(frame, db, no_dialogs, opened_pages):
     assert dlg.copy_button.GetLabel() == "Kopiraj broj" and dlg.copy_button.IsEnabled()
     _set_clipboard("nešto drugo")
     dlg.copy_button.Command(wx.CommandEvent(wx.wxEVT_BUTTON))  # klik
-    assert _clipboard_text() == "68800166666666" and opened_pages == []  # stranica se ne otvara
-    assert "68800166666666" in dlg.hint.GetLabel()
+    assert _clipboard_text() == "66666666" and opened_pages == []  # stranica se ne otvara
+    assert "66666666" in dlg.hint.GetLabel()
     dlg.skip()
     _set_clipboard("nešto drugo")
-    assert dlg.copy_number() and _clipboard_text() == "68800177777777"
+    assert dlg.copy_number() and _clipboard_text() == "77777777"
     dlg.skip()  # pošiljka bez broja: nema šta da se kopira
     assert not dlg.copy_button.IsEnabled() and not dlg.copy_number()
     dlg.Destroy()
@@ -1008,11 +1010,11 @@ def test_status_check_copies_number_once_per_shipment(frame, db, no_dialogs, mon
     real = status_check_ui.copy_to_clipboard
     monkeypatch.setattr(status_check_ui, "copy_to_clipboard", lambda text: copies.append(text) or real(text))
     dlg = status_check_ui.StatusCheckDialog(frame, db, ids)
-    assert copies == ["68800144444444"]
+    assert copies == ["44444444"]
     dlg.save_current()
-    assert copies == ["68800144444444", "68800155555555"]
+    assert copies == ["44444444", "55555555"]
     dlg.list.Select(0)  # klik na red u spisku
-    assert copies[-1] == "68800144444444" and len(copies) == 3
+    assert copies[-1] == "44444444" and len(copies) == 3
     dlg.Destroy()
 
 
@@ -1041,7 +1043,7 @@ def test_status_check_with_busy_clipboard_shows_number_without_error(frame, db, 
     _add_company(frame, db, "Firma V")
     sid = _add_shipment(frame, db, "Ana", tracking="66666666")
     dlg = status_check_ui.StatusCheckDialog(frame, db, [sid])
-    assert "prepišite ga ručno: 68800166666666" in dlg.hint.GetLabel()
+    assert "izaberite 688001, pa prepišite ga ručno: 66666666" in dlg.hint.GetLabel()
     assert dlg.open_page() and "ručno" in dlg.hint.GetLabel()  # stranica se ipak otvara
     dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
     assert dlg.save_current() == 1  # upis ne zavisi od clipboard-a

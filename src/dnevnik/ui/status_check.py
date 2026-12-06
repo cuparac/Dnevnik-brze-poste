@@ -47,10 +47,13 @@ def copy_to_clipboard(text: str) -> bool:
     return False
 
 
-def copied_text(number: str, ok: bool) -> str:
+def copied_text(number: str, ok: bool, prefix: str = "") -> str:
+    """Poruka posle kopiranja; `prefix` = početak broja koji se bira na stranici (City Express)."""
+    choose = f"na stranici kurira izaberite {prefix}, pa " if prefix else ""
     if ok:
-        return f"Broj {number} je kopiran — nalepite ga na stranici kurira (Ctrl+V)."
-    return f"Clipboard je zauzet, broj nije kopiran — prepišite ga ručno: {number}"
+        return (f"Broj {number} je kopiran — {choose}nalepite ga" + ("" if prefix else " na stranici kurira")
+                + " (Ctrl+V).")
+    return f"Clipboard je zauzet, broj nije kopiran — {choose}prepišite ga ručno: {number}"
 
 
 def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
@@ -62,7 +65,8 @@ def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
     copied = copy_to_clipboard(item.page_number)
     if not launch_browser(item.tracking_url):
         wx.MessageBox(f"Pregledač nije mogao da se otvori.\nAdresa: {item.tracking_url}\n"
-                      + copied_text(item.page_number, copied), "Stranica za praćenje", wx.OK | wx.ICON_WARNING, parent)
+                      + copied_text(item.page_number, copied, item.page_prefix), "Stranica za praćenje",
+                      wx.OK | wx.ICON_WARNING, parent)
         return False, copied
     return True, copied
 
@@ -195,7 +199,8 @@ class StatusCheckDialog(wx.Dialog):
         if problem:
             self.hint.SetLabel(problem)
         else:
-            self.hint.SetLabel(copied_text(item.page_number, copy_to_clipboard(item.page_number)))
+            copied = copy_to_clipboard(item.page_number)
+            self.hint.SetLabel(copied_text(item.page_number, copied, item.page_prefix))
         self.picked_up.SetValue(item.picked_up)
         self.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus(item.delivery_status)))
         self.Layout()
@@ -206,7 +211,7 @@ class StatusCheckDialog(wx.Dialog):
             return False
         opened, copied = open_tracking_page(self, self.current)
         if opened:
-            self.hint.SetLabel(copied_text(self.current.page_number, copied))
+            self.hint.SetLabel(copied_text(self.current.page_number, copied, self.current.page_prefix))
         return opened
 
     def copy_number(self) -> bool:
@@ -215,7 +220,7 @@ class StatusCheckDialog(wx.Dialog):
         if item is None or not item.tracking_number:
             return False
         copied = copy_to_clipboard(item.page_number)
-        self.hint.SetLabel(copied_text(item.page_number, copied))
+        self.hint.SetLabel(copied_text(item.page_number, copied, item.page_prefix))
         self.Layout()
         return copied
 

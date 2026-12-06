@@ -19,6 +19,9 @@ from dnevnik.services.shipments import set_delivery_status, set_picked_up
 from dnevnik.services.tracking import compact
 
 SOURCE_CHECK = "provera"
+# Kuriri čija stranica za praćenje početak broja (npr. 688001) bira iz padajućeg menija, pa se kopira samo
+# ostatak broja (zahtev vlasnika 2026-12-06). Post Express („PE…“) i ostali primaju ceo broj.
+PREFIX_FROM_MENU = {"City Express"}
 
 
 @dataclass
@@ -31,11 +34,24 @@ class CheckItem:
     tracking_url: str | None
     picked_up: bool
     delivery_status: str
+    prefixes: tuple[str, ...] = ()
 
     @property
     def page_number(self) -> str:
-        """Broj za polje na stranici kurira: bez razmaka i kosih crta (City Express prima samo cifre i crtice)."""
-        return compact(self.tracking_number)
+        """Broj za polje na stranici kurira: bez razmaka i kosih crta; za City Express bez početka
+        (688001/002/005), jer se on na stranici bira iz padajućeg menija."""
+        number = compact(self.tracking_number)
+        return number[len(self.page_prefix):]
+
+    @property
+    def page_prefix(self) -> str:
+        """Početak broja koji se bira na stranici kurira ("" = kopira se ceo broj)."""
+        number = compact(self.tracking_number)
+        if self.courier_name in PREFIX_FROM_MENU:
+            for prefix in sorted(self.prefixes, key=len, reverse=True):
+                if number.startswith(prefix) and len(number) > len(prefix):
+                    return prefix
+        return ""
 
     def page_problem(self) -> str | None:
         """Zašto stranica ne može da se otvori za ovu pošiljku (None = može)."""
@@ -52,14 +68,14 @@ def check_items(session: Session, shipment_ids: list[int]) -> list[CheckItem]:
     if not shipment_ids:
         return []
     rows = session.execute(
-        select(Shipment, Courier.name, Courier.tracking_url)
+        select(Shipment, Courier)
         .join(Courier, Shipment.courier_id == Courier.id)
         .where(Shipment.id.in_(shipment_ids), Shipment.is_deleted.is_(False))
     ).all()
     by_id = {
-        s.id: CheckItem(s.id, s.sent_date, s.recipient_name, name, s.tracking_number, url, bool(s.picked_up),
-                        s.delivery_status)
-        for s, name, url in rows
+        s.id: CheckItem(s.id, s.sent_date, s.recipient_name, c.name, s.tracking_number, c.tracking_url,
+                        bool(s.picked_up), s.delivery_status, tuple(compact(p) for p in c.prefixes))
+        for s, c in rows
     }
     return [by_id[i] for i in shipment_ids if i in by_id]
 

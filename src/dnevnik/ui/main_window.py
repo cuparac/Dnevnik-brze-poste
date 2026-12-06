@@ -1015,7 +1015,7 @@ class MainFrame(wx.Frame):
             return False
         opened, copied = status_check_ui.open_tracking_page(self, items[0])
         if opened:
-            self.status.SetStatusText(status_check_ui.copied_text(items[0].page_number, copied), 0)
+            self.status.SetStatusText(status_check_ui.copied_text(items[0].page_number, copied, items[0].page_prefix), 0)
         return opened
 
     def on_status_check(self) -> list[int]:
