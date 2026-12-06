@@ -204,6 +204,21 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   uvek prva i van sačuvanih podešavanja. Dva postojeća testa prevlačenja prilagođena (mesto 0 je kolona sa
   kućicama, skrivena). Na Windows-u se proverava posle objave.
 
+**Prikaz po stranama (zahtev vlasnika 2026-12-06: strane kao opcija; 0.4.3, lokalno):**
+- **Prikaz → Prikaz po stranama** (stavka sa kvačicom, podrazumevano isključeno; podešavanje `prikaz_po_stranama`).
+  Isključeno: kao ranije, sve pošiljke u jednoj tabeli (virtuelna tabela, pomeranje).
+- Uključeno: veličina strane = broj redova koji staje u tabelu bez vertikalnog pomeranja; računa se iz visine
+  tabele i menja pri promeni veličine prozora (prva pošiljka sa strane ostaje na prikazanoj strani). Traka ispod
+  tabele: „« Prva“, „‹ Prethodna“, „Strana X od Y · pošiljke a–b od N“, „Sledeća ›“, „Poslednja »“ (dugmad se
+  onemogućavaju na prvoj/poslednjoj strani; znakovi « ‹ › » su i u starim Windows fontovima).
+- Pošiljke se i dalje učitavaju jednim upitom (filteri, sortiranje); strana je deo te liste, pa nema dodatnih
+  upita pri listanju. Rb. se nastavlja (tabela ima pomak). Oznake/kućice važe za prikazanu stranu, „Sve“ označava
+  stranu, prelazak na drugu stranu poništava oznake. Posle unosa/izmene prikazuje se strana te pošiljke. Zbirovi,
+  statistika i izvoz (PDF/Excel) — sve pošiljke prikaza (izvoz je ranije koristio redove tabele; sada celu listu).
+- Provereno: pravi prozor na macOS-u (snimak: strana 2 od 8, bez vertikalnog pomeranja; povećanje prozora → 15
+  po strani), 4 nova testa (ukupno 230): podrazumevano isključeno, dugmad/natpis/Rb./pamćenje, strana izmenjene
+  pošiljke, oznake po strani, izvoz svih pošiljaka, veličina strane prema visini tabele.
+
 **Sledeća ispravka (zahtev vlasnika 2026-12-06): pamćenje širine kolona** u glavnoj tabeli (kao što se već pamte
 redosled i vidljivost kolona), uključujući vraćanje na podrazumevane širine.
 

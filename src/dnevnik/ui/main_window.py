@@ -62,6 +62,7 @@ HEADER_BG = wx.Colour(31, 58, 95)  # tamnoplava poslovna boja
 ALL_COMPANIES = "Sve firme"
 ALL_YEARS = "Sve godine"
 CUSTOM_VIEW = "Prilagođen pregled"
+PAGES_SETTING = "prikaz_po_stranama"  # Prikaz → Prikaz po stranama ("1" = uključeno)
 CHECKBOX_SETTING = "kucice_za_oznacavanje"  # Prikaz → Kućice za označavanje ("1" = uključeno)
 
 PICKUP_CHOICES = [("Svi", None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
@@ -90,6 +91,11 @@ class MainFrame(wx.Frame):
         self.sort_key, self.sort_desc, self.sort_col = "id", True, -1
         self._pressed_col: int | None = None  # zaglavlje pritisnuto mišem (sortira se pri puštanju)
         self._col_moved = False
+        self.all_rows: list = []  # sve pošiljke trenutnog prikaza (filteri); tabela prikazuje sve ili jednu stranu
+        self.paged = False
+        self.page = 0
+        self._page_size = 30
+        self._shown_size = 0  # veličina strane pri poslednjem prikazu
         self._search_timer = wx.Timer(self)
         set_app_icon(self)
 
@@ -196,11 +202,35 @@ class MainFrame(wx.Frame):
 
         self.grid, self.table = create_shipment_grid(root)
 
+        # Prikaz po stranama (Prikaz → Prikaz po stranama): na strani je onoliko pošiljaka koliko stane u tabelu.
+        self.pager = wx.Panel(root)
+        self.first_button = wx.Button(self.pager, label="« Prva")
+        self.prev_button = wx.Button(self.pager, label="‹ Prethodna")
+        self.page_label = wx.StaticText(self.pager, label="", style=wx.ALIGN_CENTRE_HORIZONTAL | wx.ST_NO_AUTORESIZE)
+        self.page_label.SetMinSize(self.FromDIP(wx.Size(330, -1)))
+        self.next_button = wx.Button(self.pager, label="Sledeća ›")
+        self.last_button = wx.Button(self.pager, label="Poslednja »")
+        p_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        p_sizer.AddStretchSpacer()
+        for ctrl in (self.first_button, self.prev_button):
+            p_sizer.Add(ctrl, 0, wx.RIGHT, 6)
+        p_sizer.Add(self.page_label, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT | wx.RIGHT, 8)
+        for ctrl in (self.next_button, self.last_button):
+            p_sizer.Add(ctrl, 0, wx.LEFT, 6)
+        p_sizer.AddStretchSpacer()
+        self.pager.SetSizer(p_sizer)
+        self.pager.Hide()
+        self.first_button.Bind(wx.EVT_BUTTON, lambda e: self.go_to_page(0))
+        self.prev_button.Bind(wx.EVT_BUTTON, lambda e: self.go_to_page(self.page - 1))
+        self.next_button.Bind(wx.EVT_BUTTON, lambda e: self.go_to_page(self.page + 1))
+        self.last_button.Bind(wx.EVT_BUTTON, lambda e: self.go_to_page(self.page_count() - 1))
+
         main = wx.BoxSizer(wx.VERTICAL)
         main.Add(header, 0, wx.EXPAND)
         main.Add(a_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
         main.Add(f_sizer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
         main.Add(self.grid, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
+        main.Add(self.pager, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
         root.SetSizer(main)
 
         self.status = self.CreateStatusBar(3)
@@ -230,6 +260,7 @@ class MainFrame(wx.Frame):
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_CLICK, self._on_cell_click)
         self.grid.Bind(gridlib.EVT_GRID_CELL_RIGHT_CLICK, self._on_cell_right_click)
         self.grid.Bind(wx.EVT_KEY_DOWN, self._on_grid_key)
+        self.grid.GetGridWindow().Bind(wx.EVT_SIZE, self._on_grid_size)
         self.Bind(wx.EVT_CLOSE, self._on_close)
 
         self.reload_choices()
@@ -295,6 +326,8 @@ class MainFrame(wx.Frame):
         m_view = wx.Menu()
         self.checkbox_item = m_view.AppendCheckItem(wx.ID_ANY, "Kućice za označavanje")
         self.Bind(wx.EVT_MENU, lambda e: self.set_checkboxes(e.IsChecked()), self.checkbox_item)
+        self.pages_item = m_view.AppendCheckItem(wx.ID_ANY, "Prikaz po stranama")
+        self.Bind(wx.EVT_MENU, lambda e: self.set_paged(e.IsChecked()), self.pages_item)
         bar.Append(m_file, "Datoteka")
         bar.Append(m_ship, "Pošiljke")
         bar.Append(m_fin, "Finansije")
@@ -346,8 +379,10 @@ class MainFrame(wx.Frame):
             hidden = get_setting(s, "hidden_columns", "")
             order = get_setting(s, "column_order", "")
             checkboxes = get_setting(s, CHECKBOX_SETTING, "") == "1"
+            paged = get_setting(s, PAGES_SETTING, "") == "1"
         self.apply_column_order((order or "").split("|"))
         self.set_checkboxes(checkboxes, save=False)
+        self.set_paged(paged, save=False, show=False)
         if active and active.isdigit() and int(active) in self.company_ids:
             self.company_choice.SetSelection(self.company_ids.index(int(active)))
         for label in filter(None, (hidden or "").split("|")):
@@ -582,7 +617,78 @@ class MainFrame(wx.Frame):
         with self.db.session() as s:
             rows = list_rows(s, flt, self.sort_key, self.sort_desc)
             t = totals(s, flt)
-        self.table.replace_rows(self.grid, rows)
+        self.all_rows = rows
+        if self.paged and select_ids:  # npr. posle unosa ili izmene: strana na kojoj je ta pošiljka
+            index = next((i for i, r in enumerate(rows) if r.id == select_ids[0]), None)
+            if index is not None:
+                self.page = index // self.page_size()
+        self._show_rows(select_ids)
+        self.status.SetStatusText(f"Pošiljaka: {t.count}", 0)
+        self.status.SetStatusText(
+            f"Poštarina (plaća pošiljalac): {format_amount(t.postage_sender)} RSD, "
+            f"nefakturisano {format_amount(t.postage_not_invoiced)}   ·   "
+            f"Otkup: {format_amount(t.cod_total)} RSD, neisplaćeno {format_amount(t.cod_unpaid)}",
+            1,
+        )
+        self.status.SetStatusText(f"Baza: {self.db.path}", 2)
+
+    # --- prikaz po stranama ------------------------------------------------------
+    def page_size(self) -> int:
+        """Koliko pošiljaka staje u tabelu bez pomeranja (menja se sa veličinom prozora)."""
+        height = self.grid.GetGridWindow().GetClientSize().height
+        row = self.grid.GetDefaultRowSize()
+        if height > row and row > 0:
+            self._page_size = max(1, height // row)
+        return self._page_size
+
+    def page_count(self) -> int:
+        return max(1, -(-len(self.all_rows) // self.page_size())) if self.paged else 1
+
+    def go_to_page(self, page: int) -> None:
+        self.page = page
+        self._show_rows([])
+
+    def set_paged(self, paged: bool, save: bool = True, show: bool = True) -> None:
+        """Prikaz po stranama ili sve pošiljke u jednoj tabeli (pomeranjem)."""
+        first = self.table.offset + max(self.grid.GetFirstFullyVisibleRow(), 0) if self.table.rows else 0
+        selected = self.selected_ids()
+        self.paged = paged
+        self.pages_item.Check(paged)
+        self.pager.Show(paged)
+        self._root.Layout()
+        if save:
+            self._save_setting(PAGES_SETTING, "1" if paged else "")
+        if show:
+            self.page = first // self.page_size() if paged else 0
+            self._show_rows(selected)
+            if not paged and self.all_rows:
+                self.grid.MakeCellVisible(min(first, len(self.all_rows) - 1), 0)
+
+    def _on_grid_size(self, event: wx.SizeEvent) -> None:
+        event.Skip()
+        if self.paged:
+            wx.CallAfter(self._repaginate)
+
+    def _repaginate(self) -> None:
+        """Prozor je promenio veličinu: nova veličina strane, a prva pošiljka sa strane ostaje vidljiva."""
+        if not self or not self.paged or not self.all_rows:
+            return
+        new_size = self.page_size()
+        if new_size != self._shown_size:
+            self.page = self.table.offset // new_size
+            self._show_rows(self.selected_ids())
+
+    def _show_rows(self, select_ids: list[int]) -> None:
+        """Tabela prikazuje sve pošiljke ili trenutnu stranu; oznake se vraćaju na pošiljke koje su prikazane."""
+        rows, start = self.all_rows, 0
+        if self.paged:
+            size = self.page_size()
+            self.page = min(max(self.page, 0), self.page_count() - 1)
+            start = self.page * size
+            rows = self.all_rows[start:start + size]
+            self._shown_size = size
+            self._update_pager(start, len(rows))
+        self.table.replace_rows(self.grid, rows, start)
         self.grid.ClearSelection()
         if select_ids:
             positions = {r.id: i for i, r in enumerate(rows)}
@@ -594,14 +700,18 @@ class MainFrame(wx.Frame):
             if first is not None:
                 self.grid.SetGridCursor(first, 0)
                 self.grid.MakeCellVisible(first, 0)
-        self.status.SetStatusText(f"Pošiljaka: {t.count}", 0)
-        self.status.SetStatusText(
-            f"Poštarina (plaća pošiljalac): {format_amount(t.postage_sender)} RSD, "
-            f"nefakturisano {format_amount(t.postage_not_invoiced)}   ·   "
-            f"Otkup: {format_amount(t.cod_total)} RSD, neisplaćeno {format_amount(t.cod_unpaid)}",
-            1,
-        )
-        self.status.SetStatusText(f"Baza: {self.db.path}", 2)
+        elif self.paged and rows:
+            self.grid.MakeCellVisible(0, 0)
+
+    def _update_pager(self, start: int, shown: int) -> None:
+        total = len(self.all_rows)
+        pages = self.page_count()
+        span = f"pošiljke {start + 1}–{start + shown} od {total}" if total else "nema pošiljaka"
+        self.page_label.SetLabel(f"Strana {self.page + 1} od {pages}  ·  {span}")
+        self.first_button.Enable(self.page > 0)
+        self.prev_button.Enable(self.page > 0)
+        self.next_button.Enable(self.page < pages - 1)
+        self.last_button.Enable(self.page < pages - 1)
 
     # --- izbor u tabeli --------------------------------------------------------
     def selected_rows(self) -> list[int]:
@@ -974,7 +1084,7 @@ class MainFrame(wx.Frame):
         return next(i for i, c in enumerate(COLUMNS) if c.ident == key)
 
     def _export(self, kind: str) -> None:
-        if not self.table.rows:
+        if not self.all_rows:
             wx.MessageBox("Nema pošiljaka za izvoz u trenutnom prikazu.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return
         # Ponuđene su kolone koje su vidljive u tabeli; mogu se promeniti pre izvoza.
@@ -999,9 +1109,9 @@ class MainFrame(wx.Frame):
                 with self.db.session() as s:
                     t = totals(s, flt)
                 if kind == "pdf":
-                    export_pdf(self.table.rows, t, self._report_info(), path, columns)
+                    export_pdf(self.all_rows, t, self._report_info(), path, columns)
                 else:
-                    export_xlsx(self.table.rows, t, self._report_info(), path, columns)
+                    export_xlsx(self.all_rows, t, self._report_info(), path, columns)
         except (OSError, FontNotFoundError) as err:
             wx.MessageBox(f"Izvoz nije uspeo:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return False

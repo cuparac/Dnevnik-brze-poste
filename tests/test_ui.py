@@ -1317,7 +1317,7 @@ def test_checkboxes_hidden_by_default_menu_shows_and_remembers(frame, db):
 
     bar = frame.GetMenuBar()
     view = bar.GetMenu(bar.FindMenu("Prikaz"))
-    assert [i.GetItemLabelText() for i in view.GetMenuItems()] == ["Kućice za označavanje"]
+    assert [i.GetItemLabelText() for i in view.GetMenuItems()] == ["Kućice za označavanje", "Prikaz po stranama"]
     assert not frame.checkboxes_shown() and not frame.checkbox_item.IsChecked()  # podrazumevano kao ranije
     frame.set_checkboxes(True)
     assert frame.checkboxes_shown() and frame.checkbox_item.IsChecked()
@@ -1392,3 +1392,82 @@ def test_checkbox_column_stays_first_and_out_of_saved_settings(frame, db):
         assert get_setting(s, "hidden_columns", "") == "Mesto"  # kućice se ne pamte kao sakrivena kolona
     frame.reset_column_order()
     assert frame.grid.GetColAt(0) == SELECT_COL and frame.column_order()[0] == "rb"
+
+
+# --- prikaz po stranama (Prikaz → Prikaz po stranama) --------------------------------------
+def _many_shipments(frame, db, count):
+    from dnevnik.services.couriers import list_couriers
+    from dnevnik.services.shipments import ShipmentInput, create_shipment
+
+    company = _add_company(frame, db, "Strane")
+    with db.session() as s:
+        courier = next(c.id for c in list_couriers(s) if c.name == "BEX")
+        for i in range(count):
+            create_shipment(s, ShipmentInput(company_id=company, courier_id=courier, sent_date=date(2026, 3, 1),
+                                             recipient_name=f"Primalac {i + 1:02d}", postage="300,00",
+                                             tracking_number=""))
+        s.commit()
+    frame.sort_key, frame.sort_desc = "recipient_name", False
+    frame.refresh()
+
+
+def test_paged_view_off_by_default_shows_all(frame, db):
+    _many_shipments(frame, db, 25)
+    assert not frame.paged and not frame.pages_item.IsChecked() and not frame.pager.IsShown()
+    assert frame.grid.GetNumberRows() == 25
+
+
+def test_paged_view_pages_buttons_numbers_and_remembers(frame, db, monkeypatch):
+    _many_shipments(frame, db, 25)
+    monkeypatch.setattr(frame, "page_size", lambda: 10)  # koliko staje u tabelu (u testu stalno)
+    frame.set_paged(True)
+    assert frame.pager.IsShown() and frame.page_count() == 3 and frame.grid.GetNumberRows() == 10
+    assert frame.page_label.GetLabel() == "Strana 1 od 3  ·  pošiljke 1–10 od 25"
+    assert not frame.prev_button.IsEnabled() and frame.next_button.IsEnabled()
+    frame.next_button.Command(wx.CommandEvent(wx.wxEVT_BUTTON))  # klik na „Sledeća ›“
+    assert frame.page == 1 and frame.table.GetValue(0, 0) == "11"  # redni broj se nastavlja
+    assert frame.table.GetValue(0, col("recipient_name")) == "Primalac 11"
+    frame.last_button.Command(wx.CommandEvent(wx.wxEVT_BUTTON))
+    assert frame.grid.GetNumberRows() == 5 and not frame.next_button.IsEnabled()
+    assert frame.page_label.GetLabel() == "Strana 3 od 3  ·  pošiljke 21–25 od 25"
+    assert frame.status.GetStatusText(0) == "Pošiljaka: 25"  # zbirovi su za ceo prikaz, ne za stranu
+    frame.first_button.Command(wx.CommandEvent(wx.wxEVT_BUTTON))
+    assert frame.page == 0
+    frame.go_to_page(99)  # van opsega: poslednja strana
+    assert frame.page == 2
+    second = MainFrame(db)  # izbor se pamti
+    assert second.paged and second.pages_item.IsChecked() and second.pager.IsShown()
+    second.Destroy()
+    frame.set_paged(False)
+    assert frame.grid.GetNumberRows() == 25 and not frame.pager.IsShown()
+
+
+def test_paged_view_opens_page_of_changed_shipment_and_exports_all(frame, db, monkeypatch, tmp_path, no_dialogs):
+    _many_shipments(frame, db, 25)
+    monkeypatch.setattr(frame, "page_size", lambda: 10)
+    frame.set_paged(True)
+    target = frame.all_rows[22].id
+    frame.refresh(select_ids=[target])  # npr. posle izmene te pošiljke
+    assert frame.page == 2 and frame.selected_ids() == [target]
+    frame.go_to_page(0)
+    assert frame.selected_ids() == []  # oznake važe za prikazanu stranu
+    frame.toggle_all_marks()  # „Sve“ označava pošiljke na strani
+    assert len(frame.selected_ids()) == 10
+    assert frame.write_report("xlsx", tmp_path / "sve.xlsx")
+    from openpyxl import load_workbook
+
+    sheet = load_workbook(tmp_path / "sve.xlsx").active
+    names = [c.value for row in sheet.iter_rows() for c in row if isinstance(c.value, str)]
+    assert "Primalac 25" in names and "Primalac 01" in names  # izvoz sadrži sve pošiljke, ne samo stranu
+
+
+def test_page_size_follows_table_height(frame, db):
+    _many_shipments(frame, db, 60)
+    frame.set_paged(True)
+    for _ in range(3):
+        wx.Yield()
+    height = frame.grid.GetGridWindow().GetClientSize().height
+    expected = max(1, height // frame.grid.GetDefaultRowSize())
+    assert frame.page_size() == expected
+    frame._repaginate()
+    assert frame.grid.GetNumberRows() == min(expected, 60)

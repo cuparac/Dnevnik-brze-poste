@@ -64,6 +64,7 @@ class ShipmentTable(gridlib.GridTableBase):
     def __init__(self):
         super().__init__()
         self.rows: list[ShipmentRow] = []
+        self.offset = 0  # redni broj prvog reda (prikaz po stranama: druga strana počinje od 31, ...)
 
     def GetNumberRows(self):
         return len(self.rows)
@@ -86,16 +87,17 @@ class ShipmentTable(gridlib.GridTableBase):
             grid = self.GetView()
             return "1" if grid is not None and 0 <= row < len(self.rows) and grid.IsInSelection(row, 0) else ""
         if 0 <= row < len(self.rows):
-            return COLUMNS[col].value(row, self.rows[row])
+            return COLUMNS[col].value(self.offset + row, self.rows[row])
         return ""
 
     def SetValue(self, row, col, value):
         # Tabela je samo za pregled; izmene idu kroz forme i servise.
         pass
 
-    def replace_rows(self, grid: gridlib.Grid, rows: list[ShipmentRow]) -> None:
+    def replace_rows(self, grid: gridlib.Grid, rows: list[ShipmentRow], offset: int = 0) -> None:
         old, new = len(self.rows), len(rows)
         self.rows = rows
+        self.offset = offset
         grid.BeginBatch()
         if new < old:
             grid.ProcessTableMessage(
