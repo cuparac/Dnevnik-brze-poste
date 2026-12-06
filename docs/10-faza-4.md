@@ -173,6 +173,24 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   provera statusa kod kurira, finansije, statistika, izveštaji, uvoz, rezervne kopije, ažuriranja, česta pitanja;
   u meniju Pomoć „Korisničko uputstvo“ (isporučuje se uz program). Stavka se dodaje tek kad je uputstvo gotovo.
 
+**Sledeća ispravka (zahtev vlasnika 2026-12-06): pamćenje širine kolona** u glavnoj tabeli (kao što se već pamte
+redosled i vidljivost kolona), uključujući vraćanje na podrazumevane širine.
+
+**Digitalni potpis Windows programa (pitanje vlasnika 2026-12-06; odluka vlasnika — traži trošak ili nalog):**
+upozorenja pri preuzimanju i pokretanju („nije često preuzimano“, „Windows je zaštitio vaš računar“) daje Microsoft
+SmartScreen jer program nije potpisan i nema „reputaciju“. Mogućnosti:
+- *OV sertifikat za potpisivanje koda* (Sectigo, DigiCert, GlobalSign, Certum…; godišnja pretplata, provera
+  identiteta; ključ na hardverskom tokenu ili u „cloud“ potpisivanju za GitHub build). Od 2024. ni OV ni skuplji EV
+  ne uklanjaju upozorenje odmah — reputacija se gradi kako program preuzima više ljudi, ali potpis je preduslov.
+- *Microsoft Store* (registracija za pojedince i firme je besplatna): MSIX paket potpisuje Microsoft, instalacija iz
+  Store-a ne daje upozorenja, a Store sam ažurira program. Veća promena načina distribucije — uklapa se u 4e
+  (instalacije za v1); proveriti Windows 10 32-bit i pravila naloga.
+- *Azure Artifact Signing* (Microsoft, jeftino) — trenutno nije dostupno pojedincima van SAD/Kanade ni firmama iz
+  Srbije.
+- Sopstveni (self-signed) potpis ne pomaže.
+Ako Windows Defender prijavljuje konkretan virus (npr. „Trojan…“), to je lažna dojava čestа kod PyInstaller programa:
+prijava Microsoft-u kao lažna dojava, a instalacija (4e) umesto jednog `.exe` obično smanjuje takve dojave.
+
 **4c — Priprema za GitHub (pravilo 12).** `README.md` — **zahtev vlasnika (2026-12-06): moderan i što bolji**:
 ikona i naziv na vrhu, značke (poslednje izdanje, stanje GitHub build-a, platforme, licenca/prava), kratak opis u
 jednoj rečenici, snimci ekrana programa (glavni prozor, unos pošiljke, statistika, „O programu“), sadržaj sa
