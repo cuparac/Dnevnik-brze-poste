@@ -58,7 +58,7 @@ Završno testiranje na svim platformama, portable programi (Windows .exe, macOS 
 | Deo | Stanje |
 |---|---|
 | 4a Windows ARM64 (zahtev vlasnika) | urađeno lokalno, čeka GitHub build |
-| 4b Meni Pomoć: O programu (autor, prava, ikona), provera i preuzimanje ažuriranja, korisničko uputstvo | u radu (O programu i ažuriranja urađeni lokalno; uputstvo sledi) |
+| 4b Meni Pomoć: O programu (autor, prava, ikona), provera i preuzimanje ažuriranja, korisničko uputstvo | urađeno (O programu i ažuriranja u v0.4.0/0.4.1; uputstvo lokalno, 0.4.2) |
 | 4c Priprema za GitHub (README, build uputstvo, provera ličnih podataka) | predlog |
 | 4d Završno testiranje | predlog |
 | 4e Verzija 1.0 | predlog |

@@ -36,3 +36,8 @@ def resource_dir() -> Path:
 def icon_path() -> Path:
     """Ikona prozora (više veličina u jednom .ico fajlu)."""
     return resource_dir() / "resources" / "icon.ico"
+
+
+def manual_path() -> Path:
+    """Korisničko uputstvo (HTML sa slikama), isporučuje se uz program."""
+    return resource_dir() / "resources" / "uputstvo" / "index.html"

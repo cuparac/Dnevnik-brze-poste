@@ -10,7 +10,7 @@ import wx
 
 from dnevnik import APP_NAME, __version__
 from dnevnik.db.session import Database
-from dnevnik.paths import resource_dir
+from dnevnik.paths import manual_path, resource_dir
 from dnevnik.services.backup import auto_settings
 
 AUTHOR = "Milan Janković"
@@ -82,3 +82,17 @@ class AboutDialog(wx.Dialog):
         sizer.Add(close, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 16)
         self.SetSizerAndFit(sizer)
         self.CentreOnParent()
+
+
+def open_manual(parent: wx.Window, launch=None) -> bool:
+    """Otvara korisničko uputstvo u podrazumevanom pregledaču."""
+    path = manual_path()
+    if not path.is_file():
+        wx.MessageBox(f"Korisničko uputstvo nije pronađeno:\n{path}", "Korisničko uputstvo",
+                      wx.OK | wx.ICON_WARNING, parent)
+        return False
+    if (launch or wx.LaunchDefaultBrowser)(path.as_uri()):
+        return True
+    wx.MessageBox(f"Pregledač nije mogao da se otvori. Uputstvo je ovde:\n{path}", "Korisničko uputstvo",
+                  wx.OK | wx.ICON_WARNING, parent)
+    return False

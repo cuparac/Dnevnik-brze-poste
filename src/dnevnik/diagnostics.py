@@ -119,6 +119,22 @@ def check_https_certificates() -> str:
     return f"korenskih sertifikata: {count} (sistem + certifi)"
 
 
+def check_manual() -> str:
+    """Korisničko uputstvo (Pomoć → Korisničko uputstvo) mora biti u programu, sa slikama."""
+    import re
+
+    from dnevnik.paths import manual_path
+
+    path = manual_path()
+    if not path.is_file():
+        raise AssertionError(f"uputstvo nije u programu: {path}")
+    images = re.findall(r'src="([^"]+)"', path.read_text(encoding="utf-8"))
+    missing = [src for src in images if not (path.parent / src).is_file()]
+    if missing:
+        raise AssertionError("nedostaju slike uputstva: " + ", ".join(missing))
+    return f"uputstvo i {len(images)} slika"
+
+
 def _system_info(report: Report) -> None:
     from dnevnik import __version__
 
@@ -230,6 +246,7 @@ def run_diagnostics(folder: Path) -> int:
 
     report.step("Paket bez numpy (stariji procesori)", check_no_numpy)
     report.step("HTTPS sertifikati (provera ažuriranja)", check_https_certificates)
+    report.step("Korisničko uputstvo", check_manual)
     report.step("Kreiranje SQLite baze i migracija", open_db)
     if "db" in state:
         report.step("Upis test zapisa (opterećenje)", seed)

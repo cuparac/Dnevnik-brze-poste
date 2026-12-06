@@ -49,7 +49,7 @@ from dnevnik.ui.data_io import ColumnsDialog, ImportDialog
 from dnevnik.ui.deleted import DeletedShipmentsDialog
 from dnevnik.ui import status_check as status_check_ui
 from dnevnik.ui import updates as updates_ui
-from dnevnik.ui.about import AboutDialog
+from dnevnik.ui.about import AboutDialog, open_manual
 from dnevnik.services import updates as updates_service
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
@@ -285,6 +285,8 @@ class MainFrame(wx.Frame):
         bar.Append(m_fin, "Finansije")
         bar.Append(m_reg, "Šifarnici")
         m_help = wx.Menu()
+        self._menu(m_help, "Korisničko uputstvo\tF1", lambda e: self.on_manual())
+        m_help.AppendSeparator()
         self._menu(m_help, "Proveri ažuriranja…", lambda e: self.on_check_updates())
         m_help.AppendSeparator()
         self._menu(m_help, "O programu…", lambda e: self.on_about())
@@ -980,6 +982,11 @@ class MainFrame(wx.Frame):
     # --- Pomoć: O programu i ažuriranja -----------------------------------------
     launch_after_close: Path | None = None
     popen = staticmethod(subprocess.Popen)  # zamenjivo u testovima
+
+    launch_manual = None  # zamenjivo u testovima (bez otvaranja pregledača)
+
+    def on_manual(self) -> bool:
+        return open_manual(self, self.launch_manual)
 
     def on_about(self) -> None:
         with AboutDialog(self, self.db) as dlg:

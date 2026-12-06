@@ -98,6 +98,30 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
 - Napomena za probu ažuriranja: v0.4.0 na toj mašini i dalje nema listu. Ako se pre toga u Edge-u otvori
   github.com, Windows preuzme koren i v0.4.0 može da proba „Preuzmi i pokreni“ prelaskom na 0.4.1.
 
+## 4b (kraj) — Korisničko uputstvo (urađeno lokalno, verzija 0.4.2, 2026-12-06)
+
+- `src/dnevnik/resources/uputstvo/index.html` — jedan HTML dokument na srpskom (latinica), sa sadržajem sa
+  linkovima i 19 poglavlja: instalacija i prvo pokretanje (koji fajl za koji računar, upozorenje SmartScreen-a,
+  gde su podaci), glavni prozor, firme, kurirske službe, unos pošiljke, primaoci, statusi i istorija, praćenje i
+  provera statusa kod kurira, pretraga/filteri/pregledi, rad sa tabelom, fakture i isplate otkupa, statistika,
+  izveštaji, uvoz iz Excel-a, brisanje i vraćanje, rezervne kopije, ažuriranja, prečice, česta pitanja. Radi bez
+  interneta, može se odštampati; na dnu autor i „Sva prava zadržana“.
+- 6 slika (`uputstvo/slike/`): ikona i snimci glavnog prozora, nove pošiljke, provere statusa, statistike i
+  rezervnih kopija — sa **izmišljenim test podacima**, bez ličnih podataka. Snimci su sa macOS-a u svetlom
+  izgledu; prave se skriptom `packaging/snimci_uputstva.py` (privremena baza, `screencapture`, smanjenje na običnu
+  rezoluciju — ukupno 0,8 MB).
+- Meni **Pomoć → Korisničko uputstvo** (taster **F1**) otvara uputstvo u podrazumevanom pregledaču; ako ga nema ili
+  pregledač ne može da se otvori, poruka sa putanjom.
+- Sadržaj je pisan iz koda (pravilo 5): navedene su samo postojeće mogućnosti. Ispravljena su tri mesta pre provere
+  (Ctrl+A u tabeli nije potvrđen — izbačen; raspakivanje pri pokretanju važi za Windows; pun spisak izvora u
+  istoriji).
+- Dijagnostika: novi korak „Korisničko uputstvo“ (uputstvo i sve slike su u zapakovanom programu).
+- **Testovi** (+6, ukupno 209): stavke menija Pomoć; otvaranje uputstva; **svaka putanja „Meni → Stavka“ iz
+  uputstva postoji u meniju programa** (24+ putanje); sve slike postoje, unutrašnji linkovi vode na postojeća
+  poglavlja, autor i prava navedeni; uputstvo ide u paket; korak dijagnostike.
+- **Provereno:** prikaz u pregledaču; lokalni macOS build — uputstvo i slike u paketu, dijagnostika prošla.
+  Na Windows-u se proverava posle GitHub build-a (dijagnostika) i kod vlasnika (F1 otvara uputstvo).
+
 ## Dopuna vlasnika (2026-12-06): čišće izdanje i instalacije za v1
 
 - **Izdanje bez nepotrebnih fajlova (urađeno lokalno, važi od sledećeg izdanja):** u izdanje na GitHub-u idu samo
@@ -109,7 +133,7 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
 
 ## Predlog ostalih delova
 
-**4b — Meni Pomoć: O programu, ažuriranja, korisničko uputstvo** (dopuna vlasnika 2026-12-06; „O programu“ i ažuriranja urađeni — odeljak iznad, uputstvo sledi).
+**4b — Meni Pomoć: O programu, ažuriranja, korisničko uputstvo** (dopuna vlasnika 2026-12-06; sve urađeno — odeljci iznad).
 - **„O programu“** (obavezno po zahtevu vlasnika): sličica ikone programa, naziv, verzija i platforma, **autor
   Milan Janković**, **„© 2026 Milan Janković. Sva prava zadržana.“**, gde je baza i gde su automatske kopije.
 - **Ažuriranja** (zahtev vlasnika): „Proveri ažuriranja…“ — samo na klik korisnika (bez provere u pozadini).

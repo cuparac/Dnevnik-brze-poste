@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dnevnik brze pošte — korisničko uputstvo</title>
+<style>
+  :root {
+    --plava: #1f3a5f; --plava-svetla: #e8eef6; --tekst: #1d2733; --siva: #5b6675; --linija: #d9e0e8;
+    --napomena: #fff7e0; --napomena-ivica: #e0b84a; --savet: #e9f6ec; --savet-ivica: #4a9c5d;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+         font-size: 16px; line-height: 1.6; color: var(--tekst); background: #f5f7fa; }
+  header { background: var(--plava); color: #fff; padding: 28px 24px; }
+  header .unutra { max-width: 1000px; margin: 0 auto; display: flex; align-items: center; gap: 20px; }
+  header img { width: 72px; height: 72px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  header h1 { margin: 0; font-size: 30px; }
+  header p { margin: 4px 0 0; opacity: .85; }
+  .okvir { max-width: 1000px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 250px 1fr; gap: 28px; }
+  nav { position: sticky; top: 16px; align-self: start; background: #fff; border: 1px solid var(--linija);
+        border-radius: 10px; padding: 14px 16px; font-size: 14px; max-height: calc(100vh - 32px); overflow: auto; }
+  nav strong { display: block; margin-bottom: 6px; color: var(--plava); }
+  nav ol { margin: 0; padding-left: 20px; }
+  nav li { margin: 3px 0; }
+  nav a { color: var(--tekst); text-decoration: none; }
+  nav a:hover { color: var(--plava); text-decoration: underline; }
+  main { min-width: 0; }
+  section { background: #fff; border: 1px solid var(--linija); border-radius: 10px; padding: 8px 28px 20px;
+            margin-bottom: 22px; }
+  h2 { color: var(--plava); border-bottom: 2px solid var(--plava-svetla); padding-bottom: 6px; margin-top: 22px; }
+  h3 { margin-bottom: 6px; }
+  a { color: #1d5fa8; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 15px; }
+  th, td { border: 1px solid var(--linija); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--plava-svetla); }
+  kbd { background: #f0f2f5; border: 1px solid #c4ccd6; border-bottom-width: 2px; border-radius: 4px;
+        padding: 1px 6px; font-family: inherit; font-size: 14px; white-space: nowrap; }
+  .meni { font-weight: 600; color: var(--plava); white-space: nowrap; }
+  .napomena, .savet { border-left: 4px solid; border-radius: 6px; padding: 10px 14px; margin: 14px 0; }
+  .napomena { background: var(--napomena); border-color: var(--napomena-ivica); }
+  .savet { background: var(--savet); border-color: var(--savet-ivica); }
+  figure { margin: 16px 0; }
+  figure img { max-width: 100%; border: 1px solid var(--linija); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  figcaption { color: var(--siva); font-size: 14px; margin-top: 4px; }
+  footer { text-align: center; color: var(--siva); font-size: 14px; padding: 10px 24px 30px; }
+  @media (max-width: 800px) { .okvir { grid-template-columns: 1fr; } nav { position: static; max-height: none; } }
+  @media print { nav { display: none; } .okvir { display: block; } body { background: #fff; }
+                 section { border: none; page-break-inside: avoid; } header { background: #fff; color: var(--plava); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="unutra">
+    <img src="slike/ikona.png" alt="Ikona programa">
+    <div>
+      <h1>Dnevnik brze pošte</h1>
+      <p>Korisničko uputstvo — evidencija pošiljaka brze pošte za jednu ili više firmi</p>
+    </div>
+  </div>
+</header>
+
+<div class="okvir">
+<nav>
+  <strong>Sadržaj</strong>
+  <ol>
+    <li><a href="#pocetak">Instalacija i prvo pokretanje</a></li>
+    <li><a href="#prozor">Glavni prozor</a></li>
+    <li><a href="#firme">Firme</a></li>
+    <li><a href="#kuriri">Kurirske službe</a></li>
+    <li><a href="#unos">Unos pošiljke</a></li>
+    <li><a href="#primaoci">Primaoci</a></li>
+    <li><a href="#statusi">Statusi i istorija</a></li>
+    <li><a href="#pracenje">Praćenje kod kurira</a></li>
+    <li><a href="#pretraga">Pretraga, filteri, pregledi</a></li>
+    <li><a href="#tabela">Rad sa tabelom</a></li>
+    <li><a href="#finansije">Fakture i isplate otkupa</a></li>
+    <li><a href="#statistika">Statistika</a></li>
+    <li><a href="#izvestaji">Izveštaji (PDF i Excel)</a></li>
+    <li><a href="#uvoz">Uvoz iz Excel-a</a></li>
+    <li><a href="#brisanje">Brisanje i vraćanje</a></li>
+    <li><a href="#kopije">Rezervne kopije</a></li>
+    <li><a href="#azuriranja">Ažuriranja</a></li>
+    <li><a href="#precice">Prečice na tastaturi</a></li>
+    <li><a href="#pitanja">Česta pitanja</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="pocetak">
+  <h2>1. Instalacija i prvo pokretanje</h2>
+  <p>Program je jedan fajl i ne instalira se. Preuzmite fajl za svoj računar sa stranice izdanja
+     (<a href="https://github.com/cuparac/Dnevnik-brze-poste/releases">github.com/cuparac/Dnevnik-brze-poste/releases</a>),
+     sačuvajte ga u neki folder (npr. „Dokumenti“) i pokrenite dvoklikom.</p>
+  <table>
+    <tr><th>Računar</th><th>Fajl</th></tr>
+    <tr><td>Windows 32-bit (radi i na 64-bit)</td><td><code>DnevnikBrzePoste-…-windows-x86.exe</code></td></tr>
+    <tr><td>Windows 64-bit</td><td><code>DnevnikBrzePoste-…-windows-x64.exe</code></td></tr>
+    <tr><td>Windows na ARM procesoru (npr. Snapdragon)</td><td><code>DnevnikBrzePoste-…-windows-arm64.exe</code></td></tr>
+    <tr><td>Mac sa Apple procesorom (M1 i noviji)</td><td><code>DnevnikBrzePoste-…-macos-arm64.zip</code></td></tr>
+    <tr><td>Mac sa Intel procesorom</td><td><code>DnevnikBrzePoste-…-macos-x64.zip</code></td></tr>
+  </table>
+  <div class="napomena"><strong>Upozorenje pri prvom pokretanju.</strong> Program nije digitalno potpisan, pa Windows
+    može prikazati poruku „Windows je zaštitio vaš računar“: kliknite <em>Više informacija</em> (More info), pa
+    <em>Ipak pokreni</em> (Run anyway). Na Mac-u raspakujte zip, pa prvi put otvorite program desnim klikom →
+    <em>Open</em>.</div>
+  <p>Pri prvom pokretanju program sam pravi bazu podataka. Na Windows-u pokretanje može potrajati nekoliko
+     sekundi, jer se program pri svakom pokretanju prvo raspakuje.</p>
+  <h3>Gde su podaci</h3>
+  <ul>
+    <li><strong>Windows:</strong> <code>%APPDATA%\DnevnikBrzePoste\dnevnik.sqlite3</code>
+        (obično <code>C:\Users\<em>korisnik</em>\AppData\Roaming\DnevnikBrzePoste</code>)</li>
+    <li><strong>Mac:</strong> <code>~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3</code></li>
+  </ul>
+  <p>Tačna putanja baze piše u donjem desnom uglu glavnog prozora i u <span class="meni">Pomoć → O programu…</span>.
+     Podaci se ne šalju nigde — sve ostaje na vašem računaru.</p>
+  <h3>Prvi koraci</h3>
+  <ol>
+    <li>Dodajte svoju firmu: <span class="meni">Šifarnici → Firme…</span> → <em>Nova firma…</em> (poglavlje 3).</li>
+    <li>Proverite kurirske službe: <span class="meni">Šifarnici → Kurirske službe…</span> — City Express, BEX, Post
+        Express, D Express, AKS i „Ostalo“ su već upisani (poglavlje 4).</li>
+    <li>Unesite prvu pošiljku: dugme <em>Nova pošiljka</em> ili <kbd>Ctrl</kbd>+<kbd>N</kbd> (poglavlje 5).</li>
+  </ol>
+</section>
+
+<section id="prozor">
+  <h2>2. Glavni prozor</h2>
+  <figure><img src="slike/glavni-prozor.png" alt="Glavni prozor">
+    <figcaption>Glavni prozor sa test podacima.</figcaption></figure>
+  <ul>
+    <li><strong>Meni</strong> (Datoteka, Pošiljke, Finansije, Šifarnici, Izveštaji, Pomoć) — sve radnje programa.</li>
+    <li><strong>Dugmad</strong> za najčešće radnje: Nova pošiljka, Izmeni, Kopiraj pošiljku, Obriši, Promeni status…,
+        Istorija, Fakturiši…, Isplata otkupa…, Statistika, PDF izveštaj, Excel izvoz, Rezervna kopija.</li>
+    <li><strong>Filteri</strong>: firma, godina, pregled, pretraga, kurir, statusi, ko plaća, otkup, datumi
+        (poglavlje 9).</li>
+    <li><strong>Tabela pošiljaka</strong> — jedna pošiljka u jednom redu.</li>
+    <li><strong>Statusna traka</strong> na dnu: broj prikazanih pošiljaka; zbir poštarine koju plaća pošiljalac i
+        koliko od nje nije fakturisano; zbir otkupa i koliko nije isplaćeno; putanja baze. Zbirovi važe za
+        pošiljke koje su trenutno prikazane (posle filtera).</li>
+  </ul>
+  <p>Na manjem ekranu dugmad i filteri prelaze u sledeći red, a prozor se otvara preko celog ekrana.</p>
+</section>
+
+<section id="firme">
+  <h2>3. Firme</h2>
+  <p>Program vodi pošiljke za jednu ili više firmi pošiljalaca. <span class="meni">Šifarnici → Firme…</span>
+     otvara spisak firmi: <em>Nova firma…</em>, <em>Izmeni…</em> (ili dvoklik) i <em>Arhiviraj</em>.</p>
+  <p>Podaci firme: naziv (obavezno), PIB, matični broj, adresa, mesto, telefon, e-mail, napomena.</p>
+  <p><strong>Arhivirana firma</strong> se više ne nudi pri unosu novih pošiljaka, ali njene postojeće pošiljke
+     ostaju u evidenciji i vide se u filteru (sa oznakom „arhivirana“). Dugme <em>Vrati iz arhive</em> je ponovo
+     aktivira.</p>
+  <p><strong>Aktivna firma</strong> se bira u polju <em>Firma</em> u glavnom prozoru; izbor „Sve firme“ prikazuje
+     pošiljke svih firmi. Program pamti poslednju izabranu firmu i nudi je pri unosu nove pošiljke.</p>
+</section>
+
+<section id="kuriri">
+  <h2>4. Kurirske službe</h2>
+  <p><span class="meni">Šifarnici → Kurirske službe…</span> prikazuje kurire i pravila za broj pošiljke.
+     Za svaku službu može se podesiti:</p>
+  <table>
+    <tr><th>Polje</th><th>Značenje</th></tr>
+    <tr><td>Početci broja</td><td>Početak koji broj uvek ima (npr. City Express <code>688001</code>,
+        <code>688002</code>, <code>688005</code>; Post Express <code>PE</code>). Pri unosu se početak bira iz liste, a
+        kuca se samo ostatak.</td></tr>
+    <tr><td>Oblik broja</td><td>Kako se broj prikazuje (npr. City Express <code>688 001/12345678</code>).</td></tr>
+    <tr><td>Najmanja / najveća dužina, samo cifre</td><td>Provera broja kada oblik nije zadat.</td></tr>
+    <tr><td>Primer broja</td><td>Prikazuje se kao pomoć u praznom polju za broj.</td></tr>
+    <tr><td>Stranica za praćenje</td><td>Zvanična stranica kurira za praćenje pošiljke (poglavlje 8).</td></tr>
+    <tr><td>Aktivna</td><td>Neaktivna služba se ne nudi pri unosu novih pošiljaka.</td></tr>
+  </table>
+  <p>D Express i AKS nemaju objavljen izgled broja, pa za njih nema pravila — broj se upisuje onako kako ga je dao
+     kurir.</p>
+</section>
+
+<section id="unos">
+  <h2>5. Unos pošiljke</h2>
+  <figure><img src="slike/nova-posiljka.png" alt="Prozor Nova pošiljka">
+    <figcaption>Prozor „Nova pošiljka“.</figcaption></figure>
+  <p>Dugme <em>Nova pošiljka</em>, meni <span class="meni">Pošiljke → Nova pošiljka</span> ili
+     <kbd>Ctrl</kbd>+<kbd>N</kbd>. Polja sa zvezdicom (*) su obavezna.</p>
+  <ul>
+    <li><strong>Firma pošiljalac, kurirska služba, datum slanja.</strong> Datum se kuca kao cifre — tačke se dodaju
+        same (<code>05122026</code> → <code>05.12.2026.</code>); dugme <em>Kalendar…</em> otvara kalendar.</li>
+    <li><strong>Primalac.</strong> Dok kucate ime, telefon ili PIB, program nudi ranije primaoce; izbor iz liste
+        popunjava telefon, adresu i mesto. Ako primalac ima više adresa iz ranijih pošiljaka, birate ih u polju
+        <em>Adresa</em>. Novi primalac se sam upisuje u bazu primalaca pri čuvanju pošiljke.</li>
+    <li><strong>Vrsta primaoca</strong> (fizičko ili pravno lice), telefon, adresa, mesto, artikal.</li>
+    <li><strong>Poštarinu plaća</strong> pošiljalac ili primalac. Kada plaća pošiljalac, iznos poštarine je obavezan;
+        kada plaća primalac, upisuje se samo ako je poznat.</li>
+    <li><strong>Otkup</strong> — iznos koji kurir naplaćuje od primaoca (prazno ili 0 = bez otkupa). Iznosi se
+        kucaju sa zarezom za decimale (npr. <code>1.250,50</code>).</li>
+    <li><strong>Broj pošiljke.</strong> Za kurire sa zadatim početkom (npr. City Express) početak se bira levo, a
+        kuca se ostatak; u praznom polju piše koliko cifara se očekuje i primer.</li>
+    <li><strong>Napomena</strong> i <strong>status</strong> (kurir preuzeo, isporuka) — mogu se odmah postaviti.</li>
+  </ul>
+  <div class="savet"><strong>Brz unos:</strong> <kbd>Enter</kbd> prelazi na sledeće polje, a na poslednjem polju čuva
+    pošiljku. <kbd>Esc</kbd> zatvara prozor (ako ima nesačuvanih podataka, program prvo pita).</div>
+  <h3>Izmena i kopija</h3>
+  <ul>
+    <li><strong>Izmena:</strong> označite pošiljku i kliknite <em>Izmeni</em>, pritisnite <kbd>Enter</kbd> ili
+        dvokliknite red.</li>
+    <li><strong>Kopija</strong> (<em>Kopiraj pošiljku</em>, <kbd>Ctrl</kbd>+<kbd>D</kbd>): nova pošiljka sa podacima
+        označene — zgodno kad istom primaocu ili sa istim podacima šaljete ponovo.</li>
+  </ul>
+</section>
+
+<section id="primaoci">
+  <h2>6. Primaoci</h2>
+  <p><span class="meni">Šifarnici → Primaoci…</span> — baza primalaca sa pretragom (ime, naziv, telefon, PIB): <em>Novi primalac…</em>,
+     izmena (dvoklik) i <em>Pošiljke primaoca…</em> (sve ranije pošiljke tog primaoca, iz svih firmi i godina).</p>
+  <p>Podaci: ime i prezime ili naziv, vrsta lica, PIB, matični broj, telefon, dodatni telefon, adresa, mesto,
+     napomena.</p>
+  <p>Kada pošiljku unesete bez izbora iz liste predloga, program traži primaoca sa istim imenom <em>i</em> istim
+     telefonom; ako ga nema, pravi novog. Isto ime sa drugim telefonom ostaje poseban primalac.</p>
+  <p><span class="meni">Izveštaji → Izvoz primalaca u Excel…</span> čuva spisak svih primalaca u Excel fajl.</p>
+</section>
+
+<section id="statusi">
+  <h2>7. Statusi i istorija</h2>
+  <table>
+    <tr><th>Status</th><th>Vrednosti</th></tr>
+    <tr><td>Preuzimanje</td><td>Čeka kurira · Kurir preuzeo</td></tr>
+    <tr><td>Isporuka</td><td>U transportu · Isporučena · Vraćena · Problem sa isporukom</td></tr>
+    <tr><td>Fakturisanje</td><td>Nije fakturisano · Delimično fakturisano · Fakturisano (računa se samo, poglavlje 11)</td></tr>
+    <tr><td>Isplata otkupa</td><td>Nije isplaćen · Delimično isplaćen · Isplaćen (računa se samo, poglavlje 11)</td></tr>
+  </table>
+  <ul>
+    <li><strong>Kvačica u koloni „Preuzeto“:</strong> jedan klik menja status preuzimanja te pošiljke.</li>
+    <li><span class="meni">Pošiljke → Kurir preuzeo</span> / <span class="meni">Čeka kurira</span> — za sve označene
+        pošiljke.</li>
+    <li><em>Promeni status…</em> — preuzimanje i/ili isporuka za jednu ili više označenih pošiljaka
+        („— ne menjaj —“ ostavlja postojeću vrednost).</li>
+    <li><em>Istorija</em> (<span class="meni">Pošiljke → Istorija pošiljke</span>) — sve promene statusa sa datumom i
+        vremenom i izvorom (ručno, uvoz iz Excel-a, provera statusa kod kurira, faktura, isplata otkupa, izmena pošiljke), finansijske izmene i fakture/isplate na kojima je
+        pošiljka.</li>
+  </ul>
+</section>
+
+<section id="pracenje">
+  <h2>8. Praćenje i provera statusa kod kurira</h2>
+  <p>Program ne čita stranice kurira i ne koristi nikakav servis za praćenje. On otvara <strong>zvaničnu stranicu
+     kurira</strong> i kopira broj pošiljke, a status koji vidite upisujete sami.</p>
+  <ul>
+    <li><span class="meni">Pošiljke → Kopiraj broj pošiljke</span> (<kbd>Ctrl</kbd>+<kbd>C</kbd> u tabeli) — kopira
+        broj (ili brojeve) označenih pošiljaka.</li>
+    <li><span class="meni">Pošiljke → Otvori stranicu za praćenje</span> — kopira broj označene pošiljke i otvara
+        stranicu kurira u pregledaču; tamo ga nalepite (<kbd>Ctrl</kbd>+<kbd>V</kbd>).</li>
+  </ul>
+  <h3>Provera više pošiljaka odjednom</h3>
+  <figure><img src="slike/provera-statusa.png" alt="Prozor Provera statusa kod kurira">
+    <figcaption>Prozor „Provera statusa kod kurira“.</figcaption></figure>
+  <ol>
+    <li>Označite pošiljke (npr. izaberite pregled „Nisu isporučene“, pa označite redove mišem uz
+        <kbd>Shift</kbd> ili <kbd>Ctrl</kbd>).</li>
+    <li><span class="meni">Pošiljke → Provera statusa kod kurira…</span> (ili desni klik u tabeli).</li>
+    <li>Za izabranu pošiljku broj je već kopiran: <em>Otvori stranicu za praćenje</em>, nalepite broj na stranici.</li>
+    <li>Označite ono što piše na stranici (kurir preuzeo, isporuka) i kliknite <em>Upiši i sledeća</em>; ili
+        <em>Sledeća bez izmene</em>. Broj sledeće pošiljke se kopira sam.</li>
+  </ol>
+  <p>Svaka promena se upisuje u istoriju sa izvorom „Provera statusa kod kurira“.</p>
+  <div class="napomena">Ako se pojavi poruka „Clipboard je zauzet“, neki drugi program je trenutno zauzeo clipboard —
+    prepišite broj ručno ili pokušajte ponovo.</div>
+</section>
+
+<section id="pretraga">
+  <h2>9. Pretraga, filteri i pregledi</h2>
+  <ul>
+    <li><strong>Pretraga</strong> traži po primaocu, telefonu, adresi, mestu, artiklu, napomeni i broju pošiljke.
+        Broj se nalazi bez obzira na razmake i kose crte (<code>688001/123…</code> = <code>688 001 123…</code>);
+        telefon bez obzira na razmake i crtice.</li>
+    <li><strong>Firma</strong> i <strong>Godina</strong> (po datumu slanja), <strong>Od / Do</strong> datum
+        (neispravan datum je obojen crveno i ne primenjuje se dok se ne ispravi).</li>
+    <li><strong>Kurir, Preuzimanje, Isporuka, Plaća, Otkup, Fakturisanje, Isplata otkupa.</strong></li>
+    <li><strong>Pregled</strong> — gotovi izbori: Sve pošiljke, Čekaju preuzimanje, U transportu, Nisu isporučene,
+        Nisu fakturisane, Otkupi nisu isplaćeni. Kada sami promenite filtere statusa, pregled postaje
+        „Prilagođen pregled“.</li>
+    <li><em>Poništi filtere</em> vraća sve filtere osim izabrane firme.</li>
+  </ul>
+</section>
+
+<section id="tabela">
+  <h2>10. Rad sa tabelom</h2>
+  <ul>
+    <li><strong>Sortiranje:</strong> klik na naslov kolone — rastuće, ponovni klik opadajuće.</li>
+    <li><strong>Redosled kolona:</strong> prevucite naslov kolone mišem na drugo mesto. Program pamti redosled (i u
+        izveštajima).</li>
+    <li><strong>Vidljive kolone:</strong> desni klik na naslove kolona — uključite ili isključite kolone;
+        „Podrazumevani redosled kolona“ vraća početni raspored.</li>
+    <li><strong>Desni klik na pošiljku</strong> otvara meni sa radnjama za označene pošiljke.</li>
+    <li><strong>Više pošiljaka</strong> se označava mišem uz <kbd>Shift</kbd> (niz) ili <kbd>Ctrl</kbd>
+        (pojedinačno).</li>
+  </ul>
+</section>
+
+<section id="finansije">
+  <h2>11. Fakture kurira i isplate otkupa</h2>
+  <h3>Faktura kurira za poštarinu</h3>
+  <ol>
+    <li>Označite pošiljke iz iste firme i kod istog kurira (npr. pregled „Nisu fakturisane“).</li>
+    <li><em>Fakturiši…</em> (<span class="meni">Finansije → Fakturiši označene pošiljke…</span>).</li>
+    <li>Upišite broj i datum fakture. Iznos stavke je preostala nefakturisana poštarina; manji iznos znači
+        delimično fakturisano.</li>
+  </ol>
+  <p>Na fakturu mogu samo pošiljke kod kojih poštarinu plaća pošiljalac i koje imaju poštarinu.</p>
+  <h3>Isplata otkupa</h3>
+  <p>Isto, dugmetom <em>Isplata otkupa…</em>: upišite datum isplate i (po želji) broj izvoda ili naloga. Iznos je
+     deo otkupa isplaćen tom uplatom; manji iznos znači delimična isplata. Mogu samo pošiljke sa otkupom.</p>
+  <h3>Spiskovi</h3>
+  <p><span class="meni">Finansije → Fakture…</span> i <span class="meni">Finansije → Isplate otkupa…</span>
+     prikazuju dokumente izabrane firme i godine: <em>Izmeni…</em>, <em>Obriši…</em> (pošiljke ponovo postaju
+     nefakturisane, odnosno neisplaćene) i <em>PDF za štampu…</em>.</p>
+  <p>Statusi „Fakturisanje“ i „Isplata otkupa“ se računaju sami iz dokumenata. Pošiljka koja je na fakturi ili
+     isplati ne može se obrisati dok se ne ukloni sa dokumenta.</p>
+</section>
+
+<section id="statistika">
+  <h2>12. Statistika</h2>
+  <figure><img src="slike/statistika.png" alt="Prozor Statistika">
+    <figcaption>Prozor „Statistika“.</figcaption></figure>
+  <p>Dugme <em>Statistika</em>. Gore se biraju firma i godina. Zbirne vrednosti: ukupno pošiljaka, isporučeno,
+     neisporučeno, čeka preuzimanje, poštarina (plaća pošiljalac), nefakturisana poštarina, ukupan otkup, isplaćeni
+     i neisplaćeni otkupi.</p>
+  <p><em>Prikaz po</em>: kurirskoj službi, firmi, godini, mesecu, statusu isporuke, preuzimanja, fakturisanja ili
+     isplate otkupa.</p>
+  <p><strong>Klik na zbirnu vrednost</strong> ili <strong>dvoklik na red</strong> (ili <em>Prikaži pošiljke</em>)
+     zatvara statistiku i prikazuje baš te pošiljke u glavnoj tabeli.</p>
+</section>
+
+<section id="izvestaji">
+  <h2>13. Izveštaji (PDF i Excel)</h2>
+  <p><em>PDF izveštaj</em> i <em>Excel izvoz</em> prave izveštaj od pošiljaka koje su trenutno prikazane u tabeli
+     (posle filtera), sa zbirnim finansijskim pregledom. Pre čuvanja se biraju kolone (podrazumevano one koje su
+     vidljive u tabeli, istim redosledom); redni broj je uvek prvi.</p>
+  <p>Faktura i isplata otkupa mogu se odštampati kao PDF iz spiska dokumenata (poglavlje 11).</p>
+</section>
+
+<section id="uvoz">
+  <h2>14. Uvoz pošiljaka iz Excel-a</h2>
+  <ol>
+    <li><span class="meni">Izveštaji → Šablon za uvoz pošiljaka…</span> čuva Excel šablon sa svim kolonama i
+        objašnjenjima (list sa uputstvom).</li>
+    <li>Popunite fajl. Obavezne kolone: <strong>Datum slanja, Kurir, Primalac</strong>. Ostale: Firma, Vrsta
+        primaoca, Telefon, Adresa, Mesto, Artikal, Plaća poštarinu, Poštarina, Otkup, Broj pošiljke, Napomena,
+        Preuzeto, Isporuka. Program prepoznaje i uobičajene drugačije nazive kolona.</li>
+    <li><span class="meni">Datoteka → Uvoz pošiljaka iz Excel-a…</span> → <em>Izaberi fajl…</em>. Ako firma nije u
+        fajlu, bira se firma za sve redove.</li>
+    <li>Program prikazuje <strong>svaki red</strong> pre upisa: novo, izmena, duplikat ili greška sa porukom.</li>
+    <li><em>Uvezi</em> — upisuje se tek posle potvrde, i to sve ili ništa.</li>
+  </ol>
+  <p>Postojeće pošiljke (isti kurir i broj pošiljke) se menjaju samo ako je označeno
+     „Izmeni postojeće pošiljke“.</p>
+</section>
+
+<section id="brisanje">
+  <h2>15. Brisanje i vraćanje pošiljaka</h2>
+  <p><em>Obriši</em> (ili <kbd>Delete</kbd>) briše označene pošiljke posle potvrde. Obrisane pošiljke se ne gube:
+     <span class="meni">Pošiljke → Obrisane pošiljke…</span> prikazuje ih, a <em>Vrati označene</em> ih vraća u
+     evidenciju. Brisanje i vraćanje se upisuju u istoriju.</p>
+</section>
+
+<section id="kopije">
+  <h2>16. Rezervne kopije i vraćanje baze</h2>
+  <figure><img src="slike/rezervne-kopije.png" alt="Prozor Rezervne kopije">
+    <figcaption>Prozor „Rezervne kopije“.</figcaption></figure>
+  <ul>
+    <li><strong>Automatska kopija</strong> se pravi pri svakom zatvaranju programa (uključeno od početka). Čuva se
+        poslednjih 7 kopija (može 1–100), u folderu <code>rezervne-kopije</code> pored baze ili u folderu koji
+        izaberete.</li>
+    <li><em>Napravi kopiju sada…</em> — ručna kopija u izabrani folder (npr. USB). Svaka kopija se proverava.</li>
+    <li><em>Vrati bazu iz kopije…</em> — zamenjuje sve trenutne podatke podacima iz kopije. Pre zamene program sam
+        pravi kopiju trenutne baze, pa se i vraćanje može poništiti. Starija kopija se sama nadogradi na novu
+        verziju programa.</li>
+    <li>Evidencija prikazuje sve kopije i vraćanja sa rezultatom.</li>
+  </ul>
+  <div class="savet">Izaberite folder za automatske kopije na drugom disku ili USB-u — kopija na istom disku ne pomaže
+    ako se disk pokvari.</div>
+</section>
+
+<section id="azuriranja">
+  <h2>17. Ažuriranja</h2>
+  <p><span class="meni">Pomoć → Proveri ažuriranja…</span> proverava na GitHub-u da li postoji novija verzija.
+     Program to radi samo kada kliknete — nikad sam, u pozadini — i ne šalje nikakve lične podatke.</p>
+  <ul>
+    <li>Ako imate najnoviju verziju, program to javi.</li>
+    <li>Ako postoji novija, prikazuje verziju i šta je novo. Na Windows-u <em>Preuzmi i pokreni</em>:
+      <ol>
+        <li>preuzima program za vaš računar (sa prozorom napretka koji se može prekinuti) i proverava da je fajl
+            ispravan (veličina i SHA-256 otisak);</li>
+        <li>čuva ga pored postojećeg programa (ili u folder Preuzimanja);</li>
+        <li>posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — i pokreće novu.</li>
+      </ol>
+    </li>
+    <li>Baza ostaje ista; nova verzija je sama nadogradi. Stari fajl programa ostaje u folderu i možete ga obrisati.</li>
+    <li>Na Mac-u se otvara stranica izdanja, gde se preuzima i raspakuje novi zip.</li>
+  </ul>
+  <p><span class="meni">Pomoć → O programu…</span> prikazuje verziju, autora i gde su baza i kopije;
+     <span class="meni">Pomoć → Korisničko uputstvo</span> (<kbd>F1</kbd>) otvara ovo uputstvo.</p>
+</section>
+
+<section id="precice">
+  <h2>18. Prečice na tastaturi</h2>
+  <p>Na Mac-u umesto <kbd>Ctrl</kbd> koristite <kbd>⌘ Cmd</kbd>.</p>
+  <table>
+    <tr><th>Taster</th><th>Radnja</th></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>Nova pošiljka</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Kopiraj označenu pošiljku</td></tr>
+    <tr><td><kbd>Enter</kbd> / dvoklik (u tabeli)</td><td>Izmeni označenu pošiljku</td></tr>
+    <tr><td><kbd>Delete</kbd> (u tabeli)</td><td>Obriši označene pošiljke (uz potvrdu)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> (u tabeli)</td><td>Kopiraj broj označenih pošiljaka</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>Korisničko uputstvo (ovaj dokument)</td></tr>
+    <tr><td><kbd>Enter</kbd> (u formi)</td><td>Sledeće polje; na poslednjem polju čuva</td></tr>
+    <tr><td><kbd>Esc</kbd> (u formi)</td><td>Zatvori formu (pita ako ima nesačuvanih podataka)</td></tr>
+  </table>
+</section>
+
+<section id="pitanja">
+  <h2>19. Česta pitanja</h2>
+  <h3>Kako da prenesem podatke na drugi računar?</h3>
+  <p>Napravite ručnu kopiju (<span class="meni">Datoteka → Rezervne kopije i vraćanje baze…</span> →
+     <em>Napravi kopiju sada…</em>) na USB, na drugom računaru pokrenite program i izaberite
+     <em>Vrati bazu iz kopije…</em>.</p>
+  <h3>Obrisao sam pošiljku greškom.</h3>
+  <p><span class="meni">Pošiljke → Obrisane pošiljke…</span> → označite je → <em>Vrati označene</em>.</p>
+  <h3>Pošiljka se ne može obrisati.</h3>
+  <p>Na fakturi je ili isplati otkupa. Prvo je uklonite sa dokumenta (<span class="meni">Finansije → Fakture…</span>
+     ili <span class="meni">Isplate otkupa…</span> → <em>Izmeni…</em> → <em>Ukloni označenu stavku</em>).</p>
+  <h3>Ne vidim neku pošiljku.</h3>
+  <p>Proverite filtere — izabrana firma, godina i pregled. <em>Poništi filtere</em> vraća sve osim firme; za sve
+     firme izaberite „Sve firme“.</p>
+  <h3>Program javlja da broj pošiljke nije ispravan.</h3>
+  <p>Broj ne odgovara pravilu kurira (dužina, oblik, početak). Pravila se menjaju u
+     <span class="meni">Šifarnici → Kurirske službe…</span>; za kurira bez pravila broj se ne proverava.</p>
+  <h3>Provera ažuriranja javlja grešku.</h3>
+  <p>Proverite internet vezu i pokušajte ponovo. GitHub dozvoljava ograničen broj provera na sat sa jedne mreže —
+     ako to javi, pokušajte kasnije. Novu verziju uvek možete preuzeti i sa stranice izdanja
+     (<a href="https://github.com/cuparac/Dnevnik-brze-poste/releases">github.com/cuparac/Dnevnik-brze-poste/releases</a>).</p>
+  <h3>Kako da prijavim problem?</h3>
+  <p>Opišite šta ste radili i šta se desilo; ako je moguće priložite snimak ekrana i rezultat tehničke provere
+     (<a href="https://github.com/cuparac/Dnevnik-brze-poste/raw/main/packaging/pokreni-dijagnostiku.bat">pokreni-dijagnostiku.bat</a>
+     staviti u isti folder kao program i pokrenuti dvoklikom; proverava se posebna test baza, vaši podaci se ne
+     diraju).</p>
+</section>
+</main>
+</div>
+
+<footer>
+  Dnevnik brze pošte · Autor: Milan Janković · © 2026 Milan Janković. Sva prava zadržana.
+</footer>
+</body>
+</html>

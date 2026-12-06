@@ -27,7 +27,7 @@ Android i iOS nisu deo projekta.
 
 ## Trenutna faza: FAZA 4 — Završetak (odobrena 2026-12-06; plan u `docs/10-faza-4.md`)
 
-**FAZA 4:** dodata platforma **Windows ARM64** (zahtev vlasnika): `packaging/build_windows_arm64.bat`, posao `windows (arm64)` na GitHub-u (`windows-11-arm`), dijagnostika prepoznaje ARM64; objavljeno u `v0.4.0` — GitHub build prošao na pravom ARM64 Windows-u. **4b (deo), urađeno lokalno:** meni **Pomoć** — „O programu“ (ikona, verzija, platforma, autor Milan Janković, „© 2026 Milan Janković. Sva prava zadržana.“, putanje baze i kopija) i „Proveri ažuriranja…“ (samo na klik, javni GitHub API izdanja; na Windows-u preuzimanje sa proverom SHA-256 i pokretanje nove verzije posle zatvaranja stare; macOS otvara stranicu izdanja). Ostalo: 4b korisničko uputstvo, 4c priprema za GitHub, 4d završno testiranje, 4e verzija 1.0.
+**FAZA 4:** dodata platforma **Windows ARM64** (zahtev vlasnika): `packaging/build_windows_arm64.bat`, posao `windows (arm64)` na GitHub-u (`windows-11-arm`), dijagnostika prepoznaje ARM64; objavljeno u `v0.4.0` — GitHub build prošao na pravom ARM64 Windows-u. **4b (deo), urađeno lokalno:** meni **Pomoć** — „O programu“ (ikona, verzija, platforma, autor Milan Janković, „© 2026 Milan Janković. Sva prava zadržana.“, putanje baze i kopija) i „Proveri ažuriranja…“ (samo na klik, javni GitHub API izdanja; na Windows-u preuzimanje sa proverom SHA-256 i pokretanje nove verzije posle zatvaranja stare; macOS otvara stranicu izdanja). **4b uputstvo (lokalno, 0.4.2):** korisničko uputstvo (HTML, 19 poglavlja, 6 snimaka sa test podacima), Pomoć → Korisničko uputstvo (F1). Ostalo: 4c priprema za GitHub, 4d završno testiranje, 4e verzija 1.0.
 
 ### FAZA 3
 
@@ -54,7 +54,9 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows ARM64, meni Pomoć (O programu, provera i preuzimanje ažuriranja).
 
-**Nije urađeno (FAZA 4):** korisničko uputstvo, priprema za GitHub (4c), završno testiranje, verzija 1.0.
+FAZA 4: i korisničko uputstvo (F1).
+
+**Nije urađeno (FAZA 4):** priprema za GitHub (4c, moderan README), završno testiranje, verzija 1.0.
 
 ## Testovi
 
@@ -65,6 +67,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **Vlasnik, v0.3.0 na Windows 10 32-bit (VM):** koraci 1, 2 i 4 prošli; korak 3 — greška „OpenClipboard Failed“ u prozoru provere (broj se kopirao dvaput zaredom). Ispravka 0.3.1 lokalno: jedno kopiranje, ponovni pokušaji, bez prozora sa greškom; `pytest` **176 passed**, lokalni build i dijagnostika prošli. Dijagnostika vlasnika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.3.0.txt`).
 - GitHub Actions, izdanje `v0.3.1` (run 47582974764): 176/176 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 179 MB, x64 272 MB, macOS Intel 322 MB, arm64 348 MB).
 - GitHub Actions, izdanje `v0.3.0` (run 47580313014): 173/173 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 323 MB, arm64 350 MB).
+- FAZA 4b uputstvo (0.4.2): `pytest` **209 passed**; svaka putanja menija iz uputstva postoji u programu (test); lokalni macOS build — uputstvo i slike u paketu, dijagnostika prošla.
 - **Vlasnik, v0.4.1 na Windows 10 32-bit (VM): „Proveri ažuriranja“ radi.** GitHub izdanje `v0.4.1`: svi poslovi uspešni (izdanje je napravljeno), dijagnostika prošla na svih 5 platformi — Windows x86 183 MB, x64 277 MB, ARM64 279 MB, macOS arm64 350 MB, Intel 324 MB; HTTPS: 428 sertifikata (sistem + certifi) na Windows-u. Broj testova po platformi nije pročitan (GitHub API ograničenje upita), build skripte prekidaju build ako test padne.
 - **Vlasnik, v0.4.0 na Windows 10 32-bit (VM):** „Proveri ažuriranja“ — greška sertifikata (Windows nije imao koren GitHub-a). Ispravka **0.4.1** lokalno: lista sertifikata `certifi` uz program, jasnija poruka; `pytest` **203 passed**; veza sa GitHub-om samo sa tom listom proverena; lokalni macOS build i dijagnostika prošli.
 - GitHub Actions, izdanje `v0.4.0` (run 47585743415): svih 5 platformi uspešno — macOS 202/202, Windows x86/x64/ARM64 201 prošao + 1 preskočen (test samo za macOS); dijagnostika prošla svuda (Windows x86 182 MB, x64 277 MB, **ARM64 270 MB**, macOS Intel 326 MB, arm64 350 MB); korak HTTPS: 410 sistemskih sertifikata na Windows-u. Provera ažuriranja prepoznaje ARM64 fajl izdanja.
@@ -98,7 +101,8 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 1a. ✅ `v0.4.1` objavljena; vlasnik potvrdio da provera ažuriranja radi. „Preuzmi i pokreni“ se proverava kad izađe sledeća verzija.
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 2a. Od sledećeg izdanja u release idu samo programi (urađeno lokalno u `build.yml`). Za v1: instalacije za Windows (4e, alat uz odobrenje vlasnika).
-3. 4b korisničko uputstvo (i stavka „Korisničko uputstvo“ u meniju Pomoć), zatim 4c–4e.
+3. Uz odobrenje vlasnika: push i tag `v0.4.2` (uputstvo + izdanje samo sa programima). Vlasnik: F1 otvara uputstvo; iz v0.4.1 proba „Preuzmi i pokreni“ (prelaz na 0.4.2).
+4. 4c (moderan README), 4d, 4e.
 
 ## Kako nastaviti u novoj sesiji
 
@@ -139,3 +143,4 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **2026-12-06 (27):** Vlasnik: na v0.4.0 „Proveri ažuriranja“ — CERTIFICATE_VERIFY_FAILED. Uzrok: Windows 10 nema korene GitHub-a unapred, Python ih ne preuzima. Vlasnik izabrao mogućnost 1: `certifi` uz program; tačna poruka; korak dijagnostike; 203 testa prolaze; verzija 0.4.1, lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (28):** Vlasnik odobrio slanje `v0.4.1` (build u toku). Dopuna vlasnika: izdanje bez nepotrebnih fajlova (urađeno lokalno: objavljuju se samo programi, link na dijagnostiku u opisu; test) i instalacije za Windows od v1 (zapisano u 4e).
 - **2026-12-06 (29):** Vlasnik potvrdio: na v0.4.1 provera ažuriranja radi. Izdanje v0.4.1 uspešno, dijagnostika prošla na 5 platformi. Praćenje build-a potrošilo GitHub API ograničenje (60/sat po IP) — ubuduće ređe.
+- **2026-12-06 (30):** Vlasnik odobrio uputstvo. Urađeno: korisničko uputstvo (HTML, 19 poglavlja, snimci sa test podacima, skripta za snimke), Pomoć → Korisničko uputstvo (F1), korak dijagnostike, 6 testova (209 prolaze; putanje menija iz uputstva proverene testom). Verzija 0.4.2, lokalni commit; čeka se odobrenje za push.

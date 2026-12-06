@@ -117,3 +117,36 @@ def test_release_contains_only_programs():
     create = [line for line in workflow.splitlines() if "gh release create" in line]
     assert len(create) == 1 and "dist/DnevnikBrzePoste-*" in create[0] and "dist/*" not in create[0]
     assert "packaging/pokreni-dijagnostiku.bat" in workflow  # link za tehničku proveru ostaje u opisu izdanja
+
+
+def test_manual_files_and_links():
+    """Uputstvo: slike postoje, unutrašnji linkovi vode na postojeća poglavlja, autor i prava su navedeni."""
+    import re
+
+    manual = ROOT / "src" / "dnevnik" / "resources" / "uputstvo" / "index.html"
+    text = manual.read_text(encoding="utf-8")
+    images = re.findall(r'src="([^"]+)"', text)
+    assert len(images) >= 6
+    for src in images:
+        assert (manual.parent / src).is_file(), src
+    ids = set(re.findall(r'id="([^"]+)"', text))
+    for anchor in re.findall(r'href="#([^"]+)"', text):
+        assert anchor in ids, anchor
+    assert "Milan Janković" in text and "Sva prava zadržana" in text
+    assert "http://" not in text  # spoljni linkovi samo preko https
+
+
+def test_manual_is_packaged():
+    spec = (ROOT / "packaging" / "DnevnikBrzePoste.spec").read_text(encoding="utf-8")
+    assert '"dnevnik" / "resources"' in spec  # ceo folder resources (i uputstvo) ide u program
+
+
+def test_check_manual(monkeypatch, tmp_path):
+    from dnevnik import paths
+
+    assert diagnostics.check_manual().startswith("uputstvo i ")
+    fake = tmp_path / "index.html"
+    fake.write_text('<img src="slike/nema.png">', encoding="utf-8")
+    monkeypatch.setattr(paths, "manual_path", lambda: fake)
+    with pytest.raises(AssertionError, match="nema.png"):
+        diagnostics.check_manual()

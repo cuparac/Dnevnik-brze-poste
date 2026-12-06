@@ -1029,7 +1029,35 @@ def test_help_menu_items(frame):
     bar = frame.GetMenuBar()
     help_menu = bar.GetMenu(bar.FindMenu("Pomoć"))
     labels = [i.GetItemLabelText() for i in help_menu.GetMenuItems() if not i.IsSeparator()]
-    assert labels == ["Proveri ažuriranja…", "O programu…"]
+    assert labels == ["Korisničko uputstvo", "Proveri ažuriranja…", "O programu…"]
+
+
+def test_manual_opens_in_browser(frame):
+    from dnevnik.paths import manual_path
+
+    opened = []
+    frame.launch_manual = lambda url: opened.append(url) or True
+    assert frame.on_manual()
+    assert opened == [manual_path().as_uri()] and opened[0].startswith("file://")
+
+
+def test_manual_menu_paths_exist_in_program(frame):
+    """Svaka putanja „Meni → Stavka“ iz uputstva mora postojati u meniju programa (pravilo 5)."""
+    import html
+    import re
+
+    from dnevnik.paths import manual_path
+
+    text = manual_path().read_text(encoding="utf-8")
+    bar = frame.GetMenuBar()
+    menus = {bar.GetMenuLabelText(i): [item.GetItemLabelText() for item in bar.GetMenu(i).GetMenuItems()
+                                       if not item.IsSeparator()] for i in range(bar.GetMenuCount())}
+    paths = [html.unescape(m) for m in re.findall(r'<span class="meni">([^<]*→[^<]*)</span>', text)]
+    assert len(paths) > 20
+    for path in paths:
+        menu, item = [part.strip() for part in path.split("→")]
+        assert menu in menus, path
+        assert item in menus[menu], f"{path} — u meniju „{menu}“: {menus[menu]}"
 
 
 def test_about_dialog_shows_author_rights_and_icon(frame, db):
