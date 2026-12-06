@@ -3,7 +3,7 @@
 Program ne čita stranice kurira i ne šalje im zahteve: otvara zvaničnu stranicu u pregledaču, a broj pošiljke
 kopira u clipboard. Status koji korisnik vidi na stranici upisuje on sam; promena ide u istoriju sa izvorom
 „Provera statusa kod kurira“. Zvanične API integracije (Pošta, BEX…) zahtevaju nalog kod kurira — vidi
-`docs/09-faza-3.md`.
+plan FAZE 3.
 """
 
 from __future__ import annotations

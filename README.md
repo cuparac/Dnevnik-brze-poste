@@ -1,23 +1,122 @@
+<div align="center">
+
+<img src="src/dnevnik/resources/uputstvo/slike/ikona.png" alt="Ikona programa" width="112">
+
 # Dnevnik brze pošte
 
-Desktop aplikacija za evidenciju pošiljaka kurirskih službi, za jednog korisnika na jednom računaru. Podaci se čuvaju lokalno u SQLite bazi; nema prijave, servera ni interneta.
+**Evidencija pošiljaka kurirskih službi za male firme — jednostavno, brzo i bez interneta.**
 
-**Stanje:** FAZA 4 (završne dorade pred verziju 1.0); poslednje izdanje je na stranici
-[Releases](https://github.com/cuparac/Dnevnik-brze-poste/releases). Detalji su u `PROJECT_STATUS.md` i `docs/`.
+[![Poslednje izdanje](https://img.shields.io/github/v/release/cuparac/Dnevnik-brze-poste?include_prereleases&label=izdanje)](https://github.com/cuparac/Dnevnik-brze-poste/releases)
+[![Build](https://github.com/cuparac/Dnevnik-brze-poste/actions/workflows/build.yml/badge.svg)](https://github.com/cuparac/Dnevnik-brze-poste/actions/workflows/build.yml)
+![Platforme](https://img.shields.io/badge/platforme-Windows%20%7C%20macOS-blue)
+![Prava](https://img.shields.io/badge/prava-sva%20prava%20zadr%C5%BEana-lightgrey)
 
-Šta program sada radi: firme (aktivna firma, „Sve firme“, arhiviranje), baza primalaca sa predlozima dok se kuca, kurirske službe sa pravilima za broj pošiljke (City Express `688 001/12345678`), unos/izmena/kopiranje/brisanje pošiljaka, ručni statusi preuzimanja i isporuke sa istorijom, filteri i pretraga, fakture kurira za poštarinu i isplate otkupa (i delimično) sa statusima i istorijom finansija, PDF i Excel izvoz prikaza, rezervna kopija baze. statistika sa klikom na podatak koji otvara filtriranu listu. PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom, uvoz pošiljaka iz Excel-a sa pregledom pre upisa, izvoz primalaca. Rezervne kopije: ručna, automatska pri zatvaranju, vraćanje baze iz kopije uz automatsku kopiju trenutne baze, evidencija. Vraćanje obrisanih pošiljaka, faktura i isplata otkupa kao PDF za štampu, pamćenje redosleda kolona. Stranica za praćenje kod kurira i provera statusa pošiljku po pošiljku (ručni upis). Svetli ili tamni izgled (Datoteka → Izgled). Meni Pomoć: korisničko uputstvo (F1), „O programu“ i „Proveri ažuriranja…“ (samo na klik; na Windows-u preuzimanje nove verzije sa proverom SHA-256 i pokretanje posle zatvaranja stare).
+[**Preuzmi**](#preuzimanje) · [Mogućnosti](#mogućnosti) · [Snimci ekrana](#snimci-ekrana) · [Česta pitanja](#česta-pitanja) · [Razvoj](RAZVOJ.md)
 
-Autor: Milan Janković. © 2026 Milan Janković. Sva prava zadržana.
+<img src="src/dnevnik/resources/uputstvo/slike/glavni-prozor.png" alt="Glavni prozor programa" width="900">
+
+</div>
+
+Dnevnik brze pošte je desktop program za **jednog korisnika na jednom računaru**. Vodi pošiljke koje šaljete
+preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS i drugih): ko je primalac, šta je
+poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je isporučena, šta je fakturisano i šta je
+isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
+
+> **Stanje:** razvojne verzije 0.x (pre-release) — program je upotrebljiv i redovno se proverava; verzija 1.0 je
+> u pripremi. Podaci iz razvojnih verzija ostaju i posle prelaska na novu verziju.
+
+## Sadržaj
+
+- [Mogućnosti](#mogućnosti)
+- [Snimci ekrana](#snimci-ekrana)
+- [Preuzimanje](#preuzimanje)
+- [Podržani operativni sistemi](#podržani-operativni-sistemi)
+- [Prvo pokretanje](#prvo-pokretanje)
+- [Podaci i rezervne kopije](#podaci-i-rezervne-kopije)
+- [Ažuriranja](#ažuriranja)
+- [Česta pitanja](#česta-pitanja)
+- [Razvoj](#razvoj)
+- [Autor i prava](#autor-i-prava)
+
+## Mogućnosti
+
+**Pošiljke**
+- Unos, izmena, kopiranje i brisanje pošiljaka; obrisane pošiljke se mogu vratiti.
+- Više firmi pošiljalaca (uz izbor „Sve firme“ i arhiviranje firmi).
+- Baza primalaca sa predlozima dok kucate ime, telefon ili PIB.
+- Pravila za broj pošiljke po kuriru (npr. City Express `688 001/12345678`) i provera pri unosu.
+
+**Statusi i praćenje**
+- Kurir preuzeo / čeka kurira i status isporuke, sa istorijom svake promene.
+- Zvanična stranica za praćenje kod kurira jednim klikom (broj se kopira).
+- Provera statusa pošiljku po pošiljku uz ručni upis onoga što piše kod kurira.
+
+**Finansije**
+- Fakture kurira za poštarinu i isplate otkupa (i delimične), sa statusima i istorijom.
+- Faktura i isplata otkupa kao PDF za štampu.
+- Zbir poštarine i otkupa za trenutni prikaz, uvek vidljiv na dnu prozora.
+
+**Pretraga, statistika i izveštaji**
+- Pretraga i filteri (firma, godina, kurir, statusi, otkup, datumi) i gotovi pregledi, npr. „Nisu isporučene“.
+- Statistika — klik na podatak otvara filtriranu listu pošiljaka.
+- PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom.
+- Uvoz pošiljaka iz Excel-a sa pregledom pre upisa; izvoz primalaca u Excel.
+
+**Rad sa tabelom**
+- Sortiranje, premeštanje, sakrivanje i širina kolona — program sve pamti.
+- Kućice za označavanje i prikaz po stranama kao opcije (meni Prikaz).
+- Brza tabela i sa 50.000 pošiljaka.
+
+**Sigurnost podataka i ostalo**
+- Automatska rezervna kopija pri svakom zatvaranju, ručna kopija i vraćanje baze iz kopije.
+- Svetli i tamni izgled.
+- Ugrađeno korisničko uputstvo (<kbd>F1</kbd>) i provera novih verzija na klik.
+
+## Snimci ekrana
+
+<table>
+  <tr>
+    <td align="center"><img src="src/dnevnik/resources/uputstvo/slike/nova-posiljka.png" alt="Unos pošiljke" width="420"><br><sub>Unos pošiljke</sub></td>
+    <td align="center"><img src="src/dnevnik/resources/uputstvo/slike/statistika.png" alt="Statistika" width="420"><br><sub>Statistika</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="src/dnevnik/resources/uputstvo/slike/provera-statusa.png" alt="Provera statusa kod kurira" width="420"><br><sub>Provera statusa kod kurira</sub></td>
+    <td align="center"><img src="src/dnevnik/resources/uputstvo/slike/rezervne-kopije.png" alt="Rezervne kopije" width="420"><br><sub>Rezervne kopije</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src=".github/slike/tamni-izgled.png" alt="Tamni izgled" width="420"><br><sub>Tamni izgled</sub></td>
+    <td align="center"><img src=".github/slike/o-programu.png" alt="O programu" width="420"><br><sub>O programu</sub></td>
+  </tr>
+</table>
+
+<sub>Snimci su napravljeni na macOS-u sa izmišljenim test podacima; na Windows-u program izgleda kao ostali Windows
+programi.</sub>
+
+## Preuzimanje
+
+Najnovija verzija je na stranici **[Releases](https://github.com/cuparac/Dnevnik-brze-poste/releases)**.
+Preuzmite jedan fajl — onaj za vaš računar:
+
+| Vaš računar | Fajl |
+|---|---|
+| Windows 32-bit (radi i na 64-bit) | `DnevnikBrzePoste-<verzija>-windows-x86.exe` |
+| Windows 64-bit (Intel, AMD) | `DnevnikBrzePoste-<verzija>-windows-x64.exe` |
+| Windows na ARM procesoru (npr. Snapdragon) | `DnevnikBrzePoste-<verzija>-windows-arm64.exe` |
+| Mac sa Apple procesorom (M1 i noviji) | `DnevnikBrzePoste-<verzija>-macos-arm64.zip` |
+| Mac sa Intel procesorom | `DnevnikBrzePoste-<verzija>-macos-x64.zip` |
+
+Na Windows-u je program **jedan `.exe` fajl bez instalacije** — sačuvajte ga u neki folder i pokrenite dvoklikom.
+Na Mac-u raspakujte zip i pokrenite `DnevnikBrzePoste`.
 
 ## Podržani operativni sistemi
 
 | Operativni sistem | Procesor | Fajl u izdanju | Provereno |
 |---|---|---|---|
-| **Windows 10, 32-bit** | x86 (32-bit) | `DnevnikBrzePoste-<verzija>-windows-x86.exe` | stvarno pokretanje na Windows 10 32-bit (22H2) + automatski test na svakom izdanju |
-| **Windows 10 i 11, 64-bit** | x64 (Intel, AMD) | `DnevnikBrzePoste-<verzija>-windows-x64.exe` | automatski test na svakom izdanju (Windows Server 2025) |
-| **Windows 11 na ARM procesoru** | ARM64 | `DnevnikBrzePoste-<verzija>-windows-arm64.exe` | automatski test na svakom izdanju (Windows 11 ARM) |
-| **macOS, Apple Silicon** (M1 i noviji) | arm64 | `DnevnikBrzePoste-<verzija>-macos-arm64.zip` | razvojni Mac + automatski test na svakom izdanju (macOS 15) |
-| **macOS, Intel** | x86_64 | `DnevnikBrzePoste-<verzija>-macos-x64.zip` | automatski test na svakom izdanju (macOS 15) |
+| **Windows 10, 32-bit** | x86 (32-bit) | `…-windows-x86.exe` | stvarno pokretanje na Windows 10 32-bit (22H2) + automatski test na svakom izdanju |
+| **Windows 10 i 11, 64-bit** | x64 (Intel, AMD) | `…-windows-x64.exe` | automatski test na svakom izdanju (Windows Server 2025) |
+| **Windows 11 na ARM procesoru** | ARM64 | `…-windows-arm64.exe` | automatski test na svakom izdanju (Windows 11 ARM) |
+| **macOS, Apple Silicon** (M1 i noviji) | arm64 | `…-macos-arm64.zip` | razvojni Mac + automatski test na svakom izdanju (macOS 15) |
+| **macOS, Intel** | x86_64 | `…-macos-x64.zip` | automatski test na svakom izdanju (macOS 15) |
 
 - **Windows:** potreban je Windows 10 ili noviji. Windows 7 i 8.1 nisu podržani (Python 3.15 na njima ne radi).
   Windows 11 postoji samo u 64-bitnoj verziji (x64 ili ARM64). 32-bitni program radi i na 64-bitnom Windows-u, ali
@@ -27,14 +126,92 @@ Autor: Milan Janković. © 2026 Milan Janković. Sva prava zadržana.
 - **Linux** trenutno nije podržan.
 - „Automatski test“ znači: na GitHub-u se za svako izdanje pokreću svi automatski testovi i tehnička provera
   zapakovanog programa (glavni prozor sa 50.000 pošiljaka, PDF, Excel, rezervna kopija).
-- Programi nisu digitalno potpisani, pa Windows (SmartScreen) i macOS upozoravaju pri preuzimanju i prvom
-  pokretanju.
 
-## Tehnologije
+## Prvo pokretanje
 
-Python 3.15 · wxPython 4.3 (GUI; potvrđen na Windows 10 32-bit) · SQLite · SQLAlchemy 2.1 · Alembic · openpyxl · ReportLab · PyInstaller · pytest
+Programi **nisu digitalno potpisani**, pa sistem upozorava pri preuzimanju i prvom pokretanju:
 
-## Razvoj (macOS)
+- **Pregledač** (npr. Edge) može javiti da se fajl „ne preuzima često“ — izaberite *Zadrži* (Keep).
+- **Windows:** poruka „Windows je zaštitio vaš računar“ → *Više informacija* (More info) → *Ipak pokreni*
+  (Run anyway).
+- **macOS:** ako sistem ne dozvoli otvaranje, otvorite *Podešavanja sistema → Privatnost i bezbednost* i
+  kliknite *Ipak otvori* (Open Anyway) pored poruke o programu.
+
+Pri prvom pokretanju program sam pravi praznu bazu. Prvi koraci: dodajte svoju firmu (*Šifarnici → Firme…*),
+proverite kurirske službe (*Šifarnici → Kurirske službe…* — najpoznatije su već upisane) i unesite prvu pošiljku
+(*Nova pošiljka* ili <kbd>Ctrl</kbd>+<kbd>N</kbd>). Detaljno korisničko uputstvo je u programu: *Pomoć →
+Korisničko uputstvo* ili <kbd>F1</kbd>.
+
+## Podaci i rezervne kopije
+
+Baza podataka (jedan SQLite fajl):
+
+- **Windows:** `%APPDATA%\DnevnikBrzePoste\dnevnik.sqlite3`
+- **macOS:** `~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3`
+
+Tačna putanja piše u statusnoj traci glavnog prozora i u *Pomoć → O programu…*. Program ne šalje podatke nigde.
+
+Pri svakom zatvaranju program pravi **automatsku rezervnu kopiju** (čuva poslednjih 7, može 1–100) u folderu
+`rezervne-kopije` pored baze ili u folderu koji izaberete. U *Datoteka → Rezervne kopije i vraćanje baze…* su
+ručna kopija (npr. na USB), vraćanje baze iz kopije i evidencija svih kopija. Savet: automatske kopije čuvajte
+na drugom disku ili USB-u.
+
+## Ažuriranja
+
+*Pomoć → Proveri ažuriranja…* pita GitHub da li postoji nova verzija — **samo kada kliknete**, bez provere u
+pozadini i bez slanja ličnih podataka.
+
+- **Windows:** *Preuzmi i pokreni* preuzima novu verziju, proverava da je fajl ispravan (veličina i SHA-256
+  otisak), zatvara staru verziju uz automatsku rezervnu kopiju, pokreće novu i briše stari fajl programa.
+- **macOS:** otvara se stranica izdanja, odakle se preuzima novi zip.
+
+Baza ostaje ista; nova verzija je sama nadogradi.
+
+## Česta pitanja
+
+<details>
+<summary><b>Da li je potreban internet?</b></summary>
+
+Ne. Internet je potreban samo za proveru novih verzija i za otvaranje stranice za praćenje kod kurira.
+</details>
+
+<details>
+<summary><b>Da li program sam proverava status pošiljke kod kurira?</b></summary>
+
+Ne. Program otvara zvaničnu stranicu za praćenje kurira i kopira broj pošiljke, a status upisujete vi
+(*Pošiljke → Provera statusa kod kurira…* vodi pošiljku po pošiljku).
+</details>
+
+<details>
+<summary><b>Kako da prenesem podatke na drugi računar?</b></summary>
+
+*Datoteka → Rezervne kopije i vraćanje baze… → Napravi kopiju sada…* na USB, pa na drugom računaru
+*Vrati bazu iz kopije…*.
+</details>
+
+<details>
+<summary><b>Može li više firmi?</b></summary>
+
+Da. Pošiljke se vode za jednu ili više firmi pošiljalaca; u glavnom prozoru se bira firma ili „Sve firme“.
+</details>
+
+<details>
+<summary><b>Obrisao sam pošiljku greškom.</b></summary>
+
+*Pošiljke → Obrisane pošiljke…* → označite je → *Vrati označene*.
+</details>
+
+<details>
+<summary><b>Kako da prijavim problem?</b></summary>
+
+Opišite šta ste radili i šta se desilo; ako možete, priložite snimak ekrana i rezultat tehničke provere:
+[`pokreni-dijagnostiku.bat`](https://github.com/cuparac/Dnevnik-brze-poste/raw/main/packaging/pokreni-dijagnostiku.bat)
+stavite u isti folder kao program i pokrenite dvoklikom (proverava se posebna test baza, vaši podaci se ne diraju).
+</details>
+
+## Razvoj
+
+Python 3.15 · wxPython 4.3 · SQLite · SQLAlchemy 2.1 · Alembic · ReportLab · openpyxl · PyInstaller · pytest
 
 ```bash
 python3.15 -m venv .venv
@@ -43,33 +220,10 @@ python3.15 -m venv .venv
 PYTHONPATH=src .venv/bin/python -m dnevnik
 ```
 
-Baza se pravi automatski pri prvom pokretanju:
-- Windows: `%APPDATA%\DnevnikBrzePoste\dnevnik.sqlite3`
-- macOS: `~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3`
+Pokretanje, testovi, build za sve platforme i izdavanje nove verzije: **[RAZVOJ.md](RAZVOJ.md)**.
 
-Promenljiva `DNEVNIK_DATA_DIR` zadaje drugi folder (za testove).
+## Autor i prava
 
-## Build
+Autor: **Milan Janković**.
 
-- **macOS:** `.venv/bin/pyinstaller --noconfirm --clean --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec`
-- **macOS Intel** (na Apple Silicon, preko Rosetta-e): isto, ali sa x86_64 okruženjem (`arch -x86_64 python3.15 -m venv build/venv-x86_64`).
-- **Windows 32-bit:** `packaging\build_windows_x86.bat` (32-bitni Python 3.15) → jedan portable `DnevnikBrzePoste.exe`, bez instalacije.
-- **Windows 64-bit:** `packaging\build_windows_x64.bat`.
-- **Windows ARM64:** `packaging\build_windows_arm64.bat` (ARM64 Python 3.15, na Windows-u sa ARM procesorom).
-
-Postupak testiranja na Windows-u: `docs/04-protokol-testa-windows.md`.
-
-**Automatski build na GitHub-u:** svaki push na `main` pravi programe za sve platforme (Actions → Artifacts), a tag `v0.x.y` pravi razvojno izdanje (pre-release) na stranici *Releases*. Detalji: `docs/06-github-build-i-verzije.md`.
-
-## Tehnička provera (dijagnostika)
-
-`DnevnikBrzePoste --dijagnostika <folder>` (ili `python -m dnevnik --dijagnostika <folder>`) pravi posebnu test bazu u tom folderu. Meri rad sa 50.000 zapisa, PDF, Excel, backup i glavni prozor, pa upisuje `dijagnostika.txt`. Korisnička baza se ne dira.
-
-## Struktura
-
-```
-src/dnevnik/   db/ (modeli, sesija), migrations/ (Alembic), services/ (poslovna logika), ui/ (wxPython)
-tests/         pytest
-packaging/     PyInstaller spec, Windows build skripte, pokreni-dijagnostiku.bat
-docs/          arhitektura, odluke, plan, protokol testa, rezultati
-```
+© 2026 Milan Janković. Sva prava zadržana.

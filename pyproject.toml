@@ -1,7 +1,7 @@
 [project]
 name = "dnevnik-brze-poste"
-version = "0.0.1"
-description = "Dnevnik brze pošte — evidencija pošiljaka (FAZA 0: tehnički prototip)"
+dynamic = ["version"]  # verzija je samo u src/dnevnik/__init__.py (__version__)
+description = "Dnevnik brze pošte — evidencija pošiljaka kurirskih službi (desktop, jedan korisnik)"
 requires-python = ">=3.14,<3.16"
 
 [tool.pytest.ini_options]

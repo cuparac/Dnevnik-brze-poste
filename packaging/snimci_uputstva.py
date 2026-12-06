@@ -4,6 +4,7 @@ Pravi privremenu bazu sa izmišljenim test podacima (nijedan stvaran primalac), 
 ih sistemskim alatom `screencapture` u `src/dnevnik/resources/uputstvo/slike/`.
 
 Pokretanje: PYTHONPATH=src .venv/bin/python packaging/snimci_uputstva.py
+Samo dodatni snimci za README (`.github/slike/`): ... packaging/snimci_uputstva.py --samo-readme
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import wx
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "src" / "dnevnik" / "resources" / "uputstvo" / "slike"
+README_OUT = ROOT / ".github" / "slike"
 
 TEST_PRIMAOCI = [
     ("Petar Petrović", "060 111 2233", "Bulevar oslobođenja 10", "Novi Sad", "Majica", "fizicko"),
@@ -67,7 +69,7 @@ def seed(db) -> dict:
         return {"company": firma.id, "ids": ids}
 
 
-def capture(window: wx.TopLevelWindow, name: str) -> None:
+def capture(window: wx.TopLevelWindow, name: str, folder: Path | None = None) -> None:
     window.Show()
     window.Raise()
     subprocess.run(["osascript", "-e", 'tell application "System Events" to set frontmost of '
@@ -76,9 +78,10 @@ def capture(window: wx.TopLevelWindow, name: str) -> None:
         wx.Yield()
         wx.MilliSleep(40)
     r = window.GetScreenRect()
-    subprocess.run(["screencapture", "-x", "-o", "-R", f"{r.x},{r.y},{r.width},{r.height}", str(OUT / name)], check=True)
+    target = (folder or OUT) / name
+    subprocess.run(["screencapture", "-x", "-o", "-R", f"{r.x},{r.y},{r.width},{r.height}", str(target)], check=True)
     # Retina ekran snima u dvostrukoj rezoluciji; uputstvu je dovoljna obična (manji program).
-    subprocess.run(["sips", "--resampleWidth", str(r.width), str(OUT / name)], capture_output=True, check=True)
+    subprocess.run(["sips", "--resampleWidth", str(r.width), str(target)], capture_output=True, check=True)
     print("snimljeno:", name, r.width, "x", r.height)
 
 
@@ -100,6 +103,9 @@ def main() -> int:
     app.SetAppearance(wx.App.Appearance.Light)  # svetao izgled, kao Windows
     db = open_database(database_path())
     data = seed(db)
+    if "--samo-readme" in sys.argv:
+        readme_shots(app, db, data, MainFrame)
+        os._exit(0)
 
     image = wx.Image(str(ROOT / "src" / "dnevnik" / "resources" / "icon.png"))
     image.Rescale(144, 144, wx.IMAGE_QUALITY_HIGH).SaveFile(str(OUT / "ikona.png"), wx.BITMAP_TYPE_PNG)
@@ -139,6 +145,32 @@ def main() -> int:
     dlg.Destroy()
 
     os._exit(0)
+
+
+def readme_shots(app, db, data, MainFrame) -> None:
+    """„O programu“ i glavni prozor u tamnom izgledu — samo za README na GitHub-u."""
+    from dnevnik.ui.about import AboutDialog
+
+    README_OUT.mkdir(parents=True, exist_ok=True)
+    frame = MainFrame(db)
+    frame.Maximize(False)
+    frame.SetSize(frame.FromDIP(wx.Size(1250, 600)))
+    frame.Centre()
+    frame.reload_choices(select_company_id=data["company"])
+    frame.refresh()
+    frame.Show()
+    dlg = AboutDialog(frame, db)
+    capture(dlg, "o-programu.png", README_OUT)
+    dlg.Destroy()
+    app.SetAppearance(wx.App.Appearance.Dark)
+    frame.Destroy()
+    dark = MainFrame(db)
+    dark.Maximize(False)
+    dark.SetSize(dark.FromDIP(wx.Size(1250, 600)))
+    dark.Centre()
+    dark.reload_choices(select_company_id=data["company"])
+    dark.refresh()
+    capture(dark, "tamni-izgled.png", README_OUT)
 
 
 if __name__ == "__main__":

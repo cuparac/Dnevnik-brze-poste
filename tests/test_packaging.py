@@ -150,3 +150,18 @@ def test_check_manual(monkeypatch, tmp_path):
     monkeypatch.setattr(paths, "manual_path", lambda: fake)
     with pytest.raises(AssertionError, match="nema.png"):
         diagnostics.check_manual()
+
+
+def test_readme_and_development_guide_links_exist():
+    """Slike i linkovi u README.md i RAZVOJ.md vode na fajlove koji postoje (i ne na interne dokumente)."""
+    import re
+
+    root = Path(__file__).resolve().parents[1]
+    for name in ("README.md", "RAZVOJ.md"):
+        text = (root / name).read_text(encoding="utf-8")
+        targets = re.findall(r'src="([^"]+)"', text) + re.findall(r"\]\(([^)#]+)\)", text)
+        local = [t for t in targets if not t.startswith(("http://", "https://"))]
+        assert local or name == "RAZVOJ.md"
+        for target in local:
+            assert (root / target).exists(), f"{name}: {target}"
+            assert not target.startswith(("docs/", "PROJECT_STATUS", "AGENTS")), f"{name}: {target}"

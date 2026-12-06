@@ -5,7 +5,7 @@
 #
 # Napomena: Windows mašine na GitHub-u su 64-bitne. 32-bitni program se tamo gradi i pokreće
 # (kao 32-bitni proces na 64-bitnom Windows-u), ali to NE zamenjuje test na stvarnom
-# Windows 10 32-bit računaru (docs/04-protokol-testa-windows.md).
+# Windows 10 32-bit računaru.
 
 name: Build
 
@@ -177,7 +177,7 @@ jobs:
           - Windows program je jedan `.exe` fajl: nema instalacije, samo se pokrene. Baza podataka se čuva u `%APPDATA%\DnevnikBrzePoste`.
           - Programi nisu digitalno potpisani: Windows SmartScreen i macOS mogu upozoriti pri prvom pokretanju (Windows: „More info“ → „Run anyway“).
           - Tehnička provera (za prijavu problema): [`pokreni-dijagnostiku.bat`](https://github.com/cuparac/Dnevnik-brze-poste/raw/main/packaging/pokreni-dijagnostiku.bat) staviti u isti folder kao `.exe` i pokrenuti dvoklikom. Rezultati provere na GitHub-ovim mašinama su u GitHub Actions build-u ovog izdanja.
-          - Windows 32-bit je proveren na GitHub-u samo kao 32-bitni proces na 64-bitnom Windows-u; potvrda na stvarnom Windows 10 32-bit računaru se radi po `docs/04-protokol-testa-windows.md`.
+          - Windows 32-bit je proveren na GitHub-u samo kao 32-bitni proces na 64-bitnom Windows-u; potvrda je na stvarnom Windows 10 32-bit računaru.
           EOF
           # U izdanje idu samo programi; dijagnostika ostaje u artefaktima build-a (zahtev vlasnika 2026-12-06).
           gh release create "$TAG" dist/DnevnikBrzePoste-* --repo "$GITHUB_REPOSITORY" --prerelease --title "Dnevnik brze pošte $TAG (razvojna verzija)" --notes-file notes.md

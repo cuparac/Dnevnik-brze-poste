@@ -1,0 +1,149 @@
+# Razvoj — Dnevnik brze pošte
+
+Uputstvo za pokretanje iz izvornog koda, testove, build za sve platforme i izdavanje nove verzije.
+Za korišćenje programa pogledajte [README](README.md) i korisničko uputstvo u programu (<kbd>F1</kbd>).
+
+## Tehnologije
+
+| Deo | Verzija |
+|---|---|
+| Python | 3.15 (na Windows-u i 32-bitni) |
+| GUI | wxPython 4.3.2 (wxWidgets 3.3) |
+| Baza | SQLite, SQLAlchemy 2.1, migracije Alembic |
+| Izveštaji | ReportLab (PDF), openpyxl (Excel) |
+| HTTPS sertifikati za proveru ažuriranja | certifi |
+| Pakovanje | PyInstaller 6 (Windows: jedan `.exe`; macOS: `.app` u zip-u) |
+| Testovi | pytest |
+
+Tačne verzije su u `requirements.txt` (program) i `requirements-dev.txt` (testovi i pakovanje). Iste verzije
+se koriste na svim platformama.
+
+## Priprema okruženja
+
+**macOS**
+
+```bash
+python3.15 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+```
+
+**Windows** (Python 3.15 sa python.org, sa „py launcher“-om)
+
+```bat
+py -3.15 -m venv .venv
+.venv\Scripts\pip install -r requirements-dev.txt
+```
+
+Za 32-bitni Windows program potreban je 32-bitni Python 3.15 („Windows installer (32-bit)“); build skripta ga
+sama pronalazi (`py -3.15-32`) i pravi posebno okruženje u `build\`.
+
+## Pokretanje i testovi
+
+```bash
+.venv/bin/python -m pytest -q                 # svi automatski testovi
+PYTHONPATH=src .venv/bin/python -m dnevnik    # pokretanje programa
+```
+
+Na Windows-u: `.venv\Scripts\python -m pytest -q` i `set PYTHONPATH=src` pa `.venv\Scripts\python -m dnevnik`.
+
+- Baza se pravi pri prvom pokretanju: Windows `%APPDATA%\DnevnikBrzePoste\`, macOS
+  `~/Library/Application Support/DnevnikBrzePoste/`.
+- Promenljiva okruženja `DNEVNIK_DATA_DIR` zadaje drugi folder za podatke (testovi je koriste, pa nikad ne
+  diraju pravu bazu).
+- Testovi interfejsa otvaraju prave wxPython prozore, pa im je potreban ekran (lokalno ili GitHub mašina).
+
+## Tehnička provera (dijagnostika)
+
+```bash
+PYTHONPATH=src .venv/bin/python -m dnevnik --dijagnostika <folder>
+```
+
+Isto radi i zapakovan program: `DnevnikBrzePoste.exe --dijagnostika <folder>`, a za korisnike
+`packaging/pokreni-dijagnostiku.bat` (stavlja se pored `.exe`). Provera pravi posebnu test bazu u zadatom
+folderu, meri rad sa 50.000 pošiljaka, PDF, Excel, rezervnu kopiju i glavni prozor, i upisuje `dijagnostika.txt`.
+Korisnička baza se ne dira.
+
+## Build
+
+Svaka build skripta prvo pokreće sve testove; ako neki ne prođe, build se prekida.
+
+| Platforma | Komanda | Rezultat |
+|---|---|---|
+| Windows 32-bit | `packaging\build_windows_x86.bat` | `build\dist-win-x86\DnevnikBrzePoste.exe` |
+| Windows 64-bit | `packaging\build_windows_x64.bat` | `build\dist-win-x64\DnevnikBrzePoste.exe` |
+| Windows ARM64 (na ARM Windows-u) | `packaging\build_windows_arm64.bat` | `build\dist-win-arm64\DnevnikBrzePoste.exe` |
+| macOS (procesor računara) | `.venv/bin/pyinstaller --noconfirm --clean --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec` | `build/dist-macos-arm64/DnevnikBrzePoste.app` |
+| macOS Intel na Apple Silicon-u | isto, ali iz x86_64 okruženja: `arch -x86_64 python3.15 -m venv build/venv-x86_64` | `.app` za Intel |
+
+Windows skripte se pokreću iz korena projekta. Ako `py` launcher nije instaliran, pre pokretanja zadajte Python:
+`set BASE_PYTHON=C:\Putanja\do\python.exe`.
+
+Važno za pakovanje (`packaging/DnevnikBrzePoste.spec`): `numpy` (dolazi uz wxPython) **mora ostati isključen** —
+inače ga openpyxl učita, a numpy 2.x ne radi na procesorima bez SSE4.2. Dijagnostika proverava da ga u paketu
+nema.
+
+## Automatski build na GitHub-u
+
+`.github/workflows/build.yml` (GitHub Actions):
+
+- **Push na `main`** — testovi, build i dijagnostika za Windows x86, x64 i ARM64 i macOS arm64 i Intel.
+  Programi su u *Actions → build → Artifacts*.
+- **Tag `v0.x.y`** — isto, pa pravi izdanje (pre-release) na stranici *Releases*, samo sa programima.
+- Glavni rezultati (testovi, dijagnostika, memorija) prikazuju se kao obaveštenja u pregledu build-a.
+- GitHub nema 32-bitne Windows mašine: 32-bitni program se tamo proverava kao 32-bitni proces na 64-bitnom
+  Windows-u. Pre izdanja ga treba proveriti i na stvarnom Windows 10 32-bit.
+
+## Nova verzija
+
+1. Promenite `__version__` u `src/dnevnik/__init__.py` (npr. `0.4.6`).
+2. Pokrenite testove.
+3. Commit, push na `main`, pa tag iste verzije:
+
+   ```bash
+   git tag -a v0.4.6 -m "v0.4.6"
+   git push origin main v0.4.6
+   ```
+
+Workflow prekida izdanje ako se tag i verzija u kodu ne slažu. Trenutno se prave samo v0 izdanja; verzija 1.0
+traži izmenu workflow-a.
+
+## Baza i migracije
+
+Šema je u `src/dnevnik/db/models.py`. Svaka izmena šeme ide kroz Alembic migraciju u
+`src/dnevnik/migrations/versions/`: novi fajl sa sledećim brojem (`0008_…py`), `revision = "0008"` i
+`down_revision` = prethodna migracija. Program pri svakom otvaranju baze primenjuje migracije koje nedostaju, pa
+se stare baze i rezervne kopije same nadograđuju. Za svaku migraciju dodajte test nadogradnje (vidi
+`tests/test_database.py`).
+
+## Struktura
+
+```
+src/dnevnik/
+  __main__.py      pokretanje (python -m dnevnik), --dijagnostika
+  db/              modeli i otvaranje baze
+  migrations/      Alembic migracije
+  services/        poslovna logika (bez interfejsa): pošiljke, finansije, izveštaji, uvoz, kopije, ažuriranja…
+  ui/              wxPython prozori
+  resources/       ikona i korisničko uputstvo (HTML sa slikama)
+tests/             pytest (servisi, interfejs, pakovanje)
+packaging/         PyInstaller spec, Windows build skripte, ikone, dijagnostika, snimci za uputstvo
+.github/           GitHub build i slike za README
+```
+
+## Pomoćne skripte
+
+- `packaging/snimci_uputstva.py` — snimci ekrana za korisničko uputstvo sa izmišljenim test podacima (samo
+  macOS); `--samo-readme` pravi i dodatne snimke za README u `.github/slike/`.
+- `packaging/make_icons.py` — pravi `.ico`, `.icns` i ikonu prozora iz `packaging/icons/izvor-ikone.png` (samo kad
+  se ikona promeni).
+
+## Pravila koda
+
+- Podaci korisnika se nikad ne šalju na server; jedina mrežna veza je provera ažuriranja na klik (javni GitHub API
+  izdanja) i otvaranje stranica kurira u pregledaču.
+- Bez lažnih podataka u programu — test podaci samo u testovima i skriptama za snimke.
+- Sve promene moraju imati automatske testove; build se ne pravi ako testovi ne prolaze.
+
+---
+
+© 2026 Milan Janković. Sva prava zadržana.

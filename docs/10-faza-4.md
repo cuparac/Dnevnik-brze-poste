@@ -267,41 +267,43 @@ SmartScreen jer program nije potpisan i nema „reputaciju“. Mogućnosti:
 Ako Windows Defender prijavljuje konkretan virus (npr. „Trojan…“), to je lažna dojava česta kod PyInstaller programa:
 prijava Microsoft-u kao lažna dojava, a instalacija (4e) umesto jednog `.exe` obično smanjuje takve dojave.
 
-**4c — Priprema za GitHub (pravilo 12).** Zahtev vlasnika 2026-12-06: README *obavezno* navodi podržane operativne
-sisteme (urađeno odmah — tabela u README: sistem, procesor, fajl u izdanju, kako je provereno; najmanje verzije
-macOS-a izmerene iz ugrađenih biblioteka: Intel 10.15 (Python), Apple Silicon 11.0 (wxPython/Python); starije od
-macOS 15 nije stvarno provereno). U novom README tabela ostaje. Vlasnik 2026-12-06: u README se ne piše da je Windows 32-bit primarna platforma
-(to ostaje interno pravilo razvoja u `AGENTS.md`, pravilo 15). Linux — **odluka vlasnika 2026-12-06: mogućnost za posle verzije 1.0** (ne pre 1.0; do tada README: „Linux
-trenutno nije podržan“). Zapisano za kasnije:
-- wxPython za Linux nema gotove pakete za 4.3 / Python 3.15 (extras.wxpython.org, provereno 2026-12-06: najnovije
-  4.2.5, do cp314, samo x86_64, po distribucijama — npr. Ubuntu 24.04); ARM Linux bez gotovih paketa.
-- Predlog: dodatna platforma sa wxPython 4.2.5 + Python 3.14 (posebno testiranje) ili gradnja wxPython-a iz izvornog
-  koda u build-u (oko sat duže); paket AppImage; automatski testovi na GitHub-u (Ubuntu, virtuelni ekran);
-  ažuriranje otvara stranicu izdanja kao na macOS-u; tamni izgled prati GTK temu.
-- Kod već ima putanju baze (XDG) i DejaVu font za PDF na Linux-u; stvarna provera — samo automatski testovi ili
-  virtuelna mašina.
-- Dodavanje menja dogovorene platforme (pravila 14 i 15) — pre početka ponovo potvrda vlasnika. `README.md` — **zahtev vlasnika (2026-12-06): moderan i što bolji**:
-ikona i naziv na vrhu, značke (poslednje izdanje, stanje GitHub build-a, platforme, licenca/prava), kratak opis u
-jednoj rečenici, snimci ekrana programa (glavni prozor, unos pošiljke, statistika, „O programu“), sadržaj sa
-linkovima, glavne mogućnosti po grupama, tabela za preuzimanje po platformi (koji fajl za koji računar, uključujući
-Windows 32-bit i ARM64), prvo pokretanje (SmartScreen / macOS upozorenje), gde su podaci i rezervne kopije,
-ažuriranja, česta pitanja, razvoj i build (sažeto, sa linkom na detalje), autor i „Sva prava zadržana“. Samo
-mogućnosti koje stvarno postoje (pravilo 5); snimci sa test podacima, bez ličnih podataka. **Zahtev vlasnika (2026-12-06):
-na GitHub-u sakriti fajlove koji nisu potrebni svima.** Repozitorijum je javan (tako rade i provera ažuriranja i
-preuzimanje bez naloga), a GitHub ne može da sakrije pojedinačne fajlove javnog repozitorijuma — zato se interni
-fajlovi **uklanjaju iz repozitorijuma i ostaju samo lokalno** (`git rm --cached` + `.gitignore`). Predlog (konačan
-spisak potvrđuje vlasnik pre izmene):
-- *ostaje javno:* `README.md`, `src/` (program i korisničko uputstvo), `tests/`, `packaging/` (build skripte i
-  `pokreni-dijagnostiku.bat`, na koji vodi link iz izdanja), `.github/` (GitHub build), `requirements*.txt`,
-  `pyproject.toml`, `.gitignore`, kratko uputstvo za razvoj i build (pravilo 12);
-- *samo lokalno:* `AGENTS.md`, `PROJECT_STATUS.md`, `docs/00–10` (dnevnik odluka, faze, istraživanja, protokoli),
-  `docs/rezultati/` (dijagnostike sa vlasnikovih virtuelnih mašina).
-Ograničenje: fajlovi ostaju vidljivi u ranijim commit-ima (Git istorija). Potpuno brisanje iz istorije traži
-prepisivanje istorije i force push, što je po `AGENTS.md` zabranjeno — samo uz posebnu odluku vlasnika. Privatan
-repozitorijum nije rešenje: izdanja više ne bi mogla da se preuzmu bez naloga i provera ažuriranja ne bi radila.
-Uz to: uputstvo za razvoj i build na svim platformama, pregled `.gitignore`, provera da u projektu i Git istoriji nema ličnih ni osetljivih podataka.
-Prva provera (2026-12-06): u fajlovima u Git-u nema imena, telefona, adresa iz test pošiljaka vlasnika ni e-mail
-adrese; baze, rezervne kopije i folder dijagnostike su u `.gitignore`.
+**4c — Priprema za GitHub (pravilo 12).** Vlasnik pokrenuo 4c 2026-12-06 („sve radi, kreni sa 4c“ posle potvrde
+v0.4.5).
+
+*Zahtevi vlasnika:* README moderan i što bolji; README *obavezno* navodi podržane operativne sisteme; u README se
+ne piše da je Windows 32-bit primarna platforma (to ostaje interno pravilo razvoja, `AGENTS.md` pravilo 15); na
+GitHub-u sakriti fajlove koji nisu potrebni svima.
+
+*Urađeno (lokalno, 2026-12-06):*
+- **README.md** napisan iznova: ikona i naziv, značke (izdanje, GitHub build, platforme, prava), opis, glavni
+  snimak, sadržaj, mogućnosti po grupama (samo postojeće), galerija snimaka (6), preuzimanje po računaru, tabela
+  podržanih sistema, prvo pokretanje (pregledač, SmartScreen, macOS „Ipak otvori“), podaci i rezervne kopije,
+  ažuriranja, česta pitanja (sklopiva), kratak razvoj sa linkom, autor i prava. README ne vodi na interne
+  dokumente.
+- **Snimci za README:** „O programu“ i glavni prozor u tamnom izgledu (`.github/slike/`, izmišljeni test podaci),
+  pravi ih `packaging/snimci_uputstva.py --samo-readme`; ostali snimci su iz korisničkog uputstva.
+- **RAZVOJ.md** (uputstvo za razvoj, pravilo 12): tehnologije, okruženje (macOS, Windows, 32-bitni Python),
+  pokretanje i testovi, dijagnostika, build za svih 5 platformi, numpy izuzet iz paketa, GitHub build, nova
+  verzija (tag), migracije, struktura, pomoćne skripte, pravila koda.
+- **Podaci i bezbednost:** pregled trenutnih fajlova i cele Git istorije — nema ličnih podataka iz test pošiljaka
+  vlasnika, tajni (ključevi, lozinke), baza ni rezervnih kopija; jedine e-mail adrese u fajlovima su javne
+  adrese kurira za API (`docs/09`). Vlasnikova e-mail adresa je u podacima o autoru svih commit-a (Git
+  podešavanje `user.email`) — javno vidljiva na GitHub-u; menja se samo za buduće commit-e (npr. GitHub
+  „noreply“ adresa), istorija samo prepisivanjem (force push — zabranjen bez odluke vlasnika).
+- `.gitignore`: slike u korenu projekta (`/*.png`, `/*.jpg` — lični snimci ekrana nikad u Git); `pyproject.toml`:
+  zastareli opis i verzija (verzija je samo u `__init__.py`); reference na interne dokumente uklonjene iz
+  build-a (beleške izdanja) i koda; korisničko uputstvo dopunjeno za macOS „Ipak otvori“.
+- Test: slike i linkovi u README i RAZVOJ.md postoje i ne vode na interne dokumente (ukupno 243).
+
+*Čeka potvrdu vlasnika — uklanjanje internih fajlova iz javnog repozitorijuma:* GitHub ne može da sakrije
+pojedinačne fajlove javnog repozitorijuma (a repozitorijum mora biti javan zbog preuzimanja i provere ažuriranja
+bez naloga), pa se interni fajlovi uklanjaju iz repozitorijuma i ostaju samo lokalno (`git rm --cached` +
+`.gitignore`). Predlog:
+- *ostaje javno:* `README.md`, `RAZVOJ.md`, `src/` (program i korisničko uputstvo), `tests/`, `packaging/`,
+  `.github/` (build i slike za README), `requirements*.txt`, `pyproject.toml`, `.gitignore`;
+- *samo lokalno:* `AGENTS.md`, `PROJECT_STATUS.md`, ceo `docs/` (dnevnik odluka, faze, istraživanja, protokol
+  testa, `docs/rezultati/` sa dijagnostikama vlasnikovih virtuelnih mašina).
+Ograničenje: fajlovi ostaju u ranijim commit-ima (Git istorija); potpuno brisanje traži force push.
 
 **4d — Završno testiranje.** GitHub build na svih 5 platformi; vlasnik prolazi završnu listu provere (svi glavni
 delovi programa) na Windows 10 32-bit; ARM64 ako vlasnik ima ARM Windows.

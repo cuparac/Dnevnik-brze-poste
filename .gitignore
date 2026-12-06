@@ -29,3 +29,7 @@ Thumbs.db
 
 # Folder dijagnostike (test podaci, ne čuva se u Git-u)
 DnevnikBrzePoste-dijagnostika/
+
+# Slike u korenu projekta (lični snimci ekrana, prijave problema) — slike programa su u src/ i .github/slike/
+/*.png
+/*.jpg
