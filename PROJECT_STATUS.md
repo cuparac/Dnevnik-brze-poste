@@ -105,7 +105,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 3. ✅ `v0.4.2` objavljena; vlasnik potvrdio prelaz 0.4.1 → 0.4.2, F1/uputstvo i tamni izgled.
 3c. ✅ `v0.4.4` objavljena 2026-12-06 — GitHub build (run 47595225747) prošao na svih 5 platformi, 238 passed svuda, dijagnostika prošla. Vlasnik potvrdio na Windows-u 2026-12-06 („sve radi“): prelaz 0.4.3 → 0.4.4 sa novim prozorom preuzimanja i brisanjem stare verzije, kućice, strane, klik/strelice čuvaju oznake, pamćenje prozora. Sadrži: klik i strelice uz kućice ne poništavaju oznake, pamćenje prozora. Prelaz 0.4.3 → 0.4.4 je prva stvarna provera novog prozora preuzimanja i brisanja stare verzije.
 3b. ✅ `v0.4.3` objavljena 2026-12-06 — GitHub build (run 47593469004) prošao na svih 5 platformi, 230 passed svuda, dijagnostika prošla, izdanje sadrži samo 5 programa. Sadrži: prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje i prikaz po stranama (meni Prikaz). Stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
-3a. Pamćenje širine kolona — urađeno lokalno (0.4.5), nije poslato. Digitalni potpis: za sada ne.
+3a. Pamćenje širine kolona — `v0.4.5` poslata i tagovana 2026-12-06 (main b4b1840, build u toku). Digitalni potpis: za sada ne.
 4. 4c: moderan README i uklanjanje internih fajlova iz javnog repozitorijuma (ostaju lokalno; spisak u `docs/10-faza-4.md`, potvrda vlasnika), zatim 4d, 4e.
 
 ## Kako nastaviti u novoj sesiji
@@ -161,3 +161,4 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 - **2026-12-06 (41):** Vlasnik: README obavezno navodi podržane operativne sisteme. Urađeno: tabela u README (Windows 10 32-bit, Windows 10/11 x64, Windows 11 ARM64, macOS Apple Silicon i Intel; fajl i način provere; najmanje verzije macOS-a izmerene iz biblioteka — 10.15 Intel / 11 Apple Silicon, nije stvarno provereno ispod macOS 15; Linux nije podržan); zastareli redovi u README ispravljeni; zahtev zapisan za 4c. Lokalni commit.
 - **2026-12-06 (42):** Vlasnik potvrdio v0.4.4 na Windows-u: sve radi (ažuriranje sa brisanjem stare verzije, prozor preuzimanja, kućice, strane, oznake, pamćenje prozora). Sledeće: pamćenje širine kolona, pa 4c.
 - **2026-12-06 (43):** Urađeno lokalno (0.4.5): pamćenje širine kolona (i skrivenih), „Podrazumevana širina kolona“ u meniju zaglavlja; provereno pravim prevlačenjem ivice; 4 testa (242 prolaze); uputstvo dopunjeno; ograničenje uklonjeno. Nije poslato. Sledeće: 4c.
+- **2026-12-06 (44):** Vlasnik odobrio slanje: `v0.4.5` poslata i tagovana (main b4b1840); GitHub build u toku.
