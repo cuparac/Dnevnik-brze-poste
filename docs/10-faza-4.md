@@ -257,7 +257,10 @@ SmartScreen jer program nije potpisan i nema „reputaciju“. Mogućnosti:
 Ako Windows Defender prijavljuje konkretan virus (npr. „Trojan…“), to je lažna dojava česta kod PyInstaller programa:
 prijava Microsoft-u kao lažna dojava, a instalacija (4e) umesto jednog `.exe` obično smanjuje takve dojave.
 
-**4c — Priprema za GitHub (pravilo 12).** `README.md` — **zahtev vlasnika (2026-12-06): moderan i što bolji**:
+**4c — Priprema za GitHub (pravilo 12).** Zahtev vlasnika 2026-12-06: README *obavezno* navodi podržane operativne
+sisteme (urađeno odmah — tabela u README: sistem, procesor, fajl u izdanju, kako je provereno; najmanje verzije
+macOS-a izmerene iz ugrađenih biblioteka: Intel 10.15 (Python), Apple Silicon 11.0 (wxPython/Python); starije od
+macOS 15 nije stvarno provereno). U novom README tabela ostaje. `README.md` — **zahtev vlasnika (2026-12-06): moderan i što bolji**:
 ikona i naziv na vrhu, značke (poslednje izdanje, stanje GitHub build-a, platforme, licenca/prava), kratak opis u
 jednoj rečenici, snimci ekrana programa (glavni prozor, unos pošiljke, statistika, „O programu“), sadržaj sa
 linkovima, glavne mogućnosti po grupama, tabela za preuzimanje po platformi (koji fajl za koji računar, uključujući

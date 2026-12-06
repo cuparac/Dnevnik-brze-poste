@@ -2,21 +2,37 @@
 
 Desktop aplikacija za evidenciju pošiljaka kurirskih službi, za jednog korisnika na jednom računaru. Podaci se čuvaju lokalno u SQLite bazi; nema prijave, servera ni interneta.
 
-**Stanje:** FAZA 1 (osnovna aplikacija, verzija 0.1.0) implementirana; čeka proveru vlasnika. Detalji su u `PROJECT_STATUS.md` i `docs/`.
+**Stanje:** FAZA 4 (završne dorade pred verziju 1.0); poslednje izdanje je na stranici
+[Releases](https://github.com/cuparac/Dnevnik-brze-poste/releases). Detalji su u `PROJECT_STATUS.md` i `docs/`.
 
 Šta program sada radi: firme (aktivna firma, „Sve firme“, arhiviranje), baza primalaca sa predlozima dok se kuca, kurirske službe sa pravilima za broj pošiljke (City Express `688 001/12345678`), unos/izmena/kopiranje/brisanje pošiljaka, ručni statusi preuzimanja i isporuke sa istorijom, filteri i pretraga, fakture kurira za poštarinu i isplate otkupa (i delimično) sa statusima i istorijom finansija, PDF i Excel izvoz prikaza, rezervna kopija baze. statistika sa klikom na podatak koji otvara filtriranu listu. PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom, uvoz pošiljaka iz Excel-a sa pregledom pre upisa, izvoz primalaca. Rezervne kopije: ručna, automatska pri zatvaranju, vraćanje baze iz kopije uz automatsku kopiju trenutne baze, evidencija. Vraćanje obrisanih pošiljaka, faktura i isplata otkupa kao PDF za štampu, pamćenje redosleda kolona. Stranica za praćenje kod kurira i provera statusa pošiljku po pošiljku (ručni upis). Svetli ili tamni izgled (Datoteka → Izgled). Meni Pomoć: korisničko uputstvo (F1), „O programu“ i „Proveri ažuriranja…“ (samo na klik; na Windows-u preuzimanje nove verzije sa proverom SHA-256 i pokretanje posle zatvaranja stare).
 
 Autor: Milan Janković. © 2026 Milan Janković. Sva prava zadržana.
 
-## Platforme
+## Podržani operativni sistemi
 
-- Windows 10 32-bit (primarna platforma)
-- Windows 10/11 64-bit
-- macOS Intel i Apple Silicon
+| Operativni sistem | Procesor | Fajl u izdanju | Provereno |
+|---|---|---|---|
+| **Windows 10, 32-bit** (primarna platforma) | x86 (32-bit) | `DnevnikBrzePoste-<verzija>-windows-x86.exe` | stvarno pokretanje na Windows 10 32-bit (22H2) + automatski test na svakom izdanju |
+| **Windows 10 i 11, 64-bit** | x64 (Intel, AMD) | `DnevnikBrzePoste-<verzija>-windows-x64.exe` | automatski test na svakom izdanju (Windows Server 2025) |
+| **Windows 11 na ARM procesoru** | ARM64 | `DnevnikBrzePoste-<verzija>-windows-arm64.exe` | automatski test na svakom izdanju (Windows 11 ARM) |
+| **macOS, Apple Silicon** (M1 i noviji) | arm64 | `DnevnikBrzePoste-<verzija>-macos-arm64.zip` | razvojni Mac + automatski test na svakom izdanju (macOS 15) |
+| **macOS, Intel** | x86_64 | `DnevnikBrzePoste-<verzija>-macos-x64.zip` | automatski test na svakom izdanju (macOS 15) |
+
+- **Windows:** potreban je Windows 10 ili noviji. Windows 7 i 8.1 nisu podržani (Python 3.15 na njima ne radi).
+  Windows 11 postoji samo u 64-bitnoj verziji (x64 ili ARM64). 32-bitni program radi i na 64-bitnom Windows-u, ali
+  je za njega bolji 64-bitni program.
+- **macOS:** prema tehničkim zahtevima ugrađenih biblioteka, najmanje macOS 10.15 (Intel) odnosno macOS 11 (Apple
+  Silicon). Na verzijama starijim od macOS 15 program nije stvarno proveren.
+- **Linux** nije podržan.
+- „Automatski test“ znači: na GitHub-u se za svako izdanje pokreću svi automatski testovi i tehnička provera
+  zapakovanog programa (glavni prozor sa 50.000 pošiljaka, PDF, Excel, rezervna kopija).
+- Programi nisu digitalno potpisani, pa Windows (SmartScreen) i macOS upozoravaju pri preuzimanju i prvom
+  pokretanju.
 
 ## Tehnologije
 
-Python 3.15 · wxPython 4.3 (GUI; predlog, čeka potvrdu testom na Windows 32-bit) · SQLite · SQLAlchemy 2.1 · Alembic · openpyxl · ReportLab · PyInstaller · pytest
+Python 3.15 · wxPython 4.3 (GUI; potvrđen na Windows 10 32-bit) · SQLite · SQLAlchemy 2.1 · Alembic · openpyxl · ReportLab · PyInstaller · pytest
 
 ## Razvoj (macOS)
 
