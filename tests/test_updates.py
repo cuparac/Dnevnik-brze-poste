@@ -320,7 +320,7 @@ def test_is_installed_by_uninstaller_next_to_program(tmp_path):
 def test_launch_command_for_installer_runs_silent_setup(tmp_path):
     setup = tmp_path / "DnevnikBrzePoste-1.0.0-windows-x86-setup.exe"
     command, kwargs = u.launch_command(setup)
-    assert command == [str(setup), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
+    assert command == [str(setup), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
     assert kwargs["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert u.is_installer(setup) and not u.is_installer(tmp_path / "DnevnikBrzePoste-1.0.0-windows-x86.exe")
     assert not u.is_installer(tmp_path / "drugi-setup.exe")

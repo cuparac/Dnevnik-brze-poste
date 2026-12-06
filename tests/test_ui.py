@@ -1287,7 +1287,7 @@ def test_installed_version_updates_with_installer(app, db, tmp_path, monkeypatch
     setup = temp / "DnevnikBrzePoste-9.0.0-windows-x86-setup.exe"
     assert labels[0][0] == "Preuzmi i instaliraj" and "instalira" in labels[0][1]
     assert folders == [temp]
-    assert calls == [([str(setup), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"], True)]
+    assert calls == [([str(setup), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], True)]
     for _ in range(5):
         wx.Yield()
     assert not f

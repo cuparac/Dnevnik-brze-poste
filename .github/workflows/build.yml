@@ -122,13 +122,30 @@ jobs:
           foreach ($f in "$dir\DnevnikBrzePoste.exe", "$dir\unins000.exe", $startMenu, $desktop) { if (-not (Test-Path $f)) { Fail "nema $f" } }
           $reg = Get-ItemProperty $key -ErrorAction SilentlyContinue
           if (-not $reg -or $reg.DisplayVersion -ne $env:VERSION) { Fail "nema zapisa u Aplikacijama (verzija $($reg.DisplayVersion))" }
-          Note "instalirano: $dir; prečice u meniju Start i na radnoj površini; u Aplikacijama: $($reg.DisplayName) $($reg.DisplayVersion)"
+          if ($reg.Publisher -ne 'Milan Janković') { Fail "izdavač u Aplikacijama: '$($reg.Publisher)'" }
+          Note "instalirano: $dir; prečice u meniju Start i na radnoj površini; u Aplikacijama: $($reg.DisplayName) $($reg.DisplayVersion), izdavač $($reg.Publisher)"
           $p = Start-Process "$dir\DnevnikBrzePoste.exe" -ArgumentList '--dijagnostika', "$PWD\dijagnostika-instalirano" -Wait -PassThru
           $sel = Select-String -Path dijagnostika-instalirano\dijagnostika.txt -Pattern '^(Način rada|REZULTAT)'
           foreach ($l in $sel) { Note "instaliran program: $($l.Line)" }
           if ($p.ExitCode -ne 0) { Fail "dijagnostika instaliranog programa nije prošla" }
           if (-not (Select-String -Path dijagnostika-instalirano\dijagnostika.txt -Pattern '^Način rada: instaliran' -Quiet)) { Fail "program ne prepoznaje da je instaliran" }
-          # ponovna instalacija preko postojeće (kao ažuriranje iz programa)
+          # otvoren program: tiha instalacija (ažuriranje) ga ne zatvara nasilno, već čeka; posle 60 s odustaje
+          function AppProcs { Get-CimInstance Win32_Process -Filter "Name='DnevnikBrzePoste.exe'" | Where-Object { $_.ExecutablePath -eq "$dir\DnevnikBrzePoste.exe" } }
+          $app = Start-Process "$dir\DnevnikBrzePoste.exe" -PassThru
+          Start-Sleep 10
+          if (-not (AppProcs)) { Fail "instalirani program se nije pokrenuo" }
+          $p = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/BEZPOKRETANJA=1' -Wait -PassThru
+          if ($p.ExitCode -eq 0) { Fail "instalacija nije sačekala da se otvoren program zatvori" }
+          if (-not (AppProcs)) { Fail "instalacija je zatvorila otvoren program" }
+          Note "otvoren program: tiha instalacija je čekala 60 s i odustala (exit $($p.ExitCode)); program nije diran"
+          $inst = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/BEZPOKRETANJA=1' -PassThru
+          Start-Sleep 8
+          if ($inst.HasExited) { Fail "instalacija nije čekala (exit $($inst.ExitCode))" }
+          AppProcs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }  # kao da je korisnik zatvorio program
+          $inst.WaitForExit()
+          if ($inst.ExitCode -ne 0) { Fail "posle zatvaranja programa instalacija nije završena (exit $($inst.ExitCode))" }
+          Note "otvoren program: instalacija je sačekala da se zatvori, pa se završila"
+          # ponovna instalacija preko postojeće, sa opcijama kojima 0.5.0 pokreće ažuriranje (/CLOSEAPPLICATIONS je tada bez dejstva)
           $p = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/BEZPOKRETANJA=1' -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\DnevnikBrzePoste.exe")) { Fail "ponovna instalacija nije uspela (exit $($p.ExitCode))" }
           Note "ponovna instalacija preko postojeće: u redu (isti folder)"

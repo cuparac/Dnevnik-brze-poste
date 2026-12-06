@@ -324,7 +324,7 @@ def is_installer(path: Path) -> bool:
     return name.startswith(f"{APP_DIR_NAME}-") and name.lower().endswith(INSTALLER_SUFFIX + ".exe")
 
 
-INSTALLER_ARGS = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
+INSTALLER_ARGS = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]  # instalacija sama čeka da se program zatvori
 
 
 def remove_downloaded_installers(folder: Path | None = None, attempts: int = 120, delay: float = 0.5,

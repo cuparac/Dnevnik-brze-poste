@@ -187,3 +187,9 @@ def test_installer_script_matches_update_naming_and_workflow():
     for arch in ("x86", "x64", "arm64"):
         assert f"packaging\\build_windows_{arch}.bat" not in iss  # instalacija koristi gotov .exe
     assert '#elif Arch == "arm64"' in iss and "ArchitecturesAllowed=x64compatible" in iss
+    # otvoren program se ne zatvara automatski (Restart Manager nije radio sa dva procesa zapakovanog programa):
+    # instalacija i uklanjanje čekaju da ga korisnik zatvori (prijava vlasnika na v0.5.0)
+    assert "CloseApplications=no" in iss and "function PrepareToInstall" in iss and "function InitializeUninstall" in iss
+    assert "/CLOSEAPPLICATIONS" not in u.INSTALLER_ARGS
+    assert "instalacija nije sačekala da se otvoren program zatvori" in workflow
+    assert "Milan Janković" in iss and "$reg.Publisher -ne 'Milan Janković'" in workflow  # izdavač u Aplikacijama

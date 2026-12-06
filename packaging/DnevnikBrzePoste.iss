@@ -11,6 +11,9 @@
 ;  - Prečice: meni Start i (izbor, podrazumevano uključen) radna površina.
 ;  - Uklanjanje: Podešavanja → Aplikacije. Baza u %APPDATA%\DnevnikBrzePoste se NE briše.
 ;  - Ažuriranje iz programa pokreće novu instalaciju sa /SILENT; posle nje se program sam pokreće.
+;  - Ako je program otvoren, instalacija i uklanjanje čekaju da se zatvori (program se ne zatvara nasilno:
+;    pri zatvaranju čuva podatke i pravi rezervnu kopiju). Automatsko zatvaranje (Restart Manager) nije
+;    radilo: zapakovan program ima dva procesa, a pomoćni nema prozor (provera vlasnika na v0.5.0).
 ; ============================================================================
 
 #ifndef AppVersion
@@ -52,8 +55,9 @@ WizardStyle=modern
 ; Program je već sažet (PyInstaller), dodatno sažimanje malo smanjuje veličinu.
 Compression=lzma2
 SolidCompression=yes
-; Program koji radi se zatvara pre zamene fajlova (Windows Restart Manager).
-CloseApplications=yes
+; Otvoren program se ne zatvara automatski (Restart Manager), već instalacija čeka da ga korisnik zatvori —
+; vidi PrepareToInstall i InitializeUninstall ispod.
+CloseApplications=no
 RestartApplications=no
 OutputDir={#Root}\build\installer
 OutputBaseFilename=DnevnikBrzePoste-{#AppVersion}-windows-{#Arch}-setup
@@ -86,7 +90,81 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall; Check: LaunchAfterInstall
 
 [Code]
+const
+  WaitSilentSeconds = 60;  { ažuriranje iz programa: stara verzija se upravo zatvara (rezervna kopija) }
+
 function LaunchAfterInstall: Boolean;
 begin
   Result := ExpandConstant('{param:BEZPOKRETANJA|0}') <> '1';
+end;
+
+{ Da li radi program sa ove putanje (oba procesa zapakovanog programa imaju istu putanju). Preko WMI-ja; ako
+  provera ne uspe, smatra se da program ne radi (tada Windows sam javlja da je fajl u upotrebi). }
+function IsProgramRunning(const ExePath: String): Boolean;
+var
+  Locator, Service, Processes, Item: Variant;
+  I: Integer;
+begin
+  Result := False;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Processes := Service.ExecQuery('SELECT ExecutablePath FROM Win32_Process WHERE Name = ''{#AppExe}''');
+    for I := 0 to Processes.Count - 1 do
+    begin
+      Item := Processes.ItemIndex(I);
+      if not VarIsNull(Item.ExecutablePath) then
+        if CompareText(Item.ExecutablePath, ExePath) = 0 then
+        begin
+          Result := True;
+          Exit;
+        end;
+    end;
+  except
+    Result := False;
+  end;
+end;
+
+{ Čeka da se program zatvori: bez prozora (tiho ažuriranje) do WaitSilentSeconds, inače pita korisnika.
+  Vraća True kada program više ne radi. }
+function WaitUntilClosed(const ExePath: String; const Silent: Boolean): Boolean;
+var
+  Waited: Integer;
+begin
+  Waited := 0;
+  while IsProgramRunning(ExePath) do
+  begin
+    if Silent then
+    begin
+      if Waited >= WaitSilentSeconds * 2 then
+      begin
+        Result := False;
+        Exit;
+      end;
+      Sleep(500);
+      Waited := Waited + 1;
+    end
+    else if MsgBox('Program {#AppName} je otvoren.' + #13#10#13#10 +
+                   'Zatvorite ga (podaci se čuvaju pri zatvaranju), pa kliknite „U redu“.',
+                   mbInformation, MB_OKCANCEL) = IDCANCEL then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+  Result := True;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not WaitUntilClosed(ExpandConstant('{app}\{#AppExe}'), WizardSilent) then
+    Result := 'Program {#AppName} je i dalje otvoren. Zatvorite ga i pokrenite instalaciju ponovo.';
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := WaitUntilClosed(ExpandConstant('{app}\{#AppExe}'), UninstallSilent);
+  if not Result and not UninstallSilent then
+    MsgBox('Uklanjanje je prekinuto: program {#AppName} je otvoren.', mbInformation, MB_OK);
 end;
