@@ -23,6 +23,7 @@
 | 2026-12-05 | Automatska rezervna kopija pri zatvaranju programa je podrazumevano uključena (folder `rezervne-kopije` pored baze, poslednjih 7); menja se u prozoru „Rezervne kopije“ | Zaštita podataka; bez servisa u pozadini |
 | 2026-12-05 | Ikona programa iz slike vlasnika (`packaging/icons/izvor-ikone.png`) | Vlasnik |
 | 2026-12-05 | City Express: posle početka 688001/688002/688005 dolazi **8 cifara** (potvrda pravila koje je već bilo u programu) | Vlasnik |
+| 2026-12-06 | Pamćenje širine kolona (i skrivenih) uz „Podrazumevana širina kolona“ u meniju zaglavlja | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | Uz kućice i 2+ oznake klik i strelice ne poništavaju oznake; program pamti veličinu, položaj i uvećanje prozora (u bazi, važi i posle ažuriranja) | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | Prikaz po stranama kao opcija (Prikaz → Prikaz po stranama, podrazumevano isključeno); strana = koliko staje u tabelu; oznake po strani; izvoz i zbirovi za ceo prikaz | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | Kućice za označavanje kao opcija: Prikaz → Kućice za označavanje (podrazumevano isključeno), štikliranje = označavanje reda | Vlasnik odobrio predlog; `docs/10-faza-4.md` |

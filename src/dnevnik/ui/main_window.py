@@ -67,7 +67,9 @@ WINDOW_SETTING = "prozor"  # položaj i veličina glavnog prozora: "x,y,širina,
 NAV_KEYS = {wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME,
             wx.WXK_END, wx.WXK_NUMPAD_UP, wx.WXK_NUMPAD_DOWN, wx.WXK_NUMPAD_LEFT, wx.WXK_NUMPAD_RIGHT,
             wx.WXK_NUMPAD_PAGEUP, wx.WXK_NUMPAD_PAGEDOWN, wx.WXK_NUMPAD_HOME, wx.WXK_NUMPAD_END}
-CHECKBOX_SETTING = "kucice_za_oznacavanje"  # Prikaz → Kućice za označavanje ("1" = uključeno)
+CHECKBOX_SETTING = "kucice_za_oznacavanje"
+WIDTHS_SETTING = "column_widths"  # širine kolona: "ključ:širina|..." (samo one koje se razlikuju od podrazumevanih)
+MIN_COL_WIDTH = 20  # Prikaz → Kućice za označavanje ("1" = uključeno)
 
 PICKUP_CHOICES = [("Svi", None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
 DELIVERY_CHOICES = [("Sve", None), ("Nisu isporučene", NOT_DELIVERED)] + [(s.label, s.value) for s in DeliveryStatus]
@@ -260,6 +262,7 @@ class MainFrame(wx.Frame):
         self.grid.GetGridColLabelWindow().Bind(wx.EVT_LEFT_UP, self._on_label_release)
         self.grid.Bind(gridlib.EVT_GRID_LABEL_RIGHT_CLICK, self._on_label_right_click)
         self.grid.Bind(gridlib.EVT_GRID_COL_MOVE, self._on_col_move)
+        self.grid.Bind(gridlib.EVT_GRID_COL_SIZE, self._on_col_size)
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_DCLICK, lambda e: self.on_edit(None))
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_CLICK, self._on_cell_click)
         self.grid.Bind(gridlib.EVT_GRID_CELL_RIGHT_CLICK, self._on_cell_right_click)
@@ -438,7 +441,9 @@ class MainFrame(wx.Frame):
             order = get_setting(s, "column_order", "")
             checkboxes = get_setting(s, CHECKBOX_SETTING, "") == "1"
             paged = get_setting(s, PAGES_SETTING, "") == "1"
+            widths = get_setting(s, WIDTHS_SETTING, "") or ""
         self.apply_column_order((order or "").split("|"))
+        self.apply_column_widths(self.parse_widths(widths))  # pre skrivanja: širina bi skrivenu kolonu prikazala
         self.set_checkboxes(checkboxes, save=False)
         self.set_paged(paged, save=False, show=False)
         if active and active.isdigit() and int(active) in self.company_ids:
@@ -488,6 +493,56 @@ class MainFrame(wx.Frame):
         self._pin_checkbox_column()
         self.grid.Refresh()
         self._save_setting("column_order", "")
+
+    # --- širine kolona -------------------------------------------------------------
+    @staticmethod
+    def parse_widths(value: str) -> dict[str, int]:
+        """„ključ:širina|…“ → rečnik; nepoznati ključevi i neispravni zapisi se preskaču."""
+        known = {c.ident for c in COLUMNS if not c.select}
+        widths: dict[str, int] = {}
+        for part in filter(None, value.split("|")):
+            key, _, number = part.partition(":")
+            if key in known and number.isdigit() and int(number) >= MIN_COL_WIDTH:
+                widths[key] = int(number)
+        return widths
+
+    def apply_column_widths(self, widths: dict[str, int]) -> None:
+        for key, width in widths.items():
+            idx = self._index_of(key)
+            hidden = not self.grid.IsColShown(idx)
+            self.grid.SetColSize(idx, width)  # u wx-u ovo prikazuje skrivenu kolonu
+            if hidden:
+                self.grid.HideCol(idx)  # ostaje skrivena, a pri prikazivanju dobija ovu širinu
+        self.grid.ForceRefresh()
+
+    def column_widths(self) -> dict[str, int]:
+        """Širine vidljivih kolona; za skrivene važi ranije zapamćena širina."""
+        with self.db.session() as s:
+            saved = self.parse_widths(get_setting(s, WIDTHS_SETTING, "") or "")
+        widths = {}
+        for idx, column in enumerate(COLUMNS):
+            if column.select:
+                continue
+            if self.grid.IsColShown(idx):
+                widths[column.ident] = self.grid.GetColSize(idx)
+            elif column.ident in saved:
+                widths[column.ident] = saved[column.ident]
+        return widths
+
+    def save_column_widths(self) -> None:
+        if not self:
+            return
+        defaults = {c.ident: c.width for c in COLUMNS if not c.select}
+        changed = {k: w for k, w in self.column_widths().items() if w != defaults[k]}
+        self._save_setting(WIDTHS_SETTING, "|".join(f"{k}:{w}" for k, w in changed.items()))
+
+    def reset_column_widths(self) -> None:
+        self.apply_column_widths({c.ident: c.width for c in COLUMNS if not c.select})
+        self._save_setting(WIDTHS_SETTING, "")
+
+    def _on_col_size(self, event: gridlib.GridSizeEvent) -> None:
+        event.Skip()
+        wx.CallAfter(self.save_column_widths)  # širina je konačna tek posle ovog događaja
 
     # --- kućice za označavanje (Prikaz → Kućice za označavanje) ------------------
     def checkboxes_shown(self) -> bool:
@@ -1054,6 +1109,8 @@ class MainFrame(wx.Frame):
         menu.AppendSeparator()
         item = menu.Append(wx.ID_ANY, "Podrazumevani redosled kolona")
         self.Bind(wx.EVT_MENU, lambda e: self.reset_column_order(), item)
+        item = menu.Append(wx.ID_ANY, "Podrazumevana širina kolona")
+        self.Bind(wx.EVT_MENU, lambda e: self.reset_column_widths(), item)
         self.PopupMenu(menu)
         menu.Destroy()
 

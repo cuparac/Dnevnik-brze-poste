@@ -241,8 +241,15 @@ veličine, stara verzija obrisana), kućice, prikaz po stranama, klik i strelice
   po strani), 4 nova testa (ukupno 230): podrazumevano isključeno, dugmad/natpis/Rb./pamćenje, strana izmenjene
   pošiljke, oznake po strani, izvoz svih pošiljaka, veličina strane prema visini tabele.
 
-**Sledeća ispravka (zahtev vlasnika 2026-12-06): pamćenje širine kolona** u glavnoj tabeli (kao što se već pamte
-redosled i vidljivost kolona), uključujući vraćanje na podrazumevane širine.
+**Pamćenje širine kolona (zahtev vlasnika 2026-12-06; urađeno lokalno, 0.4.5):**
+- Posle prevlačenja ivice zaglavlja (`EVT_GRID_COL_SIZE`) širine se čuvaju u podešavanju `column_widths`
+  („ključ:širina|…“, samo kolone različite od podrazumevanih, u pikselima ekrana kao i podrazumevane širine).
+- Pri pokretanju se vraćaju *pre* skrivanja kolona (u wxWidgets-u postavljanje širine prikazuje skrivenu kolonu —
+  provereno); skrivena kolona zadržava zapamćenu širinu i dobija je kad se ponovo prikaže.
+- Desni klik na zaglavlje → „Podrazumevana širina kolona“ (i za skrivene kolone, koje ostaju skrivene).
+- Nepoznati ključevi, neispravni zapisi i širine manje od 20 se preskaču.
+- Provereno: pravo prevlačenje ivice mišem kroz tabelu (širina se menja i pamti, bez sortiranja i premeštanja),
+  4 testa (ukupno 242). Ograničenje „širina kolona se ne pamti“ uklonjeno.
 
 **Digitalni potpis Windows programa (pitanje vlasnika 2026-12-06). Odluka vlasnika 2026-12-06: za sada bez
 sertifikata — ostaje u poznatim ograničenjima, proverava se kasnije.**
@@ -297,7 +304,7 @@ Predlog alata: Inno Setup (besplatan, podržava Windows 32-bit, x64 i ARM64; kor
 zavisnost programa) — konačan izbor uz odobrenje vlasnika, provera instalacije na Windows 10 32-bit.
 Ažuriranje iz programa za instaliranu verziju preuzima i pokreće instalaciju nove verzije. Tag i objavu radi vlasnik ili se rade uz njegovo izričito odobrenje.
 
-**Poznata ograničenja (ostaju, osim ako vlasnik ne odluči drugačije):** širina kolona se ne pamti; programi nisu
+**Poznata ograničenja (ostaju, osim ako vlasnik ne odluči drugačije):** programi nisu
 digitalno potpisani (Windows SmartScreen i macOS upozoravaju pri preuzimanju i prvom pokretanju; odluka vlasnika
 2026-12-06: za sada bez sertifikata, mogućnosti — Microsoft Store/MSIX, OV sertifikat — proveriti kasnije); status kod kurira se upisuje
 ručno (bez API-ja, odluka vlasnika).

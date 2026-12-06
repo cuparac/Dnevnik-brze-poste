@@ -1631,3 +1631,69 @@ def test_window_state_saved_on_close(app, db, monkeypatch, no_dialogs):
     with sqlite3.connect(db.path) as con:
         value = con.execute("select value from setting where key='prozor'").fetchone()[0]
     assert value.split(",")[2:] == ["940", "640", "0"]
+
+
+# --- širine kolona ------------------------------------------------------------------------
+def test_column_widths_remembered_and_reset(frame, db):
+    city = col("city")
+    frame.grid.SetColSize(city, 230)
+    frame.save_column_widths()
+    with db.session() as s:
+        assert get_setting(s, "column_widths") == "city:230"  # čuvaju se samo promenjene
+    second = MainFrame(db)
+    assert second.grid.GetColSize(city) == 230 and second.grid.GetColSize(col("note")) == COLUMNS[col("note")].width
+    second.reset_column_widths()
+    assert second.grid.GetColSize(city) == COLUMNS[city].width
+    second.Destroy()
+    third = MainFrame(db)
+    assert third.grid.GetColSize(city) == COLUMNS[city].width
+    third.Destroy()
+
+
+def test_hidden_column_keeps_its_width(frame, db):
+    city = col("city")
+    frame.grid.SetColSize(city, 240)
+    frame.save_column_widths()
+    frame.set_column_visible(city, False)
+    frame.grid.SetColSize(col("note"), 300)  # druga kolona promenjena dok je „Mesto“ skriveno
+    frame.save_column_widths()
+    with db.session() as s:
+        assert sorted(get_setting(s, "column_widths").split("|")) == ["city:240", "note:300"]
+    second = MainFrame(db)
+    assert not second.grid.IsColShown(city)  # širina ne prikazuje skrivenu kolonu
+    second.set_column_visible(city, True)
+    assert second.grid.GetColSize(city) == 240
+    second.reset_column_widths()  # i skrivena kolona dobija podrazumevanu širinu, ali ostaje skrivena
+    second.set_column_visible(city, False)
+    second.reset_column_widths()
+    assert not second.grid.IsColShown(city)
+    second.set_column_visible(city, True)
+    assert second.grid.GetColSize(city) == COLUMNS[city].width
+    second.Destroy()
+
+
+def test_invalid_column_widths_setting_is_ignored(frame, db):
+    frame._save_setting("column_widths", "nepostojeca:200|city:abc|note:5|address:210")
+    second = MainFrame(db)
+    assert second.grid.GetColSize(col("address")) == 210
+    assert second.grid.GetColSize(col("city")) == COLUMNS[col("city")].width
+    assert second.grid.GetColSize(col("note")) == COLUMNS[col("note")].width  # premala širina se ne prihvata
+    second.Destroy()
+
+
+def test_column_resize_with_mouse_is_saved(frame, db):
+    """Prevlačenje ivice zaglavlja mišem (kao korisnik) menja širinu i pamti je."""
+    name = col("recipient_name")
+    edge = frame.grid.GetColRight(name) - 1
+    _header_mouse(frame, wx.wxEVT_MOTION, edge, False)  # grid prepoznaje ivicu kolone
+    _header_mouse(frame, wx.wxEVT_LEFT_DOWN, edge, True)
+    for x in range(edge, edge + 61, 15):
+        _header_mouse(frame, wx.wxEVT_MOTION, x, True)
+    _header_mouse(frame, wx.wxEVT_LEFT_UP, edge + 60, False)
+    _settle()
+    width = frame.grid.GetColSize(name)
+    assert width > COLUMNS[name].width
+    with db.session() as s:
+        assert f"recipient_name:{width}" in (get_setting(s, "column_widths") or "")
+    assert frame.column_order() == [c.ident for c in COLUMNS if not c.select]  # nije premeštena ni sortirana
+    assert frame.sort_col == -1  # promena širine ne sortira tabelu

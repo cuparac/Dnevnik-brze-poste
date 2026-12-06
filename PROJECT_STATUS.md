@@ -93,7 +93,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.4.4 (tag na 00a8f10). GitHub API bez ključa: 60 upita na sat po javnoj IP adresi — Mac i virtuelna mašina vlasnika dele adresu, pa praćenje build-a ne sme da troši upite (provera na 3 min ili preko stranice izdanja). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
 3. City Express: 8 cifara posle početka — vlasnik potvrdio (2026-12-05).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
-4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi (odluka vlasnika 2026-12-06: za sada bez sertifikata, proveriti kasnije — `docs/10-faza-4.md`), širina kolona se ne pamti (ispravka zakazana kao sledeća).
+4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi (odluka vlasnika 2026-12-06: za sada bez sertifikata, proveriti kasnije — `docs/10-faza-4.md`).
 5. Odstupanje od osnovnog modela u `docs/02-arhitektura.md` (odeljak 4a): umesto tabela RecipientAddress/RecipientPhone — dva telefona i adrese iz ranijih pošiljaka; broj pošiljke u jednoj koloni u obliku kurira.
 
 ## Sledeći koraci
@@ -105,7 +105,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 3. ✅ `v0.4.2` objavljena; vlasnik potvrdio prelaz 0.4.1 → 0.4.2, F1/uputstvo i tamni izgled.
 3c. ✅ `v0.4.4` objavljena 2026-12-06 — GitHub build (run 47595225747) prošao na svih 5 platformi, 238 passed svuda, dijagnostika prošla. Vlasnik potvrdio na Windows-u 2026-12-06 („sve radi“): prelaz 0.4.3 → 0.4.4 sa novim prozorom preuzimanja i brisanjem stare verzije, kućice, strane, klik/strelice čuvaju oznake, pamćenje prozora. Sadrži: klik i strelice uz kućice ne poništavaju oznake, pamćenje prozora. Prelaz 0.4.3 → 0.4.4 je prva stvarna provera novog prozora preuzimanja i brisanja stare verzije.
 3b. ✅ `v0.4.3` objavljena 2026-12-06 — GitHub build (run 47593469004) prošao na svih 5 platformi, 230 passed svuda, dijagnostika prošla, izdanje sadrži samo 5 programa. Sadrži: prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje i prikaz po stranama (meni Prikaz). Stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
-3a. Sledeća ispravka: pamćenje širine kolona. Digitalni potpis: za sada ne.
+3a. Pamćenje širine kolona — urađeno lokalno (0.4.5), nije poslato. Digitalni potpis: za sada ne.
 4. 4c: moderan README i uklanjanje internih fajlova iz javnog repozitorijuma (ostaju lokalno; spisak u `docs/10-faza-4.md`, potvrda vlasnika), zatim 4d, 4e.
 
 ## Kako nastaviti u novoj sesiji
@@ -160,3 +160,4 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 - **2026-12-06 (40):** Vlasnik odobrio slanje: `v0.4.4` poslata i tagovana (main 00a8f10); GitHub build prošao na svih 5 platformi (238 passed).
 - **2026-12-06 (41):** Vlasnik: README obavezno navodi podržane operativne sisteme. Urađeno: tabela u README (Windows 10 32-bit, Windows 10/11 x64, Windows 11 ARM64, macOS Apple Silicon i Intel; fajl i način provere; najmanje verzije macOS-a izmerene iz biblioteka — 10.15 Intel / 11 Apple Silicon, nije stvarno provereno ispod macOS 15; Linux nije podržan); zastareli redovi u README ispravljeni; zahtev zapisan za 4c. Lokalni commit.
 - **2026-12-06 (42):** Vlasnik potvrdio v0.4.4 na Windows-u: sve radi (ažuriranje sa brisanjem stare verzije, prozor preuzimanja, kućice, strane, oznake, pamćenje prozora). Sledeće: pamćenje širine kolona, pa 4c.
+- **2026-12-06 (43):** Urađeno lokalno (0.4.5): pamćenje širine kolona (i skrivenih), „Podrazumevana širina kolona“ u meniju zaglavlja; provereno pravim prevlačenjem ivice; 4 testa (242 prolaze); uputstvo dopunjeno; ograničenje uklonjeno. Nije poslato. Sledeće: 4c.
