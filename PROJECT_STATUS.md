@@ -106,6 +106,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 3c. ✅ `v0.4.4` objavljena 2026-12-06 — GitHub build (run 47595225747) prošao na svih 5 platformi, 238 passed svuda, dijagnostika prošla. Vlasnik potvrdio na Windows-u 2026-12-06 („sve radi“): prelaz 0.4.3 → 0.4.4 sa novim prozorom preuzimanja i brisanjem stare verzije, kućice, strane, klik/strelice čuvaju oznake, pamćenje prozora. Sadrži: klik i strelice uz kućice ne poništavaju oznake, pamćenje prozora. Prelaz 0.4.3 → 0.4.4 je prva stvarna provera novog prozora preuzimanja i brisanja stare verzije.
 3b. ✅ `v0.4.3` objavljena 2026-12-06 — GitHub build (run 47593469004) prošao na svih 5 platformi, 230 passed svuda, dijagnostika prošla, izdanje sadrži samo 5 programa. Sadrži: prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje i prikaz po stranama (meni Prikaz). Stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
 3a. Pamćenje širine kolona — `v0.4.5` poslata i tagovana 2026-12-06 (main b4b1840, build u toku). Digitalni potpis: za sada ne.
+3d. Posle v1.0 (odluka vlasnika): Linux kao dodatna platforma — predlog u `docs/10-faza-4.md`, pre početka potvrda vlasnika.
 4. 4c: moderan README i uklanjanje internih fajlova iz javnog repozitorijuma (ostaju lokalno; spisak u `docs/10-faza-4.md`, potvrda vlasnika), zatim 4d, 4e.
 
 ## Kako nastaviti u novoj sesiji
@@ -162,4 +163,4 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 - **2026-12-06 (42):** Vlasnik potvrdio v0.4.4 na Windows-u: sve radi (ažuriranje sa brisanjem stare verzije, prozor preuzimanja, kućice, strane, oznake, pamćenje prozora). Sledeće: pamćenje širine kolona, pa 4c.
 - **2026-12-06 (43):** Urađeno lokalno (0.4.5): pamćenje širine kolona (i skrivenih), „Podrazumevana širina kolona“ u meniju zaglavlja; provereno pravim prevlačenjem ivice; 4 testa (242 prolaze); uputstvo dopunjeno; ograničenje uklonjeno. Nije poslato. Sledeće: 4c.
 - **2026-12-06 (44):** Vlasnik odobrio slanje: `v0.4.5` poslata i tagovana (main b4b1840); GitHub build u toku.
-- **2026-12-06 (45):** Vlasnik: u README bez „primarna platforma“ (uklonjeno; interno pravilo 15 ostaje). Pitanje: Linux — provereno: wxPython za Linux nema gotove pakete za 4.3/Python 3.15 (extras.wxpython.org: najnovije 4.2.5, do cp314, samo x86_64, Ubuntu 24.04); mogućnosti date vlasniku, čeka se odluka.
+- **2026-12-06 (45):** Vlasnik: u README bez „primarna platforma“ (uklonjeno; interno pravilo 15 ostaje). Pitanje: Linux — provereno: wxPython za Linux nema gotove pakete za 4.3/Python 3.15 (extras.wxpython.org: najnovije 4.2.5, do cp314, samo x86_64, Ubuntu 24.04); odluka vlasnika: Linux kao mogućnost posle v1.0 (zapisano u `docs/10-faza-4.md`).
