@@ -8,6 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Recipient, RecipientKind, Shipment
+from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.services import ValidationError
 
 
@@ -92,7 +93,8 @@ def search_recipients(session: Session, text: str = "", limit: int | None = 20) 
     stmt = select(Recipient)
     text = (text or "").strip()
     if text:
-        conditions = [Recipient.name.ilike(f"%{text}%"), Recipient.pib.ilike(f"%{text}%")]
+        folded = fold_text(text)  # „sabac“ nalazi i „Šabac“, „djordje“ i „Đorđe“
+        conditions = [sql_fold(Recipient.name).like(f"%{folded}%"), Recipient.pib.ilike(f"%{text}%")]
         digits = phone_digits(text)
         if len(digits) >= 3:
             conditions += [
@@ -101,7 +103,7 @@ def search_recipients(session: Session, text: str = "", limit: int | None = 20) 
             ]
         stmt = stmt.where(or_(*conditions))
         # Prvo oni čije ime počinje ukucanim tekstom.
-        stmt = stmt.order_by(Recipient.name.ilike(f"{text}%").desc(), Recipient.name, Recipient.id)
+        stmt = stmt.order_by(sql_fold(Recipient.name).like(f"{folded}%").desc(), Recipient.name, Recipient.id)
     else:
         stmt = stmt.order_by(Recipient.name, Recipient.id)
     if limit:

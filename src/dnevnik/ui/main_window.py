@@ -43,6 +43,7 @@ from dnevnik.services.shipments import (
     totals,
     years_with_data,
 )
+from dnevnik.ui import dialogs
 from dnevnik.ui.dialogs import ShipmentDialog, StatusDialog, confirm, show_errors
 from dnevnik.ui.finance import DocumentDialog, DocumentsDialog, ShipmentFinanceDialog
 from dnevnik.ui.backup import BackupDialog
@@ -56,7 +57,7 @@ from dnevnik.services import updates as updates_service
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, SELECT_COL, create_shipment_grid
-from dnevnik.ui.widgets import DateField, fit_to_screen, set_app_icon
+from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, set_app_icon
 
 HEADER_BG = wx.Colour(31, 58, 95)  # tamnoplava poslovna boja
 ALL_COMPANIES = "Sve firme"
@@ -76,8 +77,8 @@ DELIVERY_CHOICES = [("Sve", None), ("Nisu isporučene", NOT_DELIVERED)] + [(s.la
 PAYER_CHOICES = [("Svi", None), (PostagePayer.SENDER.label, PostagePayer.SENDER.value),
                  (PostagePayer.RECIPIENT.label, PostagePayer.RECIPIENT.value)]
 COD_CHOICES = [("Sve", None), ("Sa otkupom", True), ("Bez otkupa", False)]
-INVOICE_CHOICES = [("Sve", None), ("Nefakturisane", NOT_INVOICED_ANY)] + [(s.label, s.value) for s in InvoiceStatus]
-COD_PAID_CHOICES = [("Sve", None), ("Neisplaćeni", NOT_PAID_ANY)] + [(s.label, s.value) for s in CodStatus]
+INVOICE_CHOICES = [("Sve", None), ("Nije ili delimično fakturisano", NOT_INVOICED_ANY)] + [(s.label, s.value) for s in InvoiceStatus]
+COD_PAID_CHOICES = [("Sve", None), ("Nije ili delimično isplaćen", NOT_PAID_ANY)] + [(s.label, s.value) for s in CodStatus]
 # Filteri koje postavljaju unapred definisani pregledi: ključ u ShipmentFilter → (polje u prozoru, izbori).
 VIEW_FILTERS = {
     "picked_up": ("pickup_choice", PICKUP_CHOICES),
@@ -202,8 +203,9 @@ class MainFrame(wx.Frame):
         labeled("Otkup:", self.cod_choice)
         labeled("Fakturisanje:", self.invoice_choice)
         labeled("Isplata otkupa:", self.cod_paid_choice)
-        labeled("Od:", self.date_from, 6)
-        labeled("Do:", self.date_to)
+        # Datum se kuca ili bira u kalendaru (dugme „Kalendar…“ pored polja).
+        labeled("Od:", date_row(filters, self.date_from, lambda: self.check_date_filter(self.date_from)), 6)
+        labeled("Do:", date_row(filters, self.date_to, lambda: self.check_date_filter(self.date_to)))
         f_sizer.Add(reset, 0, wx.BOTTOM, 6)
 
         self.grid, self.table = create_shipment_grid(root)
@@ -498,7 +500,7 @@ class MainFrame(wx.Frame):
     @staticmethod
     def parse_widths(value: str) -> dict[str, int]:
         """„ključ:širina|…“ → rečnik; nepoznati ključevi i neispravni zapisi se preskaču."""
-        known = {c.ident for c in COLUMNS if not c.select}
+        known = {c.ident for c in COLUMNS}
         widths: dict[str, int] = {}
         for part in filter(None, value.split("|")):
             key, _, number = part.partition(":")
@@ -520,9 +522,7 @@ class MainFrame(wx.Frame):
         with self.db.session() as s:
             saved = self.parse_widths(get_setting(s, WIDTHS_SETTING, "") or "")
         widths = {}
-        for idx, column in enumerate(COLUMNS):
-            if column.select:
-                continue
+        for idx, column in enumerate(COLUMNS):  # i kolona kućica („Sve“)
             if self.grid.IsColShown(idx):
                 widths[column.ident] = self.grid.GetColSize(idx)
             elif column.ident in saved:
@@ -532,12 +532,12 @@ class MainFrame(wx.Frame):
     def save_column_widths(self) -> None:
         if not self:
             return
-        defaults = {c.ident: c.width for c in COLUMNS if not c.select}
+        defaults = {c.ident: c.width for c in COLUMNS}
         changed = {k: w for k, w in self.column_widths().items() if w != defaults[k]}
         self._save_setting(WIDTHS_SETTING, "|".join(f"{k}:{w}" for k, w in changed.items()))
 
     def reset_column_widths(self) -> None:
-        self.apply_column_widths({c.ident: c.width for c in COLUMNS if not c.select})
+        self.apply_column_widths({c.ident: c.width for c in COLUMNS})
         self._save_setting(WIDTHS_SETTING, "")
 
     def _on_col_size(self, event: gridlib.GridSizeEvent) -> None:
@@ -621,7 +621,9 @@ class MainFrame(wx.Frame):
 
     def _on_date_filter(self, event) -> None:
         event.Skip()
-        field = event.GetEventObject()
+        self.check_date_filter(event.GetEventObject())
+
+    def check_date_filter(self, field: DateField) -> None:
         try:
             field.get_date()
             field.SetBackgroundColour(wx.NullColour)
@@ -1279,7 +1281,8 @@ class MainFrame(wx.Frame):
         except (OSError, FontNotFoundError) as err:
             wx.MessageBox(f"Izvoz nije uspeo:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return False
-        wx.MessageBox(f"Sačuvano:\n{path}", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+        dialogs.offer_open(self, path, "PDF izveštaj je sačuvan:" if kind == "pdf" else "Excel izvoz je sačuvan:",
+                           APP_NAME)
         return True
 
     def on_export_recipients(self, _event) -> None:
@@ -1292,7 +1295,7 @@ class MainFrame(wx.Frame):
         except OSError as err:
             wx.MessageBox(f"Izvoz nije uspeo:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return
-        wx.MessageBox(f"Izvezeno primalaca: {count}\n{path}", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+        dialogs.offer_open(self, path, f"Izvezeno primalaca: {count}", APP_NAME)
 
     def on_import_template(self, _event) -> None:
         path = self._ask_save_path("Excel (*.xlsx)|*.xlsx", "sablon_uvoz_posiljaka.xlsx")
@@ -1304,7 +1307,7 @@ class MainFrame(wx.Frame):
         except OSError as err:
             wx.MessageBox(f"Šablon nije sačuvan:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return
-        wx.MessageBox(f"Šablon je sačuvan:\n{path}", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+        dialogs.offer_open(self, path, "Šablon je sačuvan:", APP_NAME)
 
     def on_import(self, _event) -> None:
         with self.db.session() as s:

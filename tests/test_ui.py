@@ -526,7 +526,7 @@ def test_invoice_and_payout_through_main_window(frame, db, no_dialogs, monkeypat
     # Pregled „Nisu fakturisane“ i filter.
     frame.apply_view([n for n, _f in PRESET_VIEWS].index("Nisu fakturisane"))
     assert [r.id for r in frame.table.rows] == [b]
-    assert frame.invoice_choice.GetStringSelection() == "Nefakturisane"
+    assert frame.invoice_choice.GetStringSelection() == "Nije ili delimično fakturisano"
     frame.reset_filters()
 
     # Isplata otkupa: pošiljka bez otkupa se odbija, sa otkupom prolazi.
@@ -1100,8 +1100,8 @@ def test_about_dialog_shows_author_rights_and_icon(frame, db):
     assert __version__ in dlg.version.GetLabel()
     bitmap = dlg.icon.GetBitmap()
     assert bitmap.IsOk() and bitmap.GetWidth() >= 96
-    texts = [w.GetValue() for w in dlg.GetChildren() if isinstance(w, wx.TextCtrl)]
-    assert str(db.path) in texts and any("rezervne-kopije" in t for t in texts)
+    links = dlg.folder_links
+    assert links["db"].GetLabel() == str(db.path) and "rezervne-kopije" in links["backup"].GetLabel()
     dlg.Destroy()
     assert copyright_text(date(2028, 1, 1)) == "© 2026–2028 Milan Janković. Sva prava zadržana."
 
@@ -1122,6 +1122,30 @@ def test_about_dialog_contact_email(frame, db, monkeypatch):
     dlg.launch = lambda url: False  # nema programa za e-poštu
     assert not dlg.write_email()
     assert copied == [CONTACT_EMAIL] and "kopirana" in messages[-1] and CONTACT_EMAIL in messages[-1]
+    dlg.Destroy()
+
+
+def test_about_dialog_folder_links_open_folders(frame, db, monkeypatch):
+    """Zahtev vlasnika (15.1): putanje u „O programu“ su linkovi koji otvaraju folder."""
+    from dnevnik.services.backup import auto_settings
+    from dnevnik.ui.about import AboutDialog
+
+    dlg = AboutDialog(frame, db)
+    opened, messages = [], []
+    dlg.launch_folder = lambda path: opened.append(path) or True
+    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    link = dlg.folder_links["db"]
+    link.ProcessEvent(wx.adv.HyperlinkEvent(link, link.GetId(), link.GetURL()))  # klik kao korisnik
+    assert opened == [str(db.path.parent)] and messages == []
+    with db.session() as s:
+        backup = auto_settings(s, db.path).folder
+    link = dlg.folder_links["backup"]
+    if not backup.is_dir():  # pre prve automatske kopije folder ne postoji: poruka umesto otvaranja
+        link.ProcessEvent(wx.adv.HyperlinkEvent(link, link.GetId(), link.GetURL()))
+        assert len(opened) == 1 and "još ne postoji" in messages[-1]
+        backup.mkdir(parents=True)
+    link.ProcessEvent(wx.adv.HyperlinkEvent(link, link.GetId(), link.GetURL()))
+    assert opened[-1] == str(backup)
     dlg.Destroy()
 
 
@@ -1746,3 +1770,82 @@ def test_column_resize_with_mouse_is_saved(frame, db):
         assert f"recipient_name:{width}" in (get_setting(s, "column_widths") or "")
     assert frame.column_order() == [c.ident for c in COLUMNS if not c.select]  # nije premeštena ni sortirana
     assert frame.sort_col == -1  # promena širine ne sortira tabelu
+
+
+# --- pitanje za otvaranje izveštaja ----------------------------------------------------
+def test_report_offers_to_open_file(frame, db, monkeypatch, tmp_path, opened_files):
+    from dnevnik.ui import dialogs
+
+    _add_company(frame, db, "Firma Iz")
+    monkeypatch.setattr(wx, "MessageBox", lambda *a, **k: wx.OK)
+    _add_shipment(frame, db, "Prvi")
+    questions = []
+    answer = {"value": False}
+
+    def fake_confirm(parent, message, title="Potvrda"):
+        questions.append(message)
+        return answer["value"]
+
+    monkeypatch.setattr(dialogs, "confirm", fake_confirm)
+    assert frame.write_report("pdf", tmp_path / "r.pdf")
+    assert "Da li želite da ga otvorite?" in questions[-1] and str(tmp_path / "r.pdf") in questions[-1]
+    assert opened_files == []  # „Ne“: fajl se ne otvara
+    answer["value"] = True
+    assert frame.write_report("xlsx", tmp_path / "r.xlsx")
+    assert opened_files == [str(tmp_path / "r.xlsx")]
+    warnings = []
+    monkeypatch.setattr(dialogs, "open_file", lambda path: False)
+    monkeypatch.setattr(wx, "MessageBox", lambda message, *a, **k: warnings.append(message) or wx.OK)
+    assert not dialogs.offer_open(frame, tmp_path / "r.xlsx", "Sačuvano:", "Test")
+    assert "nema programa" in warnings[-1]
+
+
+def test_date_filter_calendar_button(frame, db, no_dialogs, monkeypatch):
+    """Zahtev vlasnika (8.3): datum Od/Do se bira i u kalendaru, ne samo kucanjem."""
+    from dnevnik.ui import widgets
+
+    _add_company(frame, db, "Firma K")
+    _add_shipment(frame, db, "Prvi")
+    picks = iter([date(2999, 1, 1), date(2000, 1, 1)])
+
+    class FakeCalendar:
+        def __init__(self, parent, current):
+            self.selected = next(picks)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def ShowModal(self):
+            return wx.ID_OK
+
+    monkeypatch.setattr(widgets, "CalendarDialog", FakeCalendar)
+    button = frame.date_from.calendar_button
+    assert button.GetLabel() == "Kalendar…" and frame.date_to.calendar_button.IsShown()
+    button.ProcessEvent(wx.CommandEvent(wx.EVT_BUTTON.typeId, button.GetId()))
+    assert frame.date_from.GetValue() == "01.01.2999."
+    frame._search_timer.Stop()
+    frame.refresh()
+    assert frame.grid.GetNumberRows() == 0  # izabran datum filtrira
+    button.ProcessEvent(wx.CommandEvent(wx.EVT_BUTTON.typeId, button.GetId()))
+    frame.refresh()
+    assert frame.date_from.get_date() == date(2000, 1, 1) and frame.grid.GetNumberRows() == 1
+
+
+def test_checkbox_column_width_remembered_and_reset(frame, db):
+    """Prijava vlasnika (9.2): raširena kolona „Sve“ se vraća na podrazumevanu širinu."""
+    from dnevnik.ui.shipment_table import SELECT_COL
+
+    frame.set_checkboxes(True)
+    frame.grid.SetColSize(SELECT_COL, 90)
+    frame.save_column_widths()
+    second = MainFrame(db)
+    assert second.checkboxes_shown() and second.grid.GetColSize(SELECT_COL) == 90
+    second.reset_column_widths()
+    assert second.grid.GetColSize(SELECT_COL) == COLUMNS[SELECT_COL].width
+    second.set_checkboxes(False)
+    second.reset_column_widths()
+    assert not second.checkboxes_shown()  # podrazumevana širina ne prikazuje skrivene kućice
+    second.Destroy()

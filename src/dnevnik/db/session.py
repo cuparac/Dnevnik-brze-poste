@@ -7,7 +7,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, func
 from sqlalchemy.orm import Session, sessionmaker
 
 from dnevnik.paths import resource_dir
@@ -30,12 +30,32 @@ def _unicode_lower(value):
     return value.lower() if isinstance(value, str) else value
 
 
+_FOLD = str.maketrans({"š": "s", "č": "c", "ć": "c", "ž": "z", "đ": "d"})
+
+
+def fold_text(value):
+    """Tekst za pretragu bez obzira na velika slova i kvačice: „Đorđe Šćekić“ → „dorde scekic“.
+
+    I „dj“ se izjednačava sa „đ“ („Djordje“ = „Đorđe“), jer se tako često piše bez srpskih slova.
+    """
+    if not isinstance(value, str):
+        return value
+    return value.lower().translate(_FOLD).replace("dj", "d")
+
+
+def sql_fold(expression):
+    """SQL izraz za `fold_text` (funkcija se registruje pri svakom otvaranju veze)."""
+    return func.dnevnik_fold(expression)
+
+
 def _enable_foreign_keys(dbapi_connection, _record) -> None:
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
     # SQLite-ov lower() menja samo ASCII slova; pretraga mora da nađe „Šabac“ i kad se ukuca „šabac“.
     dbapi_connection.create_function("lower", 1, _unicode_lower, deterministic=True)
+    # Pretraga „sabac“ nalazi i „Šabac“ (korisnik često kuca bez srpskih slova).
+    dbapi_connection.create_function("dnevnik_fold", 1, fold_text, deterministic=True)
 
 
 def migrations_dir() -> Path:

@@ -150,3 +150,25 @@ def test_auto_backup_settings_and_pruning(db, tmp_path):
         save_auto_settings(s, AutoSettings(False, tmp_path / "auto", 2))
     assert auto_backup(db) is None
     assert prune_auto_backups(tmp_path / "auto", 1) == [made[2]]
+
+
+def test_restore_keeps_backup_history(db, two_companies, tmp_path):
+    """Prijava vlasnika (15.2): vraćanje starije kopije ne sme da zameni evidenciju kopija njenom, kraćom."""
+    a, _ = two_companies
+    _ship(db, a.id, "Pre kopije")
+    target = tmp_path / "kopije"
+    target.mkdir()
+    old_copy = backup_with_record(db, target)  # u samoj kopiji evidencija je još prazna
+    backup_with_record(db, target)
+    with db.session() as s:
+        before = [(r.kind, r.path) for r in list_records(s)]
+    assert len(before) == 2
+    result = restore_backup(db, old_copy, tmp_path / "sigurnosne")
+    try:
+        with result.db.session() as s:
+            after = [(r.kind, r.path) for r in list_records(s)]
+        assert after[0] == (KIND_RESTORE, str(old_copy))
+        assert after[1] == (KIND_BEFORE_RESTORE, str(result.safety_copy))
+        assert after[2:] == before  # ranija evidencija ostaje, istim redom
+    finally:
+        result.db.close()

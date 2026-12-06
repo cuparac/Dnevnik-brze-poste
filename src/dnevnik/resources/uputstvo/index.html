@@ -272,10 +272,14 @@
   <ul>
     <li><strong>Pretraga</strong> traži po primaocu, telefonu, adresi, mestu, artiklu, napomeni i broju pošiljke.
         Broj se nalazi bez obzira na razmake i kose crte (<code>688001/123…</code> = <code>688 001 123…</code>);
-        telefon bez obzira na razmake i crtice.</li>
-    <li><strong>Firma</strong> i <strong>Godina</strong> (po datumu slanja), <strong>Od / Do</strong> datum
-        (neispravan datum je obojen crveno i ne primenjuje se dok se ne ispravi).</li>
-    <li><strong>Kurir, Preuzimanje, Isporuka, Plaća, Otkup, Fakturisanje, Isplata otkupa.</strong></li>
+        telefon bez obzira na razmake i crtice. Velika i mala slova i kvačice se ne razlikuju: „sabac“ nalazi
+        „Šabac“, „cacak“ nalazi „Čačak“, a „djordje“ i „dorde“ nalaze „Đorđe“.</li>
+    <li><strong>Firma</strong> i <strong>Godina</strong> (po datumu slanja), <strong>Od / Do</strong> datum —
+        kuca se ciframa ili bira dugmetom <em>Kalendar…</em> pored polja (neispravan datum je obojen crveno i ne
+        primenjuje se dok se ne ispravi).</li>
+    <li><strong>Kurir, Preuzimanje, Isporuka, Plaća, Otkup, Fakturisanje, Isplata otkupa.</strong> Kod
+        Fakturisanja „Nije ili delimično fakturisano“ prikazuje obe vrste odjednom, a „Nije fakturisano“ samo one
+        koje uopšte nisu na fakturi; isto važi za „Nije ili delimično isplaćen“ kod isplate otkupa.</li>
     <li><strong>Pregled</strong> — gotovi izbori: Sve pošiljke, Čekaju preuzimanje, U transportu, Nisu isporučene,
         Nisu fakturisane, Otkupi nisu isplaćeni. Kada sami promenite filtere statusa, pregled postaje
         „Prilagođen pregled“.</li>
@@ -292,7 +296,7 @@
     <li><strong>Redosled kolona:</strong> prevucite naslov kolone mišem na drugo mesto. Program pamti redosled (i u
         izveštajima).</li>
     <li><strong>Širina kolona:</strong> prevucite ivicu između naslova kolona. Program pamti širinu svake kolone
-        (i skrivene). Desni klik na naslove kolona → „Podrazumevana širina kolona“ vraća početne širine.</li>
+        (i skrivene, i kolone kućica „Sve“). Desni klik na naslove kolona → „Podrazumevana širina kolona“ vraća početne širine.</li>
     <li><strong>Vidljive kolone:</strong> desni klik na naslove kolona — uključite ili isključite kolone;
         „Podrazumevani redosled kolona“ vraća početni raspored.</li>
     <li><strong>Desni klik na pošiljku</strong> otvara meni sa radnjama za označene pošiljke.</li>
@@ -367,7 +371,9 @@
   <h2>13. Izveštaji (PDF i Excel)</h2>
   <p><em>PDF izveštaj</em> i <em>Excel izvoz</em> prave izveštaj od pošiljaka koje su trenutno prikazane u tabeli
      (posle filtera), sa zbirnim finansijskim pregledom. Pre čuvanja se biraju kolone (podrazumevano one koje su
-     vidljive u tabeli, istim redosledom); redni broj je uvek prvi.</p>
+     vidljive u tabeli, istim redosledom); redni broj je uvek prvi. Kada je izveštaj sačuvan, program pita da li
+     želite da ga otvorite (<em>Da</em> ga otvara u programu za PDF, odnosno Excel-u). Isto pitanje dolazi posle
+     izvoza primalaca, šablona za uvoz i PDF-a fakture.</p>
   <p>Faktura i isplata otkupa mogu se odštampati kao PDF iz spiska dokumenata (poglavlje 11).</p>
 </section>
 
@@ -407,7 +413,8 @@
     <li><em>Vrati bazu iz kopije…</em> — zamenjuje sve trenutne podatke podacima iz kopije. Pre zamene program sam
         pravi kopiju trenutne baze, pa se i vraćanje može poništiti. Starija kopija se sama nadogradi na novu
         verziju programa.</li>
-    <li>Evidencija prikazuje sve kopije i vraćanja sa rezultatom.</li>
+    <li>Evidencija prikazuje sve kopije i vraćanja sa rezultatom. Vraćanje baze iz kopije ne menja evidenciju:
+        ranije kopije ostaju upisane, a dodaju se kopija pre vraćanja i samo vraćanje.</li>
   </ul>
   <div class="savet">Izaberite folder za automatske kopije na drugom disku ili USB-u — kopija na istom disku ne pomaže
     ako se disk pokvari.</div>
@@ -433,7 +440,8 @@
         površini napravite ponovo za novi fajl, jer naziv fajla sadrži broj verzije.</li>
     <li>Na Mac-u se otvara stranica izdanja, gde se preuzima i raspakuje novi zip.</li>
   </ul>
-  <p><span class="meni">Pomoć → O programu…</span> prikazuje verziju, autora i gde su baza i kopije;
+  <p><span class="meni">Pomoć → O programu…</span> prikazuje verziju, autora i gde su baza i kopije
+     (klik na putanju otvara taj folder);
      <span class="meni">Pomoć → Korisničko uputstvo</span> (<kbd>F1</kbd>) otvara ovo uputstvo.</p>
 </section>
 

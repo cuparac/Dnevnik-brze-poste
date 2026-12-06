@@ -323,9 +323,8 @@ class DocumentsDialog(wx.Dialog):
             if dlg.ShowModal() != wx.ID_OK:
                 return
             path = Path(dlg.GetPath())
-        if self.write_pdf(doc_id, path) and dialogs.confirm(
-                self, f"PDF je sačuvan:\n{path}\n\nOtvoriti ga radi štampe?", self.GetTitle()):
-            wx.LaunchDefaultApplication(str(path))
+        if self.write_pdf(doc_id, path):
+            dialogs.offer_open(self, path, "PDF je sačuvan:", self.GetTitle())
 
     def on_edit(self) -> None:
         doc_id = self.selected_id()

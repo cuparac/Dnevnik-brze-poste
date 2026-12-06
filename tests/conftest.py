@@ -35,3 +35,13 @@ def city_express(session):
 @pytest.fixture
 def today():
     return date(2026, 12, 5)
+
+
+@pytest.fixture(autouse=True)
+def opened_files(monkeypatch):
+    """Testovi nikad ne otvaraju napravljene fajlove u spoljnim programima; otvaranja se samo pamte."""
+    from dnevnik.ui import dialogs
+
+    opened = []
+    monkeypatch.setattr(dialogs, "open_file", lambda path: opened.append(path) or True)
+    return opened

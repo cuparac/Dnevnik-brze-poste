@@ -91,8 +91,8 @@ class CalendarDialog(wx.Dialog):
         self.EndModal(wx.ID_OK)
 
 
-def date_row(parent: wx.Window, field: DateField) -> wx.BoxSizer:
-    """Polje datuma i dugme „Kalendar…“ jedno pored drugog."""
+def date_row(parent: wx.Window, field: DateField, on_change=None) -> wx.BoxSizer:
+    """Polje datuma i dugme „Kalendar…“ jedno pored drugog; `on_change()` se poziva posle izbora u kalendaru."""
     button = wx.Button(parent, label="Kalendar…", style=wx.BU_EXACTFIT)
 
     def on_calendar(_event) -> None:
@@ -101,9 +101,12 @@ def date_row(parent: wx.Window, field: DateField) -> wx.BoxSizer:
         except DateError:
             current = date.today()
         with CalendarDialog(field.GetTopLevelParent(), current) as dlg:
-            if dlg.ShowModal() == wx.ID_OK:
+            chosen = dlg.ShowModal() == wx.ID_OK
+            if chosen:
                 field.set_date(dlg.selected)
         field.SetFocus()
+        if chosen and on_change is not None:
+            on_change()
 
     button.Bind(wx.EVT_BUTTON, on_calendar)
     field.calendar_button = button

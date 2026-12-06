@@ -190,3 +190,16 @@ def test_search_finds_tracking_number_typed_with_spaces(session, two_companies, 
     _new(session, two_companies[0], city_express, today, tracking="68800577788899")
     for text in ("688 005 777", "688005/7778", "6880057778", "005/777"):
         assert len(list_rows(session, ShipmentFilter(search=text))) == 1, text
+
+
+def test_search_ignores_serbian_diacritics(session, two_companies, city_express, today):
+    from dnevnik.services.recipients import search_recipients
+
+    _new(session, two_companies[0], city_express, today, name="Đorđe Šćekić", article="Čaše i žice")
+    _new(session, two_companies[0], city_express, today, name="Sava Savić")
+    for text in ("scekic", "ŠĆEKIĆ", "Scekić", "dorde", "Djordje", "djordje sc", "case", "zice", "ČAŠE"):
+        assert [r.recipient_name for r in list_rows(session, ShipmentFilter(search=text))] == ["Đorđe Šćekić"], text
+    assert len(list_rows(session, ShipmentFilter(search="savic"))) == 1
+    assert len(list_rows(session, ShipmentFilter(search="s"))) == 2  # „s“ nalazi i „š“
+    assert [r.name for r in search_recipients(session, "djordje")] == ["Đorđe Šćekić"]
+    assert [r.name for r in search_recipients(session, "sava")] == ["Sava Savić"]

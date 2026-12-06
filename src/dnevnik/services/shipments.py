@@ -26,6 +26,7 @@ from dnevnik.db.models import (
     StatusKind,
 )
 from dnevnik.money import ZERO, MoneyError, format_amount, from_para, parse_amount
+from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.services import ValidationError
 from dnevnik.services import finance
 from dnevnik.services.recipients import _sql_digits, phone_digits, resolve_recipient
@@ -505,15 +506,11 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
         stmt = stmt.where(Shipment.cod_status == flt.cod_paid)
     text = (flt.search or "").strip()
     if text:
-        like = f"%{text}%"
+        like = f"%{fold_text(text)}%"  # bez obzira na velika slova i kvačice: „sabac“ nalazi „Šabac“
         conditions = [
-            Shipment.recipient_name.ilike(like),
-            Shipment.recipient_phone.ilike(like),
-            Shipment.article.ilike(like),
-            Shipment.tracking_number.ilike(like),
-            Shipment.address.ilike(like),
-            Shipment.city.ilike(like),
-            Shipment.note.ilike(like),
+            sql_fold(column).like(like)
+            for column in (Shipment.recipient_name, Shipment.recipient_phone, Shipment.article,
+                           Shipment.tracking_number, Shipment.address, Shipment.city, Shipment.note)
         ]
         key = compact(text)
         if key:  # broj pošiljke bez obzira na razmake i kose crte („688001/123“ = „688 001 123“)

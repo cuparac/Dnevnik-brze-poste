@@ -41,6 +41,20 @@ def confirm(parent: wx.Window, message: str, title: str = "Potvrda") -> bool:
     return wx.MessageBox(message, title, wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, parent) == wx.YES
 
 
+open_file = wx.LaunchDefaultApplication  # zamenjivo u testovima
+
+
+def offer_open(parent: wx.Window, path, message: str, title: str) -> bool:
+    """Posle snimanja izveštaja pita da li da se fajl otvori; True ako je otvoren."""
+    if not confirm(parent, f"{message}\n{path}\n\nDa li želite da ga otvorite?", title):
+        return False
+    if open_file(str(path)):
+        return True
+    wx.MessageBox(f"Fajl nije otvoren — na računaru nema programa za ovu vrstu fajla.\n{path}",
+                  title, wx.OK | wx.ICON_WARNING, parent)
+    return False
+
+
 def _value(ctrl: wx.Window):
     if isinstance(ctrl, (wx.Choice, wx.RadioBox)):
         return ctrl.GetSelection()

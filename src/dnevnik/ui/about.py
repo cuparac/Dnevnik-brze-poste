@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 import sysconfig
 from datetime import date
+from pathlib import Path
 
 import wx
 import wx.adv
@@ -62,13 +63,17 @@ class AboutDialog(wx.Dialog):
         self.contact.Bind(wx.adv.EVT_HYPERLINK, lambda e: self.write_email())
         contact.Add(self.contact, 0, wx.ALIGN_CENTER_VERTICAL)
 
+        # Putanje su linkovi: klik otvara folder u Exploreru (Windows) ili Finder-u (macOS).
         details = wx.FlexGridSizer(cols=2, vgap=4, hgap=10)
-        for label, value in (("Baza podataka:", str(db.path)), ("Automatske kopije:", str(backup_folder))):
-            details.Add(wx.StaticText(self, label=label), 0, wx.ALIGN_TOP)
-            text = wx.TextCtrl(self, value=value, style=wx.TE_READONLY | wx.BORDER_NONE,
-                               size=(self.FromDIP(460), -1))
-            text.SetBackgroundColour(self.GetBackgroundColour())
-            details.Add(text, 1, wx.EXPAND)
+        self.folder_links: dict[str, wx.adv.HyperlinkCtrl] = {}
+        for key, label, value, folder in (("db", "Baza podataka:", db.path, Path(db.path).parent),
+                                          ("backup", "Automatske kopije:", backup_folder, Path(backup_folder))):
+            details.Add(wx.StaticText(self, label=label), 0, wx.ALIGN_CENTER_VERTICAL)
+            link = wx.adv.HyperlinkCtrl(self, label=str(value), url=folder.as_uri())
+            link.SetToolTip("Otvori folder")
+            link.Bind(wx.adv.EVT_HYPERLINK, lambda e, f=folder: self.open_folder(f))
+            self.folder_links[key] = link
+            details.Add(link, 0, wx.ALIGN_CENTER_VERTICAL)
         details.AddGrowableCol(1)
 
         text_col = wx.BoxSizer(wx.VERTICAL)
@@ -92,7 +97,19 @@ class AboutDialog(wx.Dialog):
         self.CentreOnParent()
 
     launch = staticmethod(wx.LaunchDefaultBrowser)  # zamenjivo u testovima
+    launch_folder = staticmethod(wx.LaunchDefaultApplication)  # zamenjivo u testovima
     copy_text = None  # zamenjivo u testovima
+
+    def open_folder(self, folder: Path) -> bool:
+        """Otvara folder baze ili automatskih kopija u Exploreru / Finder-u."""
+        if not folder.is_dir():
+            wx.MessageBox(f"Folder još ne postoji (pravi se pri prvoj automatskoj kopiji, kad zatvorite program):"
+                          f"\n{folder}", "O programu", wx.OK | wx.ICON_INFORMATION, self)
+            return False
+        if self.launch_folder(str(folder)):
+            return True
+        wx.MessageBox(f"Folder nije mogao da se otvori:\n{folder}", "O programu", wx.OK | wx.ICON_WARNING, self)
+        return False
 
     def write_email(self) -> bool:
         """Klik na adresu otvara novu poruku u programu za e-poštu; ako ga nema, adresa se kopira."""

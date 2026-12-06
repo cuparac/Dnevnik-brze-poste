@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import BackupRecord
@@ -219,6 +219,11 @@ def restore_backup(db, source: Path, safety_dir: Path | None = None) -> RestoreR
     safety_dir = Path(safety_dir) if safety_dir else default_auto_folder(db.path)
     safety_dir.mkdir(parents=True, exist_ok=True)
     safety = backup_with_record(db, safety_dir, KIND_BEFORE_RESTORE)
+    # Evidencija kopija i vraćanja je istorija rada sa programom, ne podatak iz kopije: prenosi se u vraćenu bazu
+    # (inače bi se posle vraćanja starije kopije videla njena, kraća evidencija).
+    with db.session() as s:
+        history = [_record_values(r) for r in s.scalars(
+            select(BackupRecord).order_by(BackupRecord.created_at, BackupRecord.id))]
     db.close()
     try:
         _copy_into(source, Path(db.path))
@@ -228,9 +233,16 @@ def restore_backup(db, source: Path, safety_dir: Path | None = None) -> RestoreR
         open_database(db.path).close()
         raise BackupError(f"Vraćanje nije uspelo, baza je ostala kakva je bila: {err}") from err
     with new_db.session() as s:
-        record(s, KIND_BEFORE_RESTORE, safety, message="napravljena pre vraćanja (zapis prenet u vraćenu bazu)")
+        s.execute(delete(BackupRecord))
+        s.add_all(BackupRecord(**values) for values in history)
+        s.commit()
         record(s, KIND_RESTORE, source, message=f"verzija baze u kopiji: {version}")
     return RestoreResult(new_db, safety, version)
+
+
+def _record_values(rec: BackupRecord) -> dict:
+    return {"created_at": rec.created_at, "kind": rec.kind, "path": rec.path, "size_bytes": rec.size_bytes,
+            "ok": rec.ok, "message": rec.message}
 
 
 def _copy_into(source: Path, target: Path) -> None:
