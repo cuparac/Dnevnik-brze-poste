@@ -179,8 +179,20 @@ jednoj rečenici, snimci ekrana programa (glavni prozor, unos pošiljke, statist
 linkovima, glavne mogućnosti po grupama, tabela za preuzimanje po platformi (koji fajl za koji računar, uključujući
 Windows 32-bit i ARM64), prvo pokretanje (SmartScreen / macOS upozorenje), gde su podaci i rezervne kopije,
 ažuriranja, česta pitanja, razvoj i build (sažeto, sa linkom na detalje), autor i „Sva prava zadržana“. Samo
-mogućnosti koje stvarno postoje (pravilo 5); snimci sa test podacima, bez ličnih podataka. Uz to: uputstvo za razvoj i
-build na svim platformama, pregled `.gitignore`, provera da u projektu i Git istoriji nema ličnih ni osetljivih podataka.
+mogućnosti koje stvarno postoje (pravilo 5); snimci sa test podacima, bez ličnih podataka. **Zahtev vlasnika (2026-12-06):
+na GitHub-u sakriti fajlove koji nisu potrebni svima.** Repozitorijum je javan (tako rade i provera ažuriranja i
+preuzimanje bez naloga), a GitHub ne može da sakrije pojedinačne fajlove javnog repozitorijuma — zato se interni
+fajlovi **uklanjaju iz repozitorijuma i ostaju samo lokalno** (`git rm --cached` + `.gitignore`). Predlog (konačan
+spisak potvrđuje vlasnik pre izmene):
+- *ostaje javno:* `README.md`, `src/` (program i korisničko uputstvo), `tests/`, `packaging/` (build skripte i
+  `pokreni-dijagnostiku.bat`, na koji vodi link iz izdanja), `.github/` (GitHub build), `requirements*.txt`,
+  `pyproject.toml`, `.gitignore`, kratko uputstvo za razvoj i build (pravilo 12);
+- *samo lokalno:* `AGENTS.md`, `PROJECT_STATUS.md`, `docs/00–10` (dnevnik odluka, faze, istraživanja, protokoli),
+  `docs/rezultati/` (dijagnostike sa vlasnikovih virtuelnih mašina).
+Ograničenje: fajlovi ostaju vidljivi u ranijim commit-ima (Git istorija). Potpuno brisanje iz istorije traži
+prepisivanje istorije i force push, što je po `AGENTS.md` zabranjeno — samo uz posebnu odluku vlasnika. Privatan
+repozitorijum nije rešenje: izdanja više ne bi mogla da se preuzmu bez naloga i provera ažuriranja ne bi radila.
+Uz to: uputstvo za razvoj i build na svim platformama, pregled `.gitignore`, provera da u projektu i Git istoriji nema ličnih ni osetljivih podataka.
 Prva provera (2026-12-06): u fajlovima u Git-u nema imena, telefona, adresa iz test pošiljaka vlasnika ni e-mail
 adrese; baze, rezervne kopije i folder dijagnostike su u `.gitignore`.
 

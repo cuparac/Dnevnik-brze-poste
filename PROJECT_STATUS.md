@@ -103,7 +103,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 2a. Od sledećeg izdanja u release idu samo programi (urađeno lokalno u `build.yml`). Za v1: instalacije za Windows (4e, alat uz odobrenje vlasnika).
 3. Uz odobrenje vlasnika: push i tag `v0.4.2` (uputstvo, svetli/tamni izgled, izdanje samo sa programima). Vlasnik: F1 otvara uputstvo; Datoteka → Izgled → Tamni pa ponovno pokretanje; iz v0.4.1 proba „Preuzmi i pokreni“ (prelaz na 0.4.2).
-4. 4c (moderan README), 4d, 4e.
+4. 4c: moderan README i uklanjanje internih fajlova iz javnog repozitorijuma (ostaju lokalno; spisak u `docs/10-faza-4.md`, potvrda vlasnika), zatim 4d, 4e.
 
 ## Kako nastaviti u novoj sesiji
 
@@ -146,3 +146,4 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 - **2026-12-06 (29):** Vlasnik potvrdio: na v0.4.1 provera ažuriranja radi. Izdanje v0.4.1 uspešno, dijagnostika prošla na 5 platformi. Praćenje build-a potrošilo GitHub API ograničenje (60/sat po IP) — ubuduće ređe.
 - **2026-12-06 (30):** Vlasnik odobrio uputstvo. Urađeno: korisničko uputstvo (HTML, 19 poglavlja, snimci sa test podacima, skripta za snimke), Pomoć → Korisničko uputstvo (F1), korak dijagnostike, 6 testova (209 prolaze; putanje menija iz uputstva proverene testom). Verzija 0.4.2, lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (31):** Vlasnik tražio svetli/tamni izgled pre slanja. Urađeno: Datoteka → Izgled (Sistemski/Svetli/Tamni), Windows probni tamni izgled (od sledećeg pokretanja, podrazumevano svetao), macOS odmah; boje prilagođene; dijagnostika na Windows-u u tamnom izgledu; obaveštenja GitHub build-a prošireni; 5 testova (214 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push v0.4.2.
+- **2026-12-06 (32):** Vlasnik odobrio slanje: `v0.4.2` poslata i tagovana (build u toku). Dopuna za 4c: interni fajlovi da se sklone sa GitHub-a — zapisan predlog (ostaju lokalno; istorija ostaje bez force push-a).

@@ -23,6 +23,7 @@
 | 2026-12-05 | Automatska rezervna kopija pri zatvaranju programa je podrazumevano uključena (folder `rezervne-kopije` pored baze, poslednjih 7); menja se u prozoru „Rezervne kopije“ | Zaštita podataka; bez servisa u pozadini |
 | 2026-12-05 | Ikona programa iz slike vlasnika (`packaging/icons/izvor-ikone.png`) | Vlasnik |
 | 2026-12-05 | City Express: posle početka 688001/688002/688005 dolazi **8 cifara** (potvrda pravila koje je već bilo u programu) | Vlasnik |
+| 2026-12-06 | 4c: interni fajlovi (AGENTS.md, PROJECT_STATUS.md, docs/) se uklanjaju iz javnog repozitorijuma i ostaju lokalno; spisak potvrđuje vlasnik | Vlasnik (predlog); `docs/10-faza-4.md` |
 | 2026-12-06 | Svetli/tamni izgled (Datoteka → Izgled); na Windows-u probna podrška wxWidgets-a, podrazumevano svetao | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | Izdanja: samo programi (bez `dijagnostika-*.txt` i `pokreni-dijagnostiku.bat`); od v1 i instalacije za Windows (4e) | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | Ispravka 0.4.1: uz program lista korenskih sertifikata (`certifi`), jer Windows 10 nema sve korene unapred (greška sertifikata kod vlasnika na v0.4.0) | Vlasnik (mogućnost 1); `docs/10-faza-4.md` |
