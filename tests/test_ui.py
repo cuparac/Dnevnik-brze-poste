@@ -1283,6 +1283,8 @@ def test_colours_follow_dark_background(app, monkeypatch):
 
 # --- kućice za označavanje (Prikaz → Kućice za označavanje) --------------------------------
 class _FakeGridEvent:
+    """Imitira wx.grid.GridEvent (ima ControlDown/ShiftDown, nema CmdDown) i, za razmak, wx.KeyEvent."""
+
     def __init__(self, row=-1, col=-1, key=None, modifiers=False):
         self.row, self.col, self.key, self.modifiers, self.skipped = row, col, key, modifiers, False
 
@@ -1296,6 +1298,14 @@ class _FakeGridEvent:
         return self.key
 
     def CmdDown(self):
+        if self.key is None:
+            raise AttributeError("GridEvent nema CmdDown")
+        return False
+
+    def ControlDown(self):
+        return self.modifiers
+
+    def ShiftDown(self):
         return False
 
     def HasAnyModifiers(self):
@@ -1471,3 +1481,44 @@ def test_page_size_follows_table_height(frame, db):
     assert frame.page_size() == expected
     frame._repaginate()
     assert frame.grid.GetNumberRows() == min(expected, 60)
+
+
+def test_click_beside_checkboxes_keeps_two_or_more_marks(frame, db):
+    """Prijava vlasnika (0.4.3): slučajan klik na red poništavao je štiklirane pošiljke."""
+    from dnevnik.ui.shipment_table import PICKED_UP_COL, SELECT_COL
+
+    _three_shipments(frame, db)
+    frame.set_checkboxes(True)
+    frame.grid.ClearSelection()
+    ids = [r.id for r in frame.table.rows]
+    for row in (0, 2):
+        frame._on_cell_click(_FakeGridEvent(row, SELECT_COL))
+    event = _FakeGridEvent(1, col("recipient_name"))
+    frame._on_cell_click(event)  # običan klik na drugi red
+    assert frame.selected_ids() == [ids[0], ids[2]] and not event.skipped  # oznake ostaju
+    assert frame.grid.GetGridCursorRow() == 1  # pomeren je samo kursor
+    event = _FakeGridEvent(1, PICKED_UP_COL)
+    frame._on_cell_click(event)  # kvačica „Preuzeto“ i dalje radi, oznake ostaju
+    assert sorted(frame.selected_ids()) == sorted([ids[0], ids[2]])
+    with db.session() as s:
+        assert s.get(Shipment, ids[1]).picked_up
+    event = _FakeGridEvent(1, col("recipient_name"), modifiers=True)
+    frame._on_cell_click(event)  # uz Ctrl klik ide gridu kao ranije
+    assert event.skipped
+
+
+def test_click_selects_row_normally_with_one_mark_or_without_checkboxes(frame, db):
+    from dnevnik.ui.shipment_table import SELECT_COL
+
+    _three_shipments(frame, db)
+    frame.set_checkboxes(True)
+    frame.grid.ClearSelection()
+    frame._on_cell_click(_FakeGridEvent(0, SELECT_COL))
+    event = _FakeGridEvent(1, col("recipient_name"))
+    frame._on_cell_click(event)  # jedna oznaka: klik bira red kao ranije (obrađuje grid)
+    assert event.skipped
+    frame.set_checkboxes(False)
+    frame.select_rows([0, 2])
+    event = _FakeGridEvent(1, col("recipient_name"))
+    frame._on_cell_click(event)  # bez kućica: ponašanje kao ranije
+    assert event.skipped

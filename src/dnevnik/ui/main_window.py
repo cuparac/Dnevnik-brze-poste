@@ -1011,11 +1011,23 @@ class MainFrame(wx.Frame):
         if event.GetCol() == SELECT_COL:
             self.toggle_row_mark(event.GetRow())
             return
+        keep = self._keeps_marks(event)
         if event.GetCol() == PICKED_UP_COL and 0 <= event.GetRow() < len(self.table.rows):
-            self.grid.SelectRow(event.GetRow())
+            if not keep:
+                self.grid.SelectRow(event.GetRow())
             self.toggle_pickup(event.GetRow())
             return
+        if keep:  # slučajan klik pored kućica ne briše više štikliranih pošiljaka; pomera se samo kursor
+            if 0 <= event.GetRow() < len(self.table.rows):
+                self.grid.SetGridCursor(event.GetRow(), max(event.GetCol(), 0))
+            return
         event.Skip()
+
+    def _keeps_marks(self, event) -> bool:
+        """Uz uključene kućice i bar dve štiklirane pošiljke običan klik na red ne menja oznake (zahtev vlasnika);
+        menjaju se kućicom, naslovom „Sve“ ili klikom uz Ctrl/Shift."""
+        modifiers = event.ControlDown() or event.ShiftDown()  # na Mac-u ControlDown = taster Cmd
+        return self.checkboxes_shown() and not modifiers and len(self.selected_rows()) >= 2
 
     def _on_cell_right_click(self, event: gridlib.GridEvent) -> None:
         row = event.GetRow()

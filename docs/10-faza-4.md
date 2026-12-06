@@ -204,6 +204,13 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   uvek prva i van sačuvanih podešavanja. Dva postojeća testa prevlačenja prilagođena (mesto 0 je kolona sa
   kućicama, skrivena). Na Windows-u se proverava posle objave.
 
+**Ispravka posle provere v0.4.3 kod vlasnika (2026-12-06, lokalno, sledeća verzija):** uz uključene kućice i bar
+dve štiklirane pošiljke običan klik na red (van kućice) više ne poništava oznake — pomera se samo kursor; klik na
+„Preuzeto“ menja status tog reda i čuva oznake; uz Ctrl/Shift, sa jednom ili nijednom oznakom ili bez kućica —
+kao ranije. Strelice i dalje biraju jedan red (ponašanje tabele, nije menjano). Provereno pravim događajem klika
+u tabeli (tom proverom nađena i ispravljena greška: `GridEvent` nema `CmdDown`; lažni događaj u testovima sada
+to oponaša). Testovi: +2 (ukupno 232).
+
 **Prikaz po stranama (zahtev vlasnika 2026-12-06: strane kao opcija; 0.4.3, lokalno):**
 - **Prikaz → Prikaz po stranama** (stavka sa kvačicom, podrazumevano isključeno; podešavanje `prikaz_po_stranama`).
   Isključeno: kao ranije, sve pošiljke u jednoj tabeli (virtuelna tabela, pomeranje).
