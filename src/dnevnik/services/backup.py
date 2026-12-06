@@ -17,7 +17,7 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from dnevnik.db.models import BackupRecord
+from dnevnik.db.models import BackupRecord, Setting
 
 KIND_MANUAL = "rucna"
 KIND_AUTO = "automatska"
@@ -219,11 +219,12 @@ def restore_backup(db, source: Path, safety_dir: Path | None = None) -> RestoreR
     safety_dir = Path(safety_dir) if safety_dir else default_auto_folder(db.path)
     safety_dir.mkdir(parents=True, exist_ok=True)
     safety = backup_with_record(db, safety_dir, KIND_BEFORE_RESTORE)
-    # Evidencija kopija i vraćanja je istorija rada sa programom, ne podatak iz kopije: prenosi se u vraćenu bazu
-    # (inače bi se posle vraćanja starije kopije videla njena, kraća evidencija).
+    # Evidencija kopija i vraćanja i podešavanja programa (izgled, kolone, prozor, automatske kopije…) nisu podaci
+    # iz kopije: prenose se u vraćenu bazu (zahtev vlasnika 2026-12-06), a vraćaju se samo podaci o pošiljkama.
     with db.session() as s:
         history = [_record_values(r) for r in s.scalars(
             select(BackupRecord).order_by(BackupRecord.created_at, BackupRecord.id))]
+        settings = {row.key: row.value for row in s.scalars(select(Setting))}
     db.close()
     try:
         _copy_into(source, Path(db.path))
@@ -235,6 +236,8 @@ def restore_backup(db, source: Path, safety_dir: Path | None = None) -> RestoreR
     with new_db.session() as s:
         s.execute(delete(BackupRecord))
         s.add_all(BackupRecord(**values) for values in history)
+        s.execute(delete(Setting))
+        s.add_all(Setting(key=key, value=value) for key, value in settings.items())
         s.commit()
         record(s, KIND_RESTORE, source, message=f"verzija baze u kopiji: {version}")
     return RestoreResult(new_db, safety, version)

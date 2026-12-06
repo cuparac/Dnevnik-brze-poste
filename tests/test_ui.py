@@ -1823,7 +1823,10 @@ def test_date_filter_calendar_button(frame, db, no_dialogs, monkeypatch):
 
     monkeypatch.setattr(widgets, "CalendarDialog", FakeCalendar)
     button = frame.date_from.calendar_button
-    assert button.GetLabel() == "Kalendar…" and frame.date_to.calendar_button.IsShown()
+    # mala sličica kalendara umesto dugmeta sa tekstom (zahtev vlasnika 17.4)
+    assert isinstance(button, wx.BitmapButton) and button.GetBitmap().IsOk()
+    assert "Kalendar" in button.GetToolTipText() and frame.date_to.calendar_button.IsShown()
+    assert button.GetSize().width < frame.date_from.GetSize().width / 2
     button.ProcessEvent(wx.CommandEvent(wx.EVT_BUTTON.typeId, button.GetId()))
     assert frame.date_from.GetValue() == "01.01.2999."
     frame._search_timer.Stop()
@@ -1849,3 +1852,14 @@ def test_checkbox_column_width_remembered_and_reset(frame, db):
     second.reset_column_widths()
     assert not second.checkboxes_shown()  # podrazumevana širina ne prikazuje skrivene kućice
     second.Destroy()
+
+
+def test_rarely_used_buttons_only_in_menu(frame):
+    """Odluka vlasnika: Statistika, PDF izveštaj, Excel izvoz i Rezervna kopija nisu dugmad, ostaju u meniju."""
+    labels = {b.GetLabel() for b in frame.buttons.values()}
+    assert not labels & {"Statistika", "PDF izveštaj", "Excel izvoz", "Rezervna kopija"}
+    menu = frame.GetMenuBar()
+    items = {menu.FindItemById(menu.FindMenuItem(m, i)).GetItemLabelText()
+             for m, i in (("Izveštaji", "Statistika…"), ("Izveštaji", "PDF izveštaj…"), ("Izveštaji", "Excel izvoz…"),
+                          ("Datoteka", "Rezervne kopije i vraćanje baze…"))}
+    assert len(items) == 4

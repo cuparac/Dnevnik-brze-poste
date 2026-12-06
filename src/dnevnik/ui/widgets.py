@@ -91,9 +91,47 @@ class CalendarDialog(wx.Dialog):
         self.EndModal(wx.ID_OK)
 
 
-def date_row(parent: wx.Window, field: DateField, on_change=None) -> wx.BoxSizer:
-    """Polje datuma i dugme „Kalendar…“ jedno pored drugog; `on_change()` se poziva posle izbora u kalendaru."""
-    button = wx.Button(parent, label="Kalendar…", style=wx.BU_EXACTFIT)
+def calendar_bitmap(size: int) -> wx.Bitmap:
+    """Sličica kalendara (crta se u programu, bez fajla): beli list sa plavim zaglavljem i poljima dana."""
+    # Crta se u wx.Image sa providnom pozadinom (pouzdano na Windows-u i macOS-u), pa se pretvara u bitmapu.
+    image = wx.Image(size, size)
+    image.InitAlpha()
+    image.SetAlpha(bytes(size * size))
+    gc = wx.GraphicsContext.Create(image)
+    u = size / 16  # crta se na mreži 16 × 16
+    blue, grey = wx.Colour(37, 99, 175), wx.Colour(110, 110, 110)
+    gc.SetPen(wx.Pen(grey, max(1, round(u))))
+    gc.SetBrush(wx.Brush(wx.WHITE))
+    gc.DrawRoundedRectangle(1.5 * u, 2.5 * u, 13 * u, 12 * u, 1.5 * u)
+    gc.SetPen(wx.TRANSPARENT_PEN)
+    gc.SetBrush(wx.Brush(blue))
+    gc.DrawRectangle(2 * u, 3 * u, 12 * u, 3 * u)
+    gc.SetBrush(wx.Brush(grey))
+    for x in (4.5, 10.5):  # „karike“ na vrhu
+        gc.DrawRectangle(x * u, 1 * u, 1.2 * u, 3 * u)
+    gc.SetBrush(wx.Brush(blue))
+    for row in range(3):
+        for col in range(4):
+            gc.DrawRectangle((3.2 + col * 2.6) * u, (7.4 + row * 2.2) * u, 1.6 * u, 1.4 * u)
+    del gc  # tek tada se nacrtano upisuje u sliku
+    return wx.Bitmap(image)
+
+
+def calendar_button(parent: wx.Window) -> wx.BitmapButton:
+    """Malo dugme sa sličicom kalendara (oštra i na ekranima sa uvećanjem)."""
+    base = 16
+    bundle = wx.BitmapBundle.FromBitmaps([calendar_bitmap(base), calendar_bitmap(base * 2)])
+    button = wx.BitmapButton(parent, bitmap=bundle, style=wx.BU_EXACTFIT)
+    button.SetToolTip("Kalendar — izaberite datum")
+    return button
+
+
+def date_row(parent: wx.Window, field: DateField, on_change=None, compact: bool = False) -> wx.BoxSizer:
+    """Polje datuma i dugme za kalendar jedno pored drugog; `on_change()` se poziva posle izbora u kalendaru.
+
+    `compact`: umesto dugmeta „Kalendar…“ mala sličica kalendara (npr. u traci sa filterima).
+    """
+    button = calendar_button(parent) if compact else wx.Button(parent, label="Kalendar…", style=wx.BU_EXACTFIT)
 
     def on_calendar(_event) -> None:
         try:

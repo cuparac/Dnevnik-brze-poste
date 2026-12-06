@@ -172,3 +172,30 @@ def test_restore_keeps_backup_history(db, two_companies, tmp_path):
         assert after[2:] == before  # ranija evidencija ostaje, istim redom
     finally:
         result.db.close()
+
+
+def test_restore_keeps_program_settings(db, two_companies, tmp_path):
+    """Zahtev vlasnika: posle vraćanja baze podešavanja programa ostaju kakva su bila (vraćaju se samo podaci)."""
+    from dnevnik.services.settings import get_setting, set_setting
+
+    a, _ = two_companies
+    with db.session() as s:
+        set_setting(s, "izgled", "svetli")
+        set_setting(s, "column_widths", "city:200")
+    target = tmp_path / "kopije"
+    target.mkdir()
+    copy = backup_with_record(db, target)
+    _ship(db, a.id, "Posle kopije")
+    with db.session() as s:
+        set_setting(s, "izgled", "tamni")  # promenjeno posle kopije
+        set_setting(s, "prozor", "10,20,900,600,1")
+        set_setting(s, "column_widths", "")
+    result = restore_backup(db, copy, tmp_path / "sigurnosne")
+    try:
+        assert _count(result.db) == 0  # podaci iz kopije
+        with result.db.session() as s:
+            assert get_setting(s, "izgled") == "tamni"
+            assert get_setting(s, "prozor") == "10,20,900,600,1"
+            assert get_setting(s, "column_widths") == ""
+    finally:
+        result.db.close()

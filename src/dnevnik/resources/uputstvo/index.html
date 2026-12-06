@@ -133,7 +133,8 @@
   <ul>
     <li><strong>Meni</strong> (Datoteka, Pošiljke, Finansije, Šifarnici, Izveštaji, Pomoć) — sve radnje programa.</li>
     <li><strong>Dugmad</strong> za najčešće radnje: Nova pošiljka, Izmeni, Kopiraj pošiljku, Obriši, Promeni status…,
-        Istorija, Fakturiši…, Isplata otkupa…, Statistika, PDF izveštaj, Excel izvoz, Rezervna kopija.</li>
+        Istorija, Fakturiši…, Isplata otkupa…. Ređe radnje su u meniju: <span class="meni">Izveštaji → Statistika…</span>,
+        <span class="meni">Izveštaji → PDF izveštaj…</span>, <span class="meni">Izveštaji → Excel izvoz…</span> i <span class="meni">Datoteka → Rezervne kopije i vraćanje baze…</span>.</li>
     <li><strong>Filteri</strong>: firma, godina, pregled, pretraga, kurir, statusi, ko plaća, otkup, datumi
         (poglavlje 9).</li>
     <li><strong>Tabela pošiljaka</strong> — jedna pošiljka u jednom redu.</li>
@@ -275,7 +276,7 @@
         telefon bez obzira na razmake i crtice. Velika i mala slova i kvačice se ne razlikuju: „sabac“ nalazi
         „Šabac“, „cacak“ nalazi „Čačak“, a „djordje“ i „dorde“ nalaze „Đorđe“.</li>
     <li><strong>Firma</strong> i <strong>Godina</strong> (po datumu slanja), <strong>Od / Do</strong> datum —
-        kuca se ciframa ili bira dugmetom <em>Kalendar…</em> pored polja (neispravan datum je obojen crveno i ne
+        kuca se ciframa ili bira klikom na sličicu kalendara pored polja (neispravan datum je obojen crveno i ne
         primenjuje se dok se ne ispravi).</li>
     <li><strong>Kurir, Preuzimanje, Isporuka, Plaća, Otkup, Fakturisanje, Isplata otkupa.</strong> Kod
         Fakturisanja „Nije ili delimično fakturisano“ prikazuje obe vrste odjednom, a „Nije fakturisano“ samo one
@@ -358,7 +359,7 @@
   <h2>12. Statistika</h2>
   <figure><img src="slike/statistika.png" alt="Prozor Statistika">
     <figcaption>Prozor „Statistika“.</figcaption></figure>
-  <p>Dugme <em>Statistika</em>. Gore se biraju firma i godina. Zbirne vrednosti: ukupno pošiljaka, isporučeno,
+  <p><span class="meni">Izveštaji → Statistika…</span>. Gore se biraju firma i godina. Zbirne vrednosti: ukupno pošiljaka, isporučeno,
      neisporučeno, čeka preuzimanje, poštarina (plaća pošiljalac), nefakturisana poštarina, ukupan otkup, isplaćeni
      i neisplaćeni otkupi.</p>
   <p><em>Prikaz po</em>: kurirskoj službi, firmi, godini, mesecu, statusu isporuke, preuzimanja, fakturisanja ili
@@ -369,7 +370,7 @@
 
 <section id="izvestaji">
   <h2>13. Izveštaji (PDF i Excel)</h2>
-  <p><em>PDF izveštaj</em> i <em>Excel izvoz</em> prave izveštaj od pošiljaka koje su trenutno prikazane u tabeli
+  <p><span class="meni">Izveštaji → PDF izveštaj…</span> i <span class="meni">Izveštaji → Excel izvoz…</span> prave izveštaj od pošiljaka koje su trenutno prikazane u tabeli
      (posle filtera), sa zbirnim finansijskim pregledom. Pre čuvanja se biraju kolone (podrazumevano one koje su
      vidljive u tabeli, istim redosledom); redni broj je uvek prvi. Kada je izveštaj sačuvan, program pita da li
      želite da ga otvorite (<em>Da</em> ga otvara u programu za PDF, odnosno Excel-u). Isto pitanje dolazi posle
@@ -405,6 +406,7 @@
   <h2>16. Rezervne kopije i vraćanje baze</h2>
   <figure><img src="slike/rezervne-kopije.png" alt="Prozor Rezervne kopije">
     <figcaption>Prozor „Rezervne kopije“.</figcaption></figure>
+  <p>Otvara se iz menija <span class="meni">Datoteka → Rezervne kopije i vraćanje baze…</span>.</p>
   <ul>
     <li><strong>Automatska kopija</strong> se pravi pri svakom zatvaranju programa (uključeno od početka). Čuva se
         poslednjih 7 kopija (može 1–100), u folderu <code>rezervne-kopije</code> pored baze ili u folderu koji
@@ -415,6 +417,9 @@
         verziju programa.</li>
     <li>Evidencija prikazuje sve kopije i vraćanja sa rezultatom. Vraćanje baze iz kopije ne menja evidenciju:
         ranije kopije ostaju upisane, a dodaju se kopija pre vraćanja i samo vraćanje.</li>
+    <li>Vraćaju se samo podaci (pošiljke, firme, primaoci, fakture…). Podešavanja programa ostaju kakva su bila:
+        izgled, kolone (redosled, širina, skrivene), kućice, prikaz po stranama, veličina prozora i podešavanja
+        automatskih kopija.</li>
   </ul>
   <div class="savet">Izaberite folder za automatske kopije na drugom disku ili USB-u — kopija na istom disku ne pomaže
     ako se disk pokvari.</div>

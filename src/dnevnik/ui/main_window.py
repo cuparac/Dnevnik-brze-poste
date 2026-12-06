@@ -146,17 +146,8 @@ class MainFrame(wx.Frame):
             b.Bind(wx.EVT_BUTTON, handler)
             self.buttons[key] = b
             a_sizer.Add(b, 0, wx.RIGHT | wx.BOTTOM, 6)
-        a_sizer.Add((18, 0))
-        for key, label, handler in (
-            ("stats", "Statistika", self.on_statistics),
-            ("pdf", "PDF izveštaj", lambda e: self._export("pdf")),
-            ("xlsx", "Excel izvoz", lambda e: self._export("xlsx")),
-            ("backup", "Rezervna kopija", self.on_backup),
-        ):
-            b = wx.Button(actions, label=label)
-            b.Bind(wx.EVT_BUTTON, handler)
-            self.buttons[key] = b
-            a_sizer.Add(b, 0, wx.RIGHT | wx.BOTTOM, 6)
+        # Statistika, PDF izveštaj, Excel izvoz i rezervne kopije su samo u meniju (ređe se koriste; odluka vlasnika
+        # 2026-12-06): Izveštaji → Statistika… / PDF izveštaj… / Excel izvoz…, Datoteka → Rezervne kopije….
 
         # --- filteri ---
         filters = root
@@ -203,9 +194,9 @@ class MainFrame(wx.Frame):
         labeled("Otkup:", self.cod_choice)
         labeled("Fakturisanje:", self.invoice_choice)
         labeled("Isplata otkupa:", self.cod_paid_choice)
-        # Datum se kuca ili bira u kalendaru (dugme „Kalendar…“ pored polja).
-        labeled("Od:", date_row(filters, self.date_from, lambda: self.check_date_filter(self.date_from)), 6)
-        labeled("Do:", date_row(filters, self.date_to, lambda: self.check_date_filter(self.date_to)))
+        # Datum se kuca ili bira u kalendaru (sličica kalendara pored polja).
+        labeled("Od:", date_row(filters, self.date_from, lambda: self.check_date_filter(self.date_from), True), 6)
+        labeled("Do:", date_row(filters, self.date_to, lambda: self.check_date_filter(self.date_to), True))
         f_sizer.Add(reset, 0, wx.BOTTOM, 6)
 
         self.grid, self.table = create_shipment_grid(root)
