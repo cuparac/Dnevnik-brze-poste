@@ -85,7 +85,7 @@ jobs:
           $exe = "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste.exe"
           $p = Start-Process -FilePath $exe -ArgumentList '--dijagnostika', "$PWD\dijagnostika" -Wait -PassThru
           Get-Content dijagnostika\dijagnostika.txt
-          $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Procesor|Python:|REZULTAT|Najve)'
+          $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Procesor|Python:|REZULTAT|Najve|\[GREŠKA\]|\[OK\] +(Glavni prozor|HTTPS|Korisni))'
           foreach ($l in $sel) { Write-Output "::notice title=Dijagnostika ${{ matrix.arch }}::$($l.Line)" }
           if ($p.ExitCode -ne 0) { Write-Output "::error::Dijagnostika nije prošla (exit $($p.ExitCode))"; exit 1 }
       - name: Pakovanje
@@ -135,7 +135,7 @@ jobs:
           build/dist/DnevnikBrzePoste.app/Contents/MacOS/DnevnikBrzePoste --dijagnostika "$PWD/dijagnostika"
           RC=$?
           cat dijagnostika/dijagnostika.txt
-          grep -E '^(Procesor|Python:|REZULTAT|Najve)' dijagnostika/dijagnostika.txt | while read -r l; do echo "::notice title=Dijagnostika macos-${{ matrix.arch }}::$l"; done
+          grep -E '^(Procesor|Python:|REZULTAT|Najve|\[GREŠKA\]|\[OK\] +(Glavni prozor|HTTPS|Korisni))' dijagnostika/dijagnostika.txt | while read -r l; do echo "::notice title=Dijagnostika macos-${{ matrix.arch }}::$l"; done
           exit $RC
       - name: Pakovanje
         run: |

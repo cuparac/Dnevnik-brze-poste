@@ -25,14 +25,21 @@ from dnevnik.services.importer import (
     run_import,
 )
 from dnevnik.ui import dialogs
+from dnevnik.ui.appearance import is_dark
 from dnevnik.ui.widgets import fit_to_screen
 
-ACTION_COLOURS = {
-    ACTION_NEW: wx.Colour(226, 243, 226),
-    ACTION_UPDATE: wx.Colour(226, 236, 250),
-    ACTION_DUPLICATE: wx.Colour(250, 243, 220),
-    ACTION_ERROR: wx.Colour(250, 226, 226),
+ACTION_COLOURS = {  # (svetli izgled, tamni izgled)
+    ACTION_NEW: (wx.Colour(226, 243, 226), wx.Colour(34, 72, 42)),
+    ACTION_UPDATE: (wx.Colour(226, 236, 250), wx.Colour(32, 54, 88)),
+    ACTION_DUPLICATE: (wx.Colour(250, 243, 220), wx.Colour(84, 70, 28)),
+    ACTION_ERROR: (wx.Colour(250, 226, 226), wx.Colour(92, 36, 36)),
 }
+
+
+def action_colours(action: str) -> tuple[wx.Colour, wx.Colour]:
+    """(pozadina, tekst) reda u pregledu uvoza, čitljivo i u svetlom i u tamnom izgledu."""
+    light, dark = ACTION_COLOURS[action]
+    return (dark, wx.WHITE) if is_dark() else (light, wx.BLACK)
 
 
 class ColumnsDialog(wx.Dialog):
@@ -197,10 +204,11 @@ class ImportDialog(wx.Dialog):
             values = [str(row.row_number), row.action, format_date(row.sent_date) if row.sent_date else "",
                       row.company, row.courier, row.recipient, row.tracking, amount_text(row.postage),
                       amount_text(row.cod), " ".join(row.messages)]
+            bg, fg = action_colours(row.action)
             for c, v in enumerate(values):
                 self.grid.SetCellValue(r, c, v)
-                self.grid.SetCellBackgroundColour(r, c, ACTION_COLOURS[row.action])
-                self.grid.SetCellTextColour(r, c, wx.BLACK)  # čitljivo i u tamnom režimu
+                self.grid.SetCellBackgroundColour(r, c, bg)
+                self.grid.SetCellTextColour(r, c, fg)
         self.grid.ForceRefresh()
 
     def on_import(self) -> bool:

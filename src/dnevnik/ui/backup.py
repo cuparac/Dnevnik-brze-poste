@@ -7,6 +7,7 @@ from typing import Callable
 
 import wx
 
+from dnevnik.ui.appearance import error_text
 from dnevnik.services.backup import (
     KIND_LABELS,
     AutoSettings,
@@ -143,7 +144,7 @@ class BackupDialog(wx.Dialog):
                                    _size(r.size_bytes), text], start=1):
                 self.list.SetItem(idx, c, v)
             if not r.ok:
-                self.list.SetItemTextColour(idx, wx.Colour(180, 0, 0))
+                self.list.SetItemTextColour(idx, error_text())
 
     def backup_to(self, folder: Path) -> Path | None:
         try:

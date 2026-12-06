@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import wx
 
+from dnevnik.ui.appearance import tile_colours
 from dnevnik.db.session import Database
 from dnevnik.money import format_amount
 from dnevnik.services.companies import list_companies
@@ -13,8 +14,6 @@ from dnevnik.ui.widgets import fit_to_screen
 
 COLUMNS = [("", 210), ("Pošiljaka", 75), ("Isporučeno", 80), ("Neisporučeno", 90), ("Čeka preuzimanje", 110),
            ("Poštarina", 105), ("Nefakturisano", 105), ("Otkup", 110), ("Neisplaćeno", 110)]
-TILE_BG = wx.Colour(232, 239, 248)
-TILE_FG = wx.Colour(31, 58, 95)
 
 
 def _values(fig: Figures) -> list[str]:
@@ -54,11 +53,12 @@ class StatisticsDialog(wx.Dialog):
         self.tile_filters: dict[str, dict] = {}
         for t in tiles(Figures()):
             panel = wx.Panel(self, style=wx.BORDER_SIMPLE)
-            panel.SetBackgroundColour(TILE_BG)
+            tile_bg, tile_fg = tile_colours()
+            panel.SetBackgroundColour(tile_bg)
             name = wx.StaticText(panel, label=t.label)
-            name.SetForegroundColour(TILE_FG)
+            name.SetForegroundColour(tile_fg)
             value = wx.StaticText(panel, label="")
-            value.SetForegroundColour(TILE_FG)
+            value.SetForegroundColour(tile_fg)
             value.SetFont(value.GetFont().Scaled(1.35).Bold())
             ps = wx.BoxSizer(wx.VERTICAL)
             ps.Add(name, 0, wx.LEFT | wx.TOP | wx.RIGHT, 8)

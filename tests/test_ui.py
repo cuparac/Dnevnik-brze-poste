@@ -1168,3 +1168,86 @@ def test_update_restart_cancelled_when_close_vetoed(frame, tmp_path, monkeypatch
     monkeypatch.setattr(frame, "close_with_backup", lambda: False)  # korisnik odustao od zatvaranja
     frame.offer_restart(tmp_path / "novi.exe")
     assert calls == [] and frame.launch_after_close is None and frame.IsShown()
+
+
+# --- izgled: sistemski / svetli / tamni ---------------------------------------------------
+def test_appearance_menu_saved_and_restored(frame, db, monkeypatch):
+    from dnevnik.ui import appearance
+
+    messages = []
+    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    applied = []
+    monkeypatch.setattr(appearance, "apply_now", lambda app, value: applied.append(value) or appearance.RESTART)
+    assert frame.appearance_items[appearance.default_appearance()].IsChecked()  # podrazumevano
+    assert appearance.default_appearance("win32") == appearance.LIGHT
+    assert appearance.default_appearance("darwin") == appearance.SYSTEM
+    assert frame.set_appearance(appearance.DARK) == appearance.RESTART
+    assert applied == [appearance.DARK] and "sledećeg pokretanja" in messages[-1]
+    with db.session() as s:
+        assert appearance.saved_appearance(s) == appearance.DARK
+    other = MainFrame(db)  # novi prozor (npr. posle ponovnog pokretanja) prikazuje sačuvan izbor
+    assert other.appearance_items[appearance.DARK].IsChecked()
+    other.Destroy()
+
+
+def test_appearance_menu_lists_three_choices(frame):
+    bar = frame.GetMenuBar()
+    file_menu = bar.GetMenu(bar.FindMenu("Datoteka"))
+    look = next(i for i in file_menu.GetMenuItems() if i.GetItemLabelText() == "Izgled").GetSubMenu()
+    assert [i.GetItemLabelText() for i in look.GetMenuItems()] == [
+        "Sistemski (kao operativni sistem)", "Svetli", "Tamni"]
+
+
+class _FakeApp:
+    def __init__(self, result=None):
+        self.calls = []
+        self.result = wx.App.AppearanceResult.Ok if result is None else result
+
+    def MSWEnableDarkMode(self, flags):
+        self.calls.append(("msw", flags))
+        return True
+
+    def SetAppearance(self, value):
+        self.calls.append(("set", value))
+        return self.result
+
+
+def test_apply_appearance_on_windows():
+    from dnevnik.ui import appearance
+
+    app = _FakeApp()
+    assert appearance.apply_at_startup(app, appearance.LIGHT, "win32") == appearance.APPLIED
+    assert app.calls == []  # svetli = kao do sada, ništa se ne uključuje
+    appearance.apply_at_startup(app, appearance.DARK, "win32")
+    appearance.apply_at_startup(app, appearance.SYSTEM, "win32")
+    assert app.calls == [("msw", wx.PyApp.DarkMode_Always), ("msw", wx.PyApp.DarkMode_Auto)]
+    assert appearance.apply_now(app, appearance.DARK, "win32") == appearance.RESTART
+
+
+def test_apply_appearance_on_macos():
+    from dnevnik.ui import appearance
+
+    app = _FakeApp()
+    assert appearance.apply_now(app, appearance.DARK, "darwin") == appearance.APPLIED
+    assert app.calls == [("set", wx.App.Appearance.Dark)]
+    assert appearance.apply_now(_FakeApp(wx.App.AppearanceResult.CannotChange), appearance.LIGHT,
+                                "darwin") == appearance.RESTART
+    assert appearance.apply_at_startup(_FakeApp(wx.App.AppearanceResult.Failure), appearance.SYSTEM,
+                                       "darwin") == appearance.FAILED
+
+
+def test_colours_follow_dark_background(app, monkeypatch):
+    from dnevnik.ui import appearance, data_io
+
+    monkeypatch.setattr(appearance, "is_dark", lambda: True)
+    monkeypatch.setattr(data_io, "is_dark", lambda: True)
+    bg, fg = appearance.tile_colours()
+    assert bg.GetLuminance() < 0.5 < fg.GetLuminance()  # svetao tekst na tamnoj pozadini
+    assert appearance.error_field_bg().GetLuminance() < 0.5
+    row_bg, row_fg = data_io.action_colours(data_io.ACTION_NEW)
+    assert row_bg.GetLuminance() < 0.5 and row_fg == wx.WHITE
+    monkeypatch.setattr(appearance, "is_dark", lambda: False)
+    monkeypatch.setattr(data_io, "is_dark", lambda: False)
+    bg, fg = appearance.tile_colours()
+    assert bg.GetLuminance() > 0.5 > fg.GetLuminance()
+    assert data_io.action_colours(data_io.ACTION_ERROR)[1] == wx.BLACK

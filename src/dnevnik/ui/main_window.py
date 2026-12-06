@@ -48,6 +48,7 @@ from dnevnik.ui.backup import BackupDialog
 from dnevnik.ui.data_io import ColumnsDialog, ImportDialog
 from dnevnik.ui.deleted import DeletedShipmentsDialog
 from dnevnik.ui import status_check as status_check_ui
+from dnevnik.ui import appearance as appearance_ui
 from dnevnik.ui import updates as updates_ui
 from dnevnik.ui.about import AboutDialog, open_manual
 from dnevnik.services import updates as updates_service
@@ -92,6 +93,7 @@ class MainFrame(wx.Frame):
 
         root = wx.Panel(self)
         root.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+        self._root = root
 
         header = wx.Panel(root)
         header.SetBackgroundColour(HEADER_BG)
@@ -245,6 +247,14 @@ class MainFrame(wx.Frame):
         m_file.AppendSeparator()
         self._menu(m_file, "Rezervne kopije i vraćanje baze…", self.on_backup)
         m_file.AppendSeparator()
+        m_look = wx.Menu()
+        self.appearance_items: dict[str, wx.MenuItem] = {}
+        for value, label in appearance_ui.CHOICES:
+            look = m_look.AppendRadioItem(wx.ID_ANY, label)
+            self.Bind(wx.EVT_MENU, lambda e, v=value: self.set_appearance(v), look)
+            self.appearance_items[value] = look
+        m_file.AppendSubMenu(m_look, "Izgled")
+        m_file.AppendSeparator()
         item = m_file.Append(wx.ID_EXIT, "Izlaz")
         self.Bind(wx.EVT_MENU, lambda e: self.Close(), item)
         m_ship = wx.Menu()
@@ -300,7 +310,31 @@ class MainFrame(wx.Frame):
         return item
 
     # --- podešavanja -----------------------------------------------------------
+    def set_appearance(self, value: str) -> str:
+        """Datoteka → Izgled: čuva izbor; na Windows-u važi od sledećeg pokretanja."""
+        with self.db.session() as s:
+            previous = appearance_ui.saved_appearance(s)
+            appearance_ui.save_appearance(s, value)
+        self.appearance_items[value].Check(True)
+        if value == previous:
+            return appearance_ui.APPLIED
+        result = appearance_ui.apply_now(wx.GetApp(), value)
+        if result == appearance_ui.APPLIED:
+            self._root.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+            for field in (self.date_from, self.date_to):  # boja neispravnog datuma prema novom izgledu
+                if self._safe_date(field) is None and field.GetValue().strip():
+                    field.SetBackgroundColour(appearance_ui.error_field_bg())
+            self.Refresh()
+        else:
+            label = dict(appearance_ui.CHOICES)[value]
+            wx.MessageBox(f"Izgled „{label}“ je sačuvan i važiće od sledećeg pokretanja programa.",
+                          "Izgled", wx.OK | wx.ICON_INFORMATION, self)
+        return result
+
     def _restore_settings(self) -> None:
+        with self.db.session() as s:
+            look = appearance_ui.saved_appearance(s)
+        self.appearance_items[look].Check(True)
         with self.db.session() as s:
             active = get_setting(s, "active_company")
             hidden = get_setting(s, "hidden_columns", "")
@@ -389,7 +423,7 @@ class MainFrame(wx.Frame):
             self._search_timer.StartOnce(300)
         except DateError:
             # Nedovršen ili pogrešan datum: filter se ne primenjuje dok se ne ispravi.
-            field.SetBackgroundColour(wx.Colour(255, 228, 228))
+            field.SetBackgroundColour(appearance_ui.error_field_bg())
         field.Refresh()
 
     def apply_view(self, index: int) -> None:

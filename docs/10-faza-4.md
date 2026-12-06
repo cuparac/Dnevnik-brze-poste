@@ -122,6 +122,31 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
 - **Provereno:** prikaz u pregledaču; lokalni macOS build — uputstvo i slike u paketu, dijagnostika prošla.
   Na Windows-u se proverava posle GitHub build-a (dijagnostika) i kod vlasnika (F1 otvara uputstvo).
 
+## Dopuna vlasnika (2026-12-06): svetli i tamni izgled (verzija 0.4.2, urađeno lokalno)
+
+- **Datoteka → Izgled:** Sistemski (kao operativni sistem) / Svetli / Tamni; izbor se čuva u bazi (podešavanje
+  `izgled`). Dok korisnik ne izabere: Windows svetao (kao ranije — tamni je tamo probni i uključuje se samo
+  izborom), macOS prati sistem (kao ranije).
+- **Windows:** wxPython 4.3 (wxWidgets 3.3) ima probnu podršku za tamni izgled (`MSWEnableDarkMode`, nezvanične
+  Windows funkcije; radi na novijim Windows 10/11 — vlasnikov Windows 10 je 22H2, build 19045). Uključuje se samo
+  pre otvaranja prvog prozora, pa promena važi od sledećeg pokretanja (program javlja). Sistemski prati
+  podešavanje „aplikacije: tamno/svetlo“ u Windows-u. Sistemski prozori (izbor fajla, poruke) prate sam Windows.
+- **macOS:** izgled se menja odmah (`SetAppearance`); osveži se i pozadina glavnog prozora.
+- **Boje koje program sam zadaje** prilagođene tamnom izgledu (`ui/appearance.py`): zbirne vrednosti u statistici,
+  polje sa neispravnim datumom, tekst neuspele rezervne kopije, obojeni redovi u pregledu uvoza (i boja teksta).
+  Plava traka na vrhu ostaje ista u oba izgleda.
+- **Dijagnostika na Windows-u** otvara glavni prozor (50.000 zapisa) u tamnom izgledu i navodi „tamni izgled:
+  uključen / nije podržan“ — tako GitHub build proverava tamni izgled na x86, x64 i ARM64; svetli proveravaju
+  automatski testovi. Ovaj red, sertifikati, uputstvo i svaka greška dijagnostike sada se vide i u obaveštenjima
+  GitHub build-a (fajlovi dijagnostike više nisu u izdanju).
+- **Testovi** (+5, ukupno 214): meni sa tri izbora; čuvanje i vraćanje izbora; primena na Windows-u (svetli ne
+  uključuje ništa, tamni/sistemski uključuju odgovarajući režim, promena traži ponovno pokretanje) i na macOS-u
+  (odmah; „ne može sada“ → ponovno pokretanje; neuspeh); boje u tamnom i svetlom izgledu.
+- **Provereno na Mac-u:** tamni izgled pri pokretanju i promena na svetli odmah (snimci glavnog prozora i
+  statistike); lokalni build i dijagnostika prošli. **Na Windows-u:** GitHub build (dijagnostika u tamnom
+  izgledu) i vlasnik — kako tamni izgled zaista izgleda vidi se tek tamo.
+- Uputstvo: novo poglavlje „Svetli i tamni izgled“.
+
 ## Dopuna vlasnika (2026-12-06): čišće izdanje i instalacije za v1
 
 - **Izdanje bez nepotrebnih fajlova (urađeno lokalno, važi od sledećeg izdanja):** u izdanje na GitHub-u idu samo

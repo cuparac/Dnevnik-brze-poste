@@ -276,6 +276,10 @@ def _gui_check(db, folder: Path) -> str:
         set_setting(s, SETTING_AUTO, "0")  # test baza: bez automatske kopije pri zatvaranju prozora
     app = wx.App(False)
     result: dict = {}
+    if sys.platform == "win32":
+        # Windows: glavni prozor se otvara u tamnom izgledu (probna podrška wxWidgets-a, Datoteka → Izgled), da
+        # se proveri da program sa njim radi; svetli izgled proveravaju automatski testovi.
+        result["dark"] = "uključen" if app.MSWEnableDarkMode(wx.PyApp.DarkMode_Always) else "nije podržan"
     t0 = time.perf_counter()
     frame = MainFrame(db)
     frame.Show()
@@ -305,5 +309,6 @@ def _gui_check(db, folder: Path) -> str:
     app.MainLoop()
     if "error" in result:
         raise RuntimeError(result["error"])
+    dark = f", tamni izgled: {result['dark']}" if "dark" in result else ""
     return (f"otvoren za {result['open_s']:.2f} s, redova u tabeli: {result['rows']}, "
-            f"snimak: {result['shot']}")
+            f"snimak: {result['shot']}{dark}")

@@ -41,6 +41,10 @@ def run_app() -> int:
             APP_NAME, wx.OK | wx.ICON_ERROR,
         )
         return 1
+    from dnevnik.ui import appearance
+
+    with db.session() as s:
+        appearance.apply_at_startup(app, appearance.saved_appearance(s))  # pre prvog prozora (Windows)
     frame = MainFrame(db)
     frame.Show()
     app.MainLoop()
