@@ -1378,7 +1378,8 @@ class MainFrame(wx.Frame):
         if choice == updates_ui.ID_PAGE:
             updates_ui.open_release_page(self, info)
         elif choice == updates_ui.ID_DOWNLOAD and info.asset is not None:
-            path = updates_ui.download_with_progress(self, info.asset, updates_service.download_dir())
+            folder = updates_service.installer_dir() if info.installed else updates_service.download_dir()
+            path = updates_ui.download_with_progress(self, info.asset, folder)
             if path is not None:
                 self.offer_restart(path)
 
@@ -1390,6 +1391,17 @@ class MainFrame(wx.Frame):
         return exe if updates_service.replaces_program(new, exe) else None
 
     def offer_restart(self, path: Path) -> bool:
+        if updates_service.is_installer(path):
+            question = (f"Instalacija nove verzije je preuzeta i proverena:\n{path}\n\nZatvoriti ovu verziju i "
+                        "instalirati novu? Pre zatvaranja se pravi automatska rezervna kopija (ako je uključena). "
+                        "Instalacija radi sama, a zatim se nova verzija pokreće.")
+            if not confirm(self, question, "Nova verzija"):
+                wx.MessageBox(f"Novu verziju možete instalirati kasnije pokretanjem fajla:\n{path}", "Nova verzija",
+                              wx.OK | wx.ICON_INFORMATION, self)
+                return False
+            self.launch_after_close = path
+            self.Close()
+            return True
         old = self._old_program(path)
         after = ("Stara verzija se briše sa diska čim se zatvori." if old else
                  "Stari program ostaje gde je (nova je preuzeta u drugi folder) i možete ga obrisati.")
@@ -1411,6 +1423,7 @@ class MainFrame(wx.Frame):
             self.popen(command, **kwargs)
             return True
         except OSError as err:
-            wx.MessageBox(f"Nova verzija nije mogla da se pokrene:\n{path}\n{err}\n\nPokrenite je ručno.",
+            what = "Instalacija nove verzije" if updates_service.is_installer(path) else "Nova verzija"
+            wx.MessageBox(f"{what} nije mogla da se pokrene:\n{path}\n{err}\n\nPokrenite je ručno.",
                           "Nova verzija", wx.OK | wx.ICON_WARNING, self)
             return False

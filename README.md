@@ -97,24 +97,27 @@ programi.</sub>
 Najnovija verzija je na stranici **[Releases](https://github.com/cuparac/Dnevnik-brze-poste/releases)**.
 Preuzmite jedan fajl — onaj za vaš računar:
 
-| Vaš računar | Fajl |
-|---|---|
-| Windows 32-bit (radi i na 64-bit) | `DnevnikBrzePoste-<verzija>-windows-x86.exe` |
-| Windows 64-bit (Intel, AMD) | `DnevnikBrzePoste-<verzija>-windows-x64.exe` |
-| Windows na ARM procesoru (npr. Snapdragon) | `DnevnikBrzePoste-<verzija>-windows-arm64.exe` |
-| Mac sa Apple procesorom (M1 i noviji) | `DnevnikBrzePoste-<verzija>-macos-arm64.zip` |
-| Mac sa Intel procesorom | `DnevnikBrzePoste-<verzija>-macos-x64.zip` |
+| Vaš računar | Instalacija (preporučeno) | Portable (bez instalacije) |
+|---|---|---|
+| Windows 32-bit (radi i na 64-bit) | `DnevnikBrzePoste-<verzija>-windows-x86-setup.exe` | `DnevnikBrzePoste-<verzija>-windows-x86.exe` |
+| Windows 64-bit (Intel, AMD) | `DnevnikBrzePoste-<verzija>-windows-x64-setup.exe` | `DnevnikBrzePoste-<verzija>-windows-x64.exe` |
+| Windows na ARM procesoru (npr. Snapdragon) | `DnevnikBrzePoste-<verzija>-windows-arm64-setup.exe` | `DnevnikBrzePoste-<verzija>-windows-arm64.exe` |
+| Mac sa Apple procesorom (M1 i noviji) | — | `DnevnikBrzePoste-<verzija>-macos-arm64.zip` |
+| Mac sa Intel procesorom | — | `DnevnikBrzePoste-<verzija>-macos-x64.zip` |
 
-Na Windows-u je program **jedan `.exe` fajl bez instalacije** — sačuvajte ga u neki folder i pokrenite dvoklikom.
+**Windows — instalacija** (`…-setup.exe`): pokrenite je dvoklikom i pratite korake. Ne traži administratorska prava
+(instalira se za vaš korisnički nalog), pravi prečice u meniju Start i na radnoj površini, a program se uklanja
+kroz *Podešavanja → Aplikacije*. **Windows — portable** (`.exe` bez „setup“): jedan fajl bez instalacije —
+sačuvajte ga u neki folder i pokrenite dvoklikom. Obe vrste koriste istu bazu, pa se podaci vide u obe.
 Na Mac-u raspakujte zip i pokrenite `DnevnikBrzePoste`.
 
 ## Podržani operativni sistemi
 
 | Operativni sistem | Procesor | Fajl u izdanju | Provereno |
 |---|---|---|---|
-| **Windows 10, 32-bit** | x86 (32-bit) | `…-windows-x86.exe` | stvarno pokretanje na Windows 10 32-bit (22H2) + automatski test na svakom izdanju |
-| **Windows 10 i 11, 64-bit** | x64 (Intel, AMD) | `…-windows-x64.exe` | automatski test na svakom izdanju (Windows Server 2025) |
-| **Windows 11 na ARM procesoru** | ARM64 | `…-windows-arm64.exe` | automatski test na svakom izdanju (Windows 11 ARM) |
+| **Windows 10, 32-bit** | x86 (32-bit) | `…-windows-x86-setup.exe`, `…-windows-x86.exe` | stvarno pokretanje na Windows 10 32-bit (22H2) + automatski test na svakom izdanju |
+| **Windows 10 i 11, 64-bit** | x64 (Intel, AMD) | `…-windows-x64-setup.exe`, `…-windows-x64.exe` | automatski test na svakom izdanju (Windows Server 2025) |
+| **Windows 11 na ARM procesoru** | ARM64 | `…-windows-arm64-setup.exe`, `…-windows-arm64.exe` | automatski test na svakom izdanju (Windows 11 ARM) |
 | **macOS, Apple Silicon** (M1 i noviji) | arm64 | `…-macos-arm64.zip` | razvojni Mac + automatski test na svakom izdanju (macOS 15) |
 | **macOS, Intel** | x86_64 | `…-macos-x64.zip` | automatski test na svakom izdanju (macOS 15) |
 
@@ -125,7 +128,8 @@ Na Mac-u raspakujte zip i pokrenite `DnevnikBrzePoste`.
   Silicon). Na verzijama starijim od macOS 15 program nije stvarno proveren.
 - **Linux** trenutno nije podržan.
 - „Automatski test“ znači: na GitHub-u se za svako izdanje pokreću svi automatski testovi i tehnička provera
-  zapakovanog programa (glavni prozor sa 50.000 pošiljaka, PDF, Excel, rezervna kopija).
+  zapakovanog programa (glavni prozor sa 50.000 pošiljaka, PDF, Excel, rezervna kopija); Windows instalacija se
+  na GitHub-u stvarno instalira, pokreće, instalira ponovo preko postojeće i uklanja.
 
 ## Prvo pokretanje
 
@@ -161,8 +165,11 @@ na drugom disku ili USB-u.
 *Pomoć → Proveri ažuriranja…* pita GitHub da li postoji nova verzija — **samo kada kliknete**, bez provere u
 pozadini i bez slanja ličnih podataka.
 
-- **Windows:** *Preuzmi i pokreni* preuzima novu verziju, proverava da je fajl ispravan (veličina i SHA-256
-  otisak), zatvara staru verziju uz automatsku rezervnu kopiju, pokreće novu i briše stari fajl programa.
+- **Windows, instalirana verzija:** *Preuzmi i instaliraj* preuzima instalaciju nove verzije, proverava da je fajl
+  ispravan (veličina i SHA-256 otisak), zatvara staru verziju uz automatsku rezervnu kopiju; nova verzija se
+  instalira sama i pokreće.
+- **Windows, portable:** *Preuzmi i pokreni* preuzima novu verziju (uz istu proveru), zatvara staru uz automatsku
+  rezervnu kopiju, pokreće novu i briše stari fajl programa.
 - **macOS:** otvara se stranica izdanja, odakle se preuzima novi zip.
 
 Baza ostaje ista; nova verzija je sama nadogradi.
@@ -187,6 +194,14 @@ Ne. Program otvara zvaničnu stranicu za praćenje kurira i kopira broj pošiljk
 
 *Datoteka → Rezervne kopije i vraćanje baze… → Napravi kopiju sada…* na USB, pa na drugom računaru
 *Vrati bazu iz kopije…*.
+</details>
+
+<details>
+<summary><b>Kako da uklonim program? Da li se brišu podaci?</b></summary>
+
+Instalirana verzija: *Podešavanja → Aplikacije → Dnevnik brze pošte → Deinstaliraj*. Portable: obrišite `.exe`.
+Baza i rezervne kopije u `%APPDATA%\DnevnikBrzePoste` se **ne brišu** — ako ih više ne želite, obrišite taj folder
+ručno (pre toga napravite kopiju).
 </details>
 
 <details>

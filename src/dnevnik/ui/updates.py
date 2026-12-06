@@ -47,7 +47,11 @@ class UpdateDialog(wx.Dialog):
         head.SetFont(head.GetFont().Bold())
         notes = wx.TextCtrl(self, value=release.notes.strip() or "(bez opisa izmena)",
                             style=wx.TE_MULTILINE | wx.TE_READONLY, size=self.FromDIP(wx.Size(620, 260)))
-        if self_update and asset:
+        if self_update and asset and info.installed:
+            hint = (f"„Preuzmi i instaliraj“ preuzima {asset.name} ({megabytes(asset.size)}) i proverava da je "
+                    "fajl ispravan.\nPosle toga se ova verzija zatvara (uz automatsku rezervnu kopiju), nova verzija "
+                    "se instalira umesto nje i sama pokreće. Baza i podešavanja ostaju ista.")
+        elif self_update and asset:
             hint = (f"„Preuzmi i pokreni“ preuzima {asset.name} ({megabytes(asset.size)}) i proverava da je fajl "
                     "ispravan.\nPosle toga se ova verzija zatvara (uz automatsku rezervnu kopiju), pokreće se nova, "
                     "a stara se briše sa diska. Baza ostaje ista.")
@@ -61,7 +65,8 @@ class UpdateDialog(wx.Dialog):
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         self.download_button = None
         if self_update and asset:
-            self.download_button = wx.Button(self, ID_DOWNLOAD, "Preuzmi i pokreni")
+            label = "Preuzmi i instaliraj" if info.installed else "Preuzmi i pokreni"
+            self.download_button = wx.Button(self, ID_DOWNLOAD, label)
             self.download_button.SetDefault()
             self.download_button.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(ID_DOWNLOAD))
             buttons.Add(self.download_button, 0, wx.RIGHT, 6)

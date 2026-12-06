@@ -13,6 +13,7 @@ Za korišćenje programa pogledajte [README](README.md) i korisničko uputstvo u
 | Izveštaji | ReportLab (PDF), openpyxl (Excel) |
 | HTTPS sertifikati za proveru ažuriranja | certifi |
 | Pakovanje | PyInstaller 6 (Windows: jedan `.exe`; macOS: `.app` u zip-u) |
+| Windows instalacija | Inno Setup 6.7 (samo pri build-u; prevod `packaging/inno/SerbianLatin.isl`) |
 | Testovi | pytest |
 
 Tačne verzije su u `requirements.txt` (program) i `requirements-dev.txt` (testovi i pakovanje). Iste verzije
@@ -75,6 +76,17 @@ Svaka build skripta prvo pokreće sve testove; ako neki ne prođe, build se prek
 | macOS (procesor računara) | `.venv/bin/pyinstaller --noconfirm --clean --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec` | `build/dist-macos-arm64/DnevnikBrzePoste.app` |
 | macOS Intel na Apple Silicon-u | isto, ali iz x86_64 okruženja: `arch -x86_64 python3.15 -m venv build/venv-x86_64` | `.app` za Intel |
 
+**Windows instalacija** (posle build-a za istu platformu; potreban je [Inno Setup 6](https://jrsoftware.org/isdl.php)):
+
+```bat
+packaging\build_installer.bat x86
+```
+
+Rezultat: `build\installer\DnevnikBrzePoste-<verzija>-windows-x86-setup.exe` (isto za `x64` i `arm64`). Skripta
+instalacije je `packaging/DnevnikBrzePoste.iss`: instalacija za trenutnog korisnika bez administratorskih prava,
+prečice u meniju Start i na radnoj površini, uklanjanje kroz *Aplikacije*; baza u `%APPDATA%` se ne briše. `AppId`
+u skripti se nikad ne menja. Putanja do kompajlera se može zadati sa `set ISCC=C:\…\ISCC.exe`.
+
 Windows skripte se pokreću iz korena projekta. Ako `py` launcher nije instaliran, pre pokretanja zadajte Python:
 `set BASE_PYTHON=C:\Putanja\do\python.exe`.
 
@@ -86,9 +98,12 @@ nema.
 
 `.github/workflows/build.yml` (GitHub Actions):
 
-- **Push na `main`** — testovi, build i dijagnostika za Windows x86, x64 i ARM64 i macOS arm64 i Intel.
+- **Push na `main`** — testovi, build i dijagnostika za Windows x86, x64 i ARM64 i macOS arm64 i Intel; za
+  Windows i instalacija, koja se na GitHub mašini stvarno instalira, pokreće (dijagnostika instaliranog programa),
+  instalira ponovo preko postojeće i uklanja (proverava se da podaci u `%APPDATA%` ostaju).
   Programi su u *Actions → build → Artifacts*.
-- **Tag `v0.x.y`** — isto, pa pravi izdanje (pre-release) na stranici *Releases*, samo sa programima.
+- **Tag `vX.Y.Z`** — isto, pa pravi izdanje na stranici *Releases*, samo sa programima i instalacijama.
+  `v0.x.y` je razvojna verzija (pre-release), od `v1.0.0` obično izdanje.
 - Glavni rezultati (testovi, dijagnostika, memorija) prikazuju se kao obaveštenja u pregledu build-a.
 - GitHub nema 32-bitne Windows mašine: 32-bitni program se tamo proverava kao 32-bitni proces na 64-bitnom
   Windows-u. Pre izdanja ga treba proveriti i na stvarnom Windows 10 32-bit.
@@ -104,8 +119,7 @@ nema.
    git push origin main v0.4.6
    ```
 
-Workflow prekida izdanje ako se tag i verzija u kodu ne slažu. Trenutno se prave samo v0 izdanja; verzija 1.0
-traži izmenu workflow-a.
+Workflow prekida izdanje ako se tag i verzija u kodu ne slažu.
 
 ## Baza i migracije
 
@@ -126,7 +140,7 @@ src/dnevnik/
   ui/              wxPython prozori
   resources/       ikona i korisničko uputstvo (HTML sa slikama)
 tests/             pytest (servisi, interfejs, pakovanje)
-packaging/         PyInstaller spec, Windows build skripte, ikone, dijagnostika, snimci za uputstvo
+packaging/         PyInstaller spec, Windows build skripte, Inno Setup instalacija, ikone, dijagnostika, snimci
 .github/           GitHub build i slike za README
 ```
 

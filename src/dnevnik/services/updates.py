@@ -17,6 +17,7 @@ import re
 import ssl
 import sys
 import sysconfig
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +28,8 @@ from typing import Callable
 from dnevnik import APP_DIR_NAME, __version__
 
 REPO = "cuparac/Dnevnik-brze-poste"
+INSTALLER_SUFFIX = "-setup"  # DnevnikBrzePoste-1.0.0-windows-x86-setup.exe
+UNINSTALLER = "unins000.exe"  # Inno Setup ga stavlja pored instaliranog programa
 API_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=20"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases"
 RELEASE_PAGE_PREFIX = f"https://github.com/{REPO}/releases/"
@@ -89,13 +92,15 @@ class Release:
     def version_text(self) -> str:
         return ".".join(str(x) for x in self.version)
 
-    def asset_for(self, key: str | None) -> Asset | None:
-        if not key:
+    def asset_for(self, key: str | None, installer: bool = False) -> Asset | None:
+        """Fajl izdanja za platformu: portable program ili, za instaliranu verziju, instalacija (`…-setup.exe`)."""
+        if not key or (installer and not key.startswith("windows-")):
             return None
         ext = ".exe" if key.startswith("windows-") else ".zip"
+        ending = "-" + key + (INSTALLER_SUFFIX if installer else "")
         for asset in self.assets:
             if (asset.name.startswith(f"{APP_DIR_NAME}-") and asset.name.endswith(ext)
-                    and asset.name[: -len(ext)].endswith("-" + key)):
+                    and asset.name[: -len(ext)].endswith(ending)):
                 return asset
         return None
 
@@ -105,6 +110,7 @@ class UpdateInfo:
     current: tuple[int, int, int]
     latest: Release | None
     platform: str | None
+    installed: bool = False  # program je instaliran (Windows instalacija), pa se ažurira novom instalacijom
 
     @property
     def available(self) -> bool:
@@ -112,7 +118,7 @@ class UpdateInfo:
 
     @property
     def asset(self) -> Asset | None:
-        return self.latest.asset_for(self.platform) if self.latest else None
+        return self.latest.asset_for(self.platform, installer=self.installed) if self.latest else None
 
 
 def parse_releases(data) -> list[Release]:
@@ -225,12 +231,13 @@ def fetch_releases(opener=None) -> list[Release]:
 
 
 def check_for_update(current: str = __version__, fetch: Callable[[], list[Release]] = fetch_releases,
-                     platform: str | None = None) -> UpdateInfo:
+                     platform: str | None = None, installed: bool | None = None) -> UpdateInfo:
     cur = parse_version(current)
     if cur is None:
         raise UpdateError(f"Neispravna oznaka trenutne verzije: {current}")
     releases = fetch()
-    return UpdateInfo(cur, releases[0] if releases else None, platform if platform is not None else platform_key())
+    return UpdateInfo(cur, releases[0] if releases else None, platform if platform is not None else platform_key(),
+                      is_installed() if installed is None else installed)
 
 
 def download_asset(asset: Asset, target_dir: Path, progress: Callable[[int, int], bool] | None = None,
@@ -300,6 +307,48 @@ def download_dir(exe: Path | None = None) -> Path:
         return downloads if downloads.is_dir() else Path.home()
 
 
+def is_installed(exe: Path | None = None, frozen: bool | None = None) -> bool:
+    """Zapakovan program instaliran Windows instalacijom (pored njega je Inno Setup-ov program za uklanjanje)."""
+    frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    exe = Path(exe or sys.executable)
+    return bool(frozen) and exe.suffix.lower() == ".exe" and (exe.parent / UNINSTALLER).is_file()
+
+
+def installer_dir() -> Path:
+    """Privremeni folder za preuzetu instalaciju nove verzije (u instalacioni folder se ne preuzima)."""
+    return Path(tempfile.gettempdir()) / f"{APP_DIR_NAME}-azuriranje"
+
+
+def is_installer(path: Path) -> bool:
+    name = Path(path).name
+    return name.startswith(f"{APP_DIR_NAME}-") and name.lower().endswith(INSTALLER_SUFFIX + ".exe")
+
+
+INSTALLER_ARGS = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
+
+
+def remove_downloaded_installers(folder: Path | None = None, attempts: int = 120, delay: float = 0.5,
+                                 sleep=time.sleep) -> int:
+    """Posle ažuriranja nova verzija briše preuzete instalacije iz privremenog foldera (instalacija koja ju je
+    pokrenula se još zatvara, pa se pokušava ponovo). Briše samo instalacije ovog programa. Vraća broj obrisanih."""
+    folder = Path(folder or installer_dir())
+    if not folder.is_dir():
+        return 0
+    removed = 0
+    for path in [p for p in folder.iterdir() if p.is_file() and is_installer(p)]:
+        for attempt in range(attempts):
+            try:
+                path.unlink()
+                removed += 1
+                break
+            except FileNotFoundError:
+                break
+            except OSError:
+                if attempt + 1 < attempts:
+                    sleep(delay)
+    return removed
+
+
 REMOVE_OLD_ARG = "--obrisi-staru"
 
 
@@ -347,5 +396,7 @@ def launch_command(exe: Path, remove_old: Path | None = None) -> tuple[list[str]
         import subprocess
 
         kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    if is_installer(exe):  # instalacija nove verzije radi bez pitanja; posle nje se program sam pokreće
+        return [str(exe), *INSTALLER_ARGS], kwargs
     command = [str(exe)] + ([REMOVE_OLD_ARG, str(remove_old)] if remove_old else [])
     return command, kwargs

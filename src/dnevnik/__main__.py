@@ -45,12 +45,14 @@ def run_app(remove_old: Path | None = None) -> int:
 
     with db.session() as s:
         appearance.apply_at_startup(app, appearance.saved_appearance(s))  # pre prvog prozora (Windows)
+    import threading
+
+    from dnevnik.services.updates import is_installed, remove_downloaded_installers, remove_old_program
+
     if remove_old:  # posle ažuriranja: stara verzija se briše čim se potpuno zatvori
-        import threading
-
-        from dnevnik.services.updates import remove_old_program
-
         threading.Thread(target=remove_old_program, args=(remove_old,), daemon=True).start()
+    if is_installed():  # posle ažuriranja instalacijom: preuzeta instalacija se briše iz privremenog foldera
+        threading.Thread(target=remove_downloaded_installers, daemon=True).start()
     frame = MainFrame(db)
     frame.Show()
     app.MainLoop()

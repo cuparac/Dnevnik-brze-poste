@@ -165,3 +165,25 @@ def test_readme_and_development_guide_links_exist():
         for target in local:
             assert (root / target).exists(), f"{name}: {target}"
             assert not target.startswith(("docs/", "PROJECT_STATUS", "AGENTS")), f"{name}: {target}"
+
+
+def test_installer_script_matches_update_naming_and_workflow():
+    """FAZA 4e: instalacija (Inno Setup) ima ime koje provera ažuriranja traži, stalni AppId i proveru na GitHub-u."""
+    from dnevnik.services import updates as u
+
+    iss = (ROOT / "packaging" / "DnevnikBrzePoste.iss").read_text(encoding="utf-8-sig")
+    workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+    assert "OutputBaseFilename=DnevnikBrzePoste-{#AppVersion}-windows-{#Arch}" + u.INSTALLER_SUFFIX in iss
+    app_id = "397EBEA3-928E-4D42-BF0E-1F36890D4634"
+    assert f"AppId={{{{{app_id}}}" in iss and app_id in workflow  # provera zapisa u Aplikacijama
+    assert "PrivilegesRequired=lowest" in iss  # bez administratorskih prava
+    assert 'MessagesFile: "inno\\SerbianLatin.isl"' in iss
+    assert (ROOT / "packaging" / "inno" / "SerbianLatin.isl").read_text(encoding="utf-8").startswith("; *** Inno Setup")
+    assert "{param:BEZPOKRETANJA|0}" in iss and "/BEZPOKRETANJA=1" in workflow
+    for flag in u.INSTALLER_ARGS:  # ažuriranje iz programa koristi iste opcije koje se proveravaju na GitHub-u
+        assert flag in workflow
+    assert "build_installer.bat" in workflow and (ROOT / "packaging" / "build_installer.bat").is_file()
+    assert "unins000.exe" in workflow and u.UNINSTALLER == "unins000.exe"
+    for arch in ("x86", "x64", "arm64"):
+        assert f"packaging\\build_windows_{arch}.bat" not in iss  # instalacija koristi gotov .exe
+    assert '#elif Arch == "arm64"' in iss and "ArchitecturesAllowed=x64compatible" in iss

@@ -151,6 +151,10 @@ def _system_info(report: Report) -> None:
     report.info(f"Python: {sys.version.split()[0]}, proces je {struct.calcsize('P') * 8}-bitni")
     report.info(f"Zapakovano (PyInstaller): {'da' if getattr(sys, 'frozen', False) else 'ne'} | "
                 f"program za: {sysconfig.get_platform()}")
+    from dnevnik.services.updates import is_installed
+
+    report.info(f"Način rada: {'instaliran (Windows instalacija)' if is_installed() else 'portable / bez instalacije'}"
+                f" | {sys.executable}")
     # Biblioteke tek posle podataka o sistemu: ako neka padne pri učitavanju, podaci o sistemu ostaju u izveštaju.
     import openpyxl
     import reportlab

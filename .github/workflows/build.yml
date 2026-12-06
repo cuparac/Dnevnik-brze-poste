@@ -1,7 +1,9 @@
 # Build Dnevnika brze pošte na GitHub-u.
 # - Svaki push na main (i ručno pokretanje): testovi + build za Windows x86/x64/ARM64 i macOS arm64/x64,
 #   dijagnostika zapakovanog programa; fajlovi su dostupni kao "artifacts" u Actions.
-# - Tag v0.x.y: isto + GitHub Release označen kao pre-release (v0 = verzije pre 1.0).
+# - Windows: pored portable .exe i instalacija (Inno Setup), koja se na GitHub-u stvarno instalira, pokreće,
+#   instalira ponovo preko postojeće i uklanja.
+# - Tag vX.Y.Z: isto + GitHub Release (v0.x.y = razvojna verzija, pre-release; od v1.0.0 obično izdanje).
 #
 # Napomena: Windows mašine na GitHub-u su 64-bitne. 32-bitni program se tamo gradi i pokreće
 # (kao 32-bitni proces na 64-bitnom Windows-u), ali to NE zamenjuje test na stvarnom
@@ -12,7 +14,7 @@ name: Build
 on:
   push:
     branches: [main]
-    tags: ["v0.*"]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -34,8 +36,8 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME ne odgovara verziji u kodu (v$VERSION)."
             exit 1
           fi
-          if [[ "$VERSION" != 0.* ]]; then
-            echo "::error::Ovaj workflow pravi samo v0 verzije (pre 1.0)."
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Verzija mora biti oblika X.Y.Z (sada: $VERSION)."
             exit 1
           fi
 
@@ -88,11 +90,60 @@ jobs:
           $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Procesor|Python:|REZULTAT|Najve|\[GREŠKA\]|\[OK\] +(Glavni prozor|HTTPS|Korisni))'
           foreach ($l in $sel) { Write-Output "::notice title=Dijagnostika ${{ matrix.arch }}::$($l.Line)" }
           if ($p.ExitCode -ne 0) { Write-Output "::error::Dijagnostika nije prošla (exit $($p.ExitCode))"; exit 1 }
+      - name: Inno Setup 6.7.4 (samo za pravljenje instalacije, nije deo programa)
+        shell: pwsh
+        run: |
+          $setup = "$env:RUNNER_TEMP\innosetup-6.7.4.exe"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe" -OutFile $setup
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$env:RUNNER_TEMP\InnoSetup" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:RUNNER_TEMP\InnoSetup\ISCC.exe")) { Write-Output "::error::Inno Setup nije instaliran (exit $($p.ExitCode))"; exit 1 }
+          "ISCC=$env:RUNNER_TEMP\InnoSetup\ISCC.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Instalacija (packaging\build_installer.bat ${{ matrix.arch }})
+        shell: cmd
+        run: call packaging\build_installer.bat ${{ matrix.arch }}
+      - name: Provera instalacije (instaliranje, pokretanje, ponovna instalacija, uklanjanje)
+        shell: pwsh
+        run: |
+          $arch = "${{ matrix.arch }}"
+          $setup = "build\installer\DnevnikBrzePoste-$env:VERSION-windows-$arch-setup.exe"
+          $dir = "$env:RUNNER_TEMP\Dnevnik brze poste"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{397EBEA3-928E-4D42-BF0E-1F36890D4634}_is1'
+          $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Dnevnik brze pošte.lnk'
+          $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Dnevnik brze pošte.lnk'
+          $data = Join-Path $env:APPDATA 'DnevnikBrzePoste'
+          function Fail($msg) { Write-Output "::error title=Instalacija $arch::$msg"; exit 1 }
+          function Note($msg) { Write-Output "::notice title=Instalacija $arch::$msg" }
+          # podaci korisnika postoje pre instalacije; uklanjanje programa ne sme da ih dira
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content (Join-Path $data 'provera-uklanjanja.txt') 'podaci korisnika'
+          $args1 = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"", '/BEZPOKRETANJA=1', '/LOG=install.log'
+          $p = Start-Process $setup -ArgumentList $args1 -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content install.log -ErrorAction SilentlyContinue; Fail "instalacija nije uspela (exit $($p.ExitCode))" }
+          foreach ($f in "$dir\DnevnikBrzePoste.exe", "$dir\unins000.exe", $startMenu, $desktop) { if (-not (Test-Path $f)) { Fail "nema $f" } }
+          $reg = Get-ItemProperty $key -ErrorAction SilentlyContinue
+          if (-not $reg -or $reg.DisplayVersion -ne $env:VERSION) { Fail "nema zapisa u Aplikacijama (verzija $($reg.DisplayVersion))" }
+          Note "instalirano: $dir; prečice u meniju Start i na radnoj površini; u Aplikacijama: $($reg.DisplayName) $($reg.DisplayVersion)"
+          $p = Start-Process "$dir\DnevnikBrzePoste.exe" -ArgumentList '--dijagnostika', "$PWD\dijagnostika-instalirano" -Wait -PassThru
+          $sel = Select-String -Path dijagnostika-instalirano\dijagnostika.txt -Pattern '^(Način rada|REZULTAT)'
+          foreach ($l in $sel) { Note "instaliran program: $($l.Line)" }
+          if ($p.ExitCode -ne 0) { Fail "dijagnostika instaliranog programa nije prošla" }
+          if (-not (Select-String -Path dijagnostika-instalirano\dijagnostika.txt -Pattern '^Način rada: instaliran' -Quiet)) { Fail "program ne prepoznaje da je instaliran" }
+          # ponovna instalacija preko postojeće (kao ažuriranje iz programa)
+          $p = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/BEZPOKRETANJA=1' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\DnevnikBrzePoste.exe")) { Fail "ponovna instalacija nije uspela (exit $($p.ExitCode))" }
+          Note "ponovna instalacija preko postojeće: u redu (isti folder)"
+          # uklanjanje (program za uklanjanje se kopira u privremeni folder i nastavlja tamo, pa se čeka rezultat)
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          for ($i = 0; $i -lt 60 -and ((Test-Path "$dir\DnevnikBrzePoste.exe") -or (Test-Path $key)); $i++) { Start-Sleep 1 }
+          foreach ($f in "$dir\DnevnikBrzePoste.exe", $startMenu, $desktop, $key) { if (Test-Path $f) { Fail "posle uklanjanja ostalo je: $f" } }
+          if (-not (Test-Path (Join-Path $data 'provera-uklanjanja.txt'))) { Fail "uklanjanje je obrisalo podatke korisnika" }
+          Note "uklanjanje: program, prečice i zapis u Aplikacijama uklonjeni; podaci u %APPDATA%\DnevnikBrzePoste ostali"
       - name: Pakovanje
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste.exe" "out\DnevnikBrzePoste-$env:VERSION-windows-${{ matrix.arch }}.exe"
+          Copy-Item "build\installer\DnevnikBrzePoste-$env:VERSION-windows-${{ matrix.arch }}-setup.exe" out\
           Copy-Item dijagnostika\dijagnostika.txt "out\dijagnostika-windows-${{ matrix.arch }}.txt"
           if ("${{ matrix.arch }}" -eq "x86") { Copy-Item packaging\pokreni-dijagnostiku.bat out\ }
       - uses: actions/upload-artifact@v4
@@ -148,7 +199,7 @@ jobs:
           path: out/*
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v0.')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [version, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
@@ -158,26 +209,34 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: GitHub Release (pre-release)
+      - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          cat > notes.md <<'EOF'
-          **Razvojna verzija (v0) — nije gotova aplikacija.** Sadrži trenutno stanje razvoja; podaci i funkcije se mogu menjati do verzije 1.0.
+          if [[ "$TAG" == v0.* ]]; then
+            KIND="--prerelease"; TITLE="Dnevnik brze pošte $TAG (razvojna verzija)"
+            echo '**Razvojna verzija (v0).** Sadrži trenutno stanje razvoja; funkcije se mogu menjati do verzije 1.0.' > notes.md
+          else
+            KIND="--latest"; TITLE="Dnevnik brze pošte $TAG"
+            echo '**Dnevnik brze pošte** — evidencija pošiljaka brze pošte za jednu ili više firmi.' > notes.md
+          fi
+          cat >> notes.md <<'EOF'
 
           | Fajl | Za |
           |---|---|
-          | `DnevnikBrzePoste-*-windows-x86.exe` | Windows 32-bit (radi i na 64-bit) — portable, bez instalacije |
-          | `DnevnikBrzePoste-*-windows-x64.exe` | Windows 64-bit — portable, bez instalacije |
-          | `DnevnikBrzePoste-*-windows-arm64.exe` | Windows na ARM procesoru (npr. Snapdragon) — portable, bez instalacije |
+          | `DnevnikBrzePoste-*-windows-x86-setup.exe` | **Windows 32-bit** (radi i na 64-bit) — instalacija |
+          | `DnevnikBrzePoste-*-windows-x64-setup.exe` | **Windows 64-bit** — instalacija |
+          | `DnevnikBrzePoste-*-windows-arm64-setup.exe` | **Windows na ARM procesoru** (npr. Snapdragon) — instalacija |
+          | `DnevnikBrzePoste-*-windows-x86.exe` / `-x64.exe` / `-arm64.exe` | isto, portable — jedan fajl, bez instalacije |
           | `*-macos-arm64.zip` / `*-macos-x64.zip` | macOS Apple Silicon / Intel |
 
           Napomene:
-          - Windows program je jedan `.exe` fajl: nema instalacije, samo se pokrene. Baza podataka se čuva u `%APPDATA%\DnevnikBrzePoste`.
+          - Instalacija ne traži administratorska prava (instalira se za trenutnog korisnika), pravi prečice u meniju Start i na radnoj površini; program se uklanja kroz *Podešavanja → Aplikacije*. Baza podataka je u `%APPDATA%\DnevnikBrzePoste` i ne briše se pri uklanjanju.
+          - Instalirana verzija se ažurira iz programa (*Pomoć → Proveri ažuriranja…*) — nova instalacija radi sama i ponovo pokreće program.
           - Programi nisu digitalno potpisani: Windows SmartScreen i macOS mogu upozoriti pri prvom pokretanju (Windows: „More info“ → „Run anyway“).
-          - Tehnička provera (za prijavu problema): [`pokreni-dijagnostiku.bat`](https://github.com/cuparac/Dnevnik-brze-poste/raw/main/packaging/pokreni-dijagnostiku.bat) staviti u isti folder kao `.exe` i pokrenuti dvoklikom. Rezultati provere na GitHub-ovim mašinama su u GitHub Actions build-u ovog izdanja.
-          - Windows 32-bit je proveren na GitHub-u samo kao 32-bitni proces na 64-bitnom Windows-u; potvrda je na stvarnom Windows 10 32-bit računaru.
+          - Tehnička provera (za prijavu problema): [`pokreni-dijagnostiku.bat`](https://github.com/cuparac/Dnevnik-brze-poste/raw/main/packaging/pokreni-dijagnostiku.bat) staviti u isti folder kao portable `.exe` i pokrenuti dvoklikom.
+          - Windows 32-bit je na GitHub-u proveren kao 32-bitni proces na 64-bitnom Windows-u; potvrda je na stvarnom Windows 10 32-bit računaru.
           EOF
-          # U izdanje idu samo programi; dijagnostika ostaje u artefaktima build-a (zahtev vlasnika 2026-12-06).
-          gh release create "$TAG" dist/DnevnikBrzePoste-* --repo "$GITHUB_REPOSITORY" --prerelease --title "Dnevnik brze pošte $TAG (razvojna verzija)" --notes-file notes.md
+          # U izdanje idu samo programi i instalacije; dijagnostika ostaje u artefaktima build-a (zahtev vlasnika 2026-12-06).
+          gh release create "$TAG" dist/DnevnikBrzePoste-* --repo "$GITHUB_REPOSITORY" $KIND --title "$TITLE" --notes-file notes.md

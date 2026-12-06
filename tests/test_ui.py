@@ -1238,6 +1238,61 @@ def test_update_download_then_restart_after_close(app, db, tmp_path, monkeypatch
     assert list((db.path.parent / "rezervne-kopije").glob("dnevnik_auto_*.sqlite3"))  # automatska kopija
 
 
+def test_installed_version_updates_with_installer(app, db, tmp_path, monkeypatch, no_dialogs):
+    """FAZA 4e: instalirana verzija preuzima instalaciju u privremeni folder i pokreće je posle zatvaranja baze."""
+    import hashlib
+
+    from dnevnik.services import updates as u
+    from dnevnik.ui import updates as updates_ui
+
+    data = b"instalacija"
+    names = ["DnevnikBrzePoste-9.0.0-windows-x86.exe", "DnevnikBrzePoste-9.0.0-windows-x86-setup.exe"]
+    releases = u.parse_releases([{
+        "tag_name": "v9.0.0", "body": "", "published_at": "2026-12-07T10:00:00Z",
+        "html_url": f"{u.RELEASE_PAGE_PREFIX}tag/v9.0.0",
+        "assets": [{"name": n, "size": len(data), "browser_download_url": f"{u.DOWNLOAD_PREFIX}v9.0.0/{n}",
+                    "digest": "sha256:" + hashlib.sha256(data).hexdigest()} for n in names]}])
+    info = u.check_for_update("0.4.0", fetch=lambda: releases, platform="windows-x86", installed=True)
+    temp = tmp_path / "privremeno"
+    folders, calls = [], []
+
+    def fake_download(asset, folder, progress=None):
+        folders.append(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / asset.name
+        path.write_bytes(data)
+        return path
+
+    labels = []
+    real_init = updates_ui.UpdateDialog.__init__
+
+    def spy_init(self, *a, **k):
+        real_init(self, *a, **k)
+        labels.append((self.download_button.GetLabel(), self.hint.GetLabel()))
+
+    monkeypatch.setattr(updates_ui.UpdateDialog, "__init__", spy_init)
+    monkeypatch.setattr(updates_ui, "check_for_update", lambda: info)
+    monkeypatch.setattr(updates_ui, "download_asset", fake_download)
+    monkeypatch.setattr(updates_ui.UpdateDialog, "ShowModal", lambda self: updates_ui.ID_DOWNLOAD)
+    monkeypatch.setattr(u, "can_self_update", lambda: True)
+    monkeypatch.setattr(u, "installer_dir", lambda: temp)
+    monkeypatch.setattr(u, "download_dir", lambda: pytest.fail("portable folder se ne koristi"))
+    f = MainFrame(db)
+    db_closed = []
+    original_close = db.close
+    monkeypatch.setattr(db, "close", lambda: db_closed.append(True) or original_close())
+    f.popen = lambda command, **kw: calls.append((command, bool(db_closed)))
+    f.Show()
+    f.on_check_updates()
+    setup = temp / "DnevnikBrzePoste-9.0.0-windows-x86-setup.exe"
+    assert labels[0][0] == "Preuzmi i instaliraj" and "instalira" in labels[0][1]
+    assert folders == [temp]
+    assert calls == [([str(setup), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"], True)]
+    for _ in range(5):
+        wx.Yield()
+    assert not f
+
+
 def test_update_restart_keeps_old_when_downloaded_elsewhere(frame, tmp_path, monkeypatch, no_dialogs):
     calls = []
     frame.popen = lambda command, **kw: calls.append(command)

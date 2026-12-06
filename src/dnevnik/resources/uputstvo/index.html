@@ -91,17 +91,32 @@
 <main>
 <section id="pocetak">
   <h2>1. Instalacija i prvo pokretanje</h2>
-  <p>Program je jedan fajl i ne instalira se. Preuzmite fajl za svoj računar sa stranice izdanja
-     (<a href="https://github.com/cuparac/Dnevnik-brze-poste/releases">github.com/cuparac/Dnevnik-brze-poste/releases</a>),
-     sačuvajte ga u neki folder (npr. „Dokumenti“) i pokrenite dvoklikom.</p>
+  <p>Preuzmite fajl za svoj računar sa stranice izdanja
+     (<a href="https://github.com/cuparac/Dnevnik-brze-poste/releases">github.com/cuparac/Dnevnik-brze-poste/releases</a>).
+     Na Windows-u birate <strong>instalaciju</strong> (preporučeno) ili <strong>portable</strong> program (jedan fajl,
+     bez instalacije).</p>
   <table>
-    <tr><th>Računar</th><th>Fajl</th></tr>
-    <tr><td>Windows 32-bit (radi i na 64-bit)</td><td><code>DnevnikBrzePoste-…-windows-x86.exe</code></td></tr>
-    <tr><td>Windows 64-bit</td><td><code>DnevnikBrzePoste-…-windows-x64.exe</code></td></tr>
-    <tr><td>Windows na ARM procesoru (npr. Snapdragon)</td><td><code>DnevnikBrzePoste-…-windows-arm64.exe</code></td></tr>
-    <tr><td>Mac sa Apple procesorom (M1 i noviji)</td><td><code>DnevnikBrzePoste-…-macos-arm64.zip</code></td></tr>
-    <tr><td>Mac sa Intel procesorom</td><td><code>DnevnikBrzePoste-…-macos-x64.zip</code></td></tr>
+    <tr><th>Računar</th><th>Instalacija</th><th>Portable</th></tr>
+    <tr><td>Windows 32-bit (radi i na 64-bit)</td><td><code>…-windows-x86-setup.exe</code></td><td><code>…-windows-x86.exe</code></td></tr>
+    <tr><td>Windows 64-bit</td><td><code>…-windows-x64-setup.exe</code></td><td><code>…-windows-x64.exe</code></td></tr>
+    <tr><td>Windows na ARM procesoru (npr. Snapdragon)</td><td><code>…-windows-arm64-setup.exe</code></td><td><code>…-windows-arm64.exe</code></td></tr>
+    <tr><td>Mac sa Apple procesorom (M1 i noviji)</td><td>—</td><td><code>…-macos-arm64.zip</code></td></tr>
+    <tr><td>Mac sa Intel procesorom</td><td>—</td><td><code>…-macos-x64.zip</code></td></tr>
   </table>
+  <h3>Instalacija na Windows-u</h3>
+  <ul>
+    <li>Pokrenite <code>…-setup.exe</code> dvoklikom. Instalacija ne traži administratorska prava: program se instalira
+        za vaš korisnički nalog (<code>%LOCALAPPDATA%\Programs\Dnevnik brze poste</code>). U prvom koraku možete
+        izabrati i instalaciju za sve korisnike računara (tada Windows traži administratorsku dozvolu).</li>
+    <li>Prečica se pravi u meniju Start i, ako ostavite štiklirano, na radnoj površini. Na kraju se program može
+        odmah pokrenuti.</li>
+    <li><strong>Uklanjanje:</strong> <em>Podešavanja → Aplikacije → Dnevnik brze pošte → Deinstaliraj</em>. Baza i
+        rezervne kopije se <strong>ne brišu</strong> (ostaju u <code>%APPDATA%\DnevnikBrzePoste</code>), pa se posle
+        ponovne instalacije svi podaci vide kao ranije.</li>
+    <li>Instalirani i portable program koriste istu bazu. Ako ste do sada koristili portable <code>.exe</code>, posle
+        instalacije ga možete obrisati — podaci ostaju.</li>
+  </ul>
+  <p><strong>Portable</strong> program sačuvajte u neki folder (npr. „Dokumenti“) i pokrenite dvoklikom.</p>
   <div class="napomena"><strong>Upozorenje pri prvom pokretanju.</strong> Program nije digitalno potpisan, pa Windows
     može prikazati poruku „Windows je zaštitio vaš računar“: kliknite <em>Više informacija</em> (More info), pa
     <em>Ipak pokreni</em> (Run anyway). Na Mac-u raspakujte zip, pa prvi put otvorite program desnim klikom →
@@ -431,7 +446,11 @@
      Program to radi samo kada kliknete — nikad sam, u pozadini — i ne šalje nikakve lične podatke.</p>
   <ul>
     <li>Ako imate najnoviju verziju, program to javi.</li>
-    <li>Ako postoji novija, prikazuje verziju i šta je novo. Na Windows-u <em>Preuzmi i pokreni</em>:
+    <li>Ako postoji novija, prikazuje verziju i šta je novo. <strong>Instalirana verzija</strong> (Windows):
+        <em>Preuzmi i instaliraj</em> preuzima instalaciju nove verzije (sa prozorom napretka) i proverava da je fajl
+        ispravan; posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — a nova verzija se instalira
+        sama, bez pitanja, i pokreće. Prečice ostaju iste; preuzeta instalacija se posle briše.</li>
+    <li><strong>Portable</strong> program (Windows): <em>Preuzmi i pokreni</em>:
       <ol>
         <li>preuzima program za vaš računar (sa prozorom napretka koji se može prekinuti) i proverava da je fajl
             ispravan (veličina i SHA-256 otisak);</li>

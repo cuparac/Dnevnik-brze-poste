@@ -289,3 +289,74 @@ def test_main_passes_old_program_to_new_version(monkeypatch, tmp_path):
     assert entry.main(["--obrisi-staru", str(tmp_path / "stara.exe")]) == 0
     assert entry.main([]) == 0
     assert seen == [tmp_path / "stara.exe", None]
+
+
+# --- instalirana verzija (Windows instalacija, FAZA 4e) ---------------------------------------
+def test_installed_version_gets_installer_portable_gets_exe():
+    names = ["DnevnikBrzePoste-1.0.0-windows-x86.exe", "DnevnikBrzePoste-1.0.0-windows-x86-setup.exe",
+             "DnevnikBrzePoste-1.0.0-windows-x64-setup.exe", "DnevnikBrzePoste-1.0.0-macos-arm64.zip"]
+    releases = u.parse_releases([_release("v1.0.0", [_asset(n) for n in names])])
+    portable = u.check_for_update("0.4.8", fetch=lambda: releases, platform="windows-x86", installed=False)
+    installed = u.check_for_update("0.4.8", fetch=lambda: releases, platform="windows-x86", installed=True)
+    assert portable.asset.name == "DnevnikBrzePoste-1.0.0-windows-x86.exe"
+    assert installed.asset.name == "DnevnikBrzePoste-1.0.0-windows-x86-setup.exe"
+    assert releases[0].asset_for("windows-arm64", installer=True) is None  # nema instalacije za ARM64 u izdanju
+    assert releases[0].asset_for("macos-arm64", installer=True) is None
+    assert releases[0].asset_for("macos-arm64").name.endswith("macos-arm64.zip")
+    # starija izdanja bez instalacije: instalirana verzija tada ne nudi portable program
+    old = u.parse_releases([_release("v0.4.8", [_asset("DnevnikBrzePoste-0.4.8-windows-x86.exe")])])
+    assert u.check_for_update("0.4.7", fetch=lambda: old, platform="windows-x86", installed=True).asset is None
+
+
+def test_is_installed_by_uninstaller_next_to_program(tmp_path):
+    exe = tmp_path / "DnevnikBrzePoste.exe"
+    exe.write_bytes(b"")
+    assert not u.is_installed(exe, frozen=True)  # portable
+    (tmp_path / "unins000.exe").write_bytes(b"")
+    assert u.is_installed(exe, frozen=True)
+    assert not u.is_installed(exe, frozen=False)  # iz izvornog koda
+
+
+def test_launch_command_for_installer_runs_silent_setup(tmp_path):
+    setup = tmp_path / "DnevnikBrzePoste-1.0.0-windows-x86-setup.exe"
+    command, kwargs = u.launch_command(setup)
+    assert command == [str(setup), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]
+    assert kwargs["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert u.is_installer(setup) and not u.is_installer(tmp_path / "DnevnikBrzePoste-1.0.0-windows-x86.exe")
+    assert not u.is_installer(tmp_path / "drugi-setup.exe")
+
+
+def test_installer_dir_is_temporary_folder():
+    import tempfile
+    from pathlib import Path
+
+    assert u.installer_dir().parent == Path(tempfile.gettempdir())
+
+
+def test_remove_downloaded_installers(tmp_path):
+    setup = tmp_path / "DnevnikBrzePoste-1.0.0-windows-x86-setup.exe"
+    setup.write_bytes(b"x")
+    other = tmp_path / "nesto-drugo-setup.exe"
+    other.write_bytes(b"x")
+    assert u.remove_downloaded_installers(tmp_path) == 1
+    assert not setup.exists() and other.exists()  # briše samo instalacije ovog programa
+    assert u.remove_downloaded_installers(tmp_path / "nema") == 0
+    # instalacija se još zatvara: pokušava se ponovo
+    setup.write_bytes(b"x")
+    real_unlink = type(setup).unlink
+    tries = []
+
+    def flaky_unlink(self, missing_ok=False):
+        tries.append(1)
+        if len(tries) < 3:
+            raise PermissionError("u upotrebi")
+        real_unlink(self)
+
+    import pathlib
+    original = pathlib.Path.unlink
+    pathlib.Path.unlink = flaky_unlink
+    try:
+        assert u.remove_downloaded_installers(tmp_path, sleep=lambda s: None) == 1
+    finally:
+        pathlib.Path.unlink = original
+    assert len(tries) == 3 and not setup.exists()
