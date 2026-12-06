@@ -95,6 +95,9 @@ class StatusCheckDialog(wx.Dialog):
         self.hint = wx.StaticText(sb)
         self.open_button = wx.Button(sb, label="Otvori stranicu za praćenje")
         self.open_button.Bind(wx.EVT_BUTTON, lambda e: self.open_page())
+        # Zahtev vlasnika (4d): broj se kopira i bez ponovnog otvaranja stranice (više pošiljaka istog kurira).
+        self.copy_button = wx.Button(sb, label="Kopiraj broj")
+        self.copy_button.Bind(wx.EVT_BUTTON, lambda e: self.copy_number())
         self.picked_up = wx.CheckBox(sb, label=PickupStatus.PICKED_UP.label)
         self.delivery = wx.RadioBox(sb, label="Isporuka", choices=[s.label for s in DeliveryStatus],
                                     majorDimension=2, style=wx.RA_SPECIFY_COLS)
@@ -105,6 +108,7 @@ class StatusCheckDialog(wx.Dialog):
         self.skip_button.Bind(wx.EVT_BUTTON, lambda e: self.skip())
         top = wx.BoxSizer(wx.HORIZONTAL)
         top.Add(self.title, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        top.Add(self.copy_button, 0, wx.RIGHT, 6)
         top.Add(self.open_button, 0)
         status_row = wx.BoxSizer(wx.HORIZONTAL)
         status_row.Add(self.picked_up, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 16)
@@ -127,6 +131,7 @@ class StatusCheckDialog(wx.Dialog):
 
         intro = wx.StaticText(self, label=(
             "Program otvara zvaničnu stranicu kurira i kopira broj pošiljke — na stranici ga nalepite (Ctrl+V).\n"
+            "Za sledeću pošiljku stranica ne mora ponovo da se otvara: „Kopiraj broj“ (broj se kopira i pri izboru).\n"
             "Status koji vidite na stranici označite ovde i kliknite „Upiši i sledeća“. Promena se upisuje u istoriju."))
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(intro, 0, wx.ALL, 12)
@@ -155,7 +160,8 @@ class StatusCheckDialog(wx.Dialog):
             self.list.SetItem(idx, col, value)
 
     def _enable(self, on: bool) -> None:
-        for ctrl in (self.open_button, self.picked_up, self.delivery, self.save_button, self.skip_button):
+        for ctrl in (self.open_button, self.copy_button, self.picked_up, self.delivery, self.save_button,
+                     self.skip_button):
             ctrl.Enable(on)
 
     def _update_info(self) -> None:
@@ -185,6 +191,7 @@ class StatusCheckDialog(wx.Dialog):
                             f"{item.tracking_number or 'bez broja'}")
         problem = item.page_problem()
         self.open_button.Enable(problem is None)
+        self.copy_button.Enable(bool(item.tracking_number))
         if problem:
             self.hint.SetLabel(problem)
         else:
@@ -201,6 +208,16 @@ class StatusCheckDialog(wx.Dialog):
         if opened:
             self.hint.SetLabel(copied_text(self.current.page_number, copied))
         return opened
+
+    def copy_number(self) -> bool:
+        """Kopira broj izabrane pošiljke (stranica kurira je već otvorena — samo Ctrl+V)."""
+        item = self.current
+        if item is None or not item.tracking_number:
+            return False
+        copied = copy_to_clipboard(item.page_number)
+        self.hint.SetLabel(copied_text(item.page_number, copied))
+        self.Layout()
+        return copied
 
     def next(self) -> None:
         if self.index + 1 < len(self.items):

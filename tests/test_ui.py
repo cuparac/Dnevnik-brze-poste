@@ -836,6 +836,14 @@ def test_header_click_with_mouse_sorts(frame, db):
 
 
 # --- FAZA 3a/3b: stranica za praćenje i provera statusa ---------------------------
+def _set_clipboard(text):
+    assert wx.TheClipboard.Open()
+    try:
+        wx.TheClipboard.SetData(wx.TextDataObject(text))
+    finally:
+        wx.TheClipboard.Close()
+
+
 def _clipboard_text():
     data = wx.TextDataObject()
     assert wx.TheClipboard.Open()
@@ -930,6 +938,28 @@ def test_status_check_dialog_courier_without_page(frame, db, no_dialogs, opened_
     empty = StatusCheckDialog(frame, db, [])
     assert not empty.save_button.IsEnabled() and "Nema pošiljaka" in empty.title.GetLabel()
     empty.Destroy()
+
+
+def test_status_check_copy_number_button(frame, db, no_dialogs, opened_pages):
+    """Predlog vlasnika (4d, stavka 7.3): broj se kopira dugmetom, bez ponovnog otvaranja stranice kurira."""
+    from dnevnik.ui.status_check import StatusCheckDialog
+
+    _add_company(frame, db, "Firma K")
+    first = _add_shipment(frame, db, "Ana", tracking="66666666")
+    second = _add_shipment(frame, db, "Bojan", tracking="77777777")
+    empty = _add_shipment(frame, db, "Ceca", tracking="")
+    dlg = StatusCheckDialog(frame, db, [first, second, empty])
+    assert dlg.copy_button.GetLabel() == "Kopiraj broj" and dlg.copy_button.IsEnabled()
+    _set_clipboard("nešto drugo")
+    dlg.copy_button.Command(wx.CommandEvent(wx.wxEVT_BUTTON))  # klik
+    assert _clipboard_text() == "68800166666666" and opened_pages == []  # stranica se ne otvara
+    assert "68800166666666" in dlg.hint.GetLabel()
+    dlg.skip()
+    _set_clipboard("nešto drugo")
+    assert dlg.copy_number() and _clipboard_text() == "68800177777777"
+    dlg.skip()  # pošiljka bez broja: nema šta da se kopira
+    assert not dlg.copy_button.IsEnabled() and not dlg.copy_number()
+    dlg.Destroy()
 
 
 def test_courier_dialog_tracking_page_field(frame, db, no_dialogs):

@@ -38,3 +38,6 @@ DnevnikBrzePoste-dijagnostika/
 /AGENTS.md
 /PROJECT_STATUS.md
 /docs/
+
+# Test podaci za ručnu proveru (izmišljeni, npr. Excel za uvoz) — samo lokalno
+/test-podaci/
