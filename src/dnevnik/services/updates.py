@@ -17,6 +17,7 @@ import re
 import ssl
 import sys
 import sysconfig
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -299,8 +300,41 @@ def download_dir(exe: Path | None = None) -> Path:
         return downloads if downloads.is_dir() else Path.home()
 
 
-def launch_command(exe: Path) -> tuple[list[str], dict]:
-    """Komanda i opcije za pokretanje nove verzije posle zatvaranja stare.
+REMOVE_OLD_ARG = "--obrisi-staru"
+
+
+def replaces_program(downloaded: Path, exe: Path | None = None) -> bool:
+    """Nova verzija zamenjuje staru (stara se briše) kada je preuzeta u isti folder u kome je stari .exe."""
+    exe = Path(exe or sys.executable)
+    downloaded = Path(downloaded)
+    return (exe.suffix.lower() == ".exe" and downloaded.parent.resolve() == exe.parent.resolve()
+            and downloaded.resolve() != exe.resolve())
+
+
+def remove_old_program(old: Path, exe: Path | None = None, attempts: int = 120, delay: float = 0.5,
+                       sleep=time.sleep) -> bool:
+    """Nova verzija briše staru čim se stara potpuno zatvori (Windows ne dozvoljava brisanje programa koji
+    radi, pa se pokušava ponovo). Briše se samo .exe iz istog foldera, nikad sam program koji radi."""
+    exe = Path(exe or sys.executable)
+    old = Path(old)
+    if (old.suffix.lower() != ".exe" or old.parent.resolve() != exe.parent.resolve()
+            or old.resolve() == exe.resolve()):
+        return False
+    for attempt in range(attempts):
+        try:
+            old.unlink()
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            if attempt + 1 < attempts:
+                sleep(delay)
+    return False
+
+
+def launch_command(exe: Path, remove_old: Path | None = None) -> tuple[list[str], dict]:
+    """Komanda i opcije za pokretanje nove verzije posle zatvaranja stare; `remove_old` — stari .exe koji nova
+    verzija briše.
 
     PYINSTALLER_RESET_ENVIRONMENT: novi .exe ne sme da nasledi podešavanja raspakovanog starog programa.
     """
@@ -313,4 +347,5 @@ def launch_command(exe: Path) -> tuple[list[str], dict]:
         import subprocess
 
         kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    return [str(exe)], kwargs
+    command = [str(exe)] + ([REMOVE_OLD_ARG, str(remove_old)] if remove_old else [])
+    return command, kwargs

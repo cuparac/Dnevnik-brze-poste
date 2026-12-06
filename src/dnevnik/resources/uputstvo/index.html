@@ -389,10 +389,13 @@
         <li>preuzima program za vaš računar (sa prozorom napretka koji se može prekinuti) i proverava da je fajl
             ispravan (veličina i SHA-256 otisak);</li>
         <li>čuva ga pored postojećeg programa (ili u folder Preuzimanja);</li>
-        <li>posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — i pokreće novu.</li>
+        <li>posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — i pokreće novu, a nova obriše stari
+            fajl programa čim se stara verzija zatvori.</li>
       </ol>
     </li>
-    <li>Baza ostaje ista; nova verzija je sama nadogradi. Stari fajl programa ostaje u folderu i možete ga obrisati.</li>
+    <li>Baza ostaje ista; nova verzija je sama nadogradi. Ako je nova verzija morala da se sačuva u folder Preuzimanja
+        (u folder programa nije dozvoljen upis), stari program ostaje gde je i možete ga obrisati. Prečicu na radnoj
+        površini napravite ponovo za novi fajl, jer naziv fajla sadrži broj verzije.</li>
     <li>Na Mac-u se otvara stranica izdanja, gde se preuzima i raspakuje novi zip.</li>
   </ul>
   <p><span class="meni">Pomoć → O programu…</span> prikazuje verziju, autora i gde su baza i kopije;

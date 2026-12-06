@@ -49,8 +49,8 @@ class UpdateDialog(wx.Dialog):
                             style=wx.TE_MULTILINE | wx.TE_READONLY, size=self.FromDIP(wx.Size(620, 260)))
         if self_update and asset:
             hint = (f"„Preuzmi i pokreni“ preuzima {asset.name} ({megabytes(asset.size)}) i proverava da je fajl "
-                    "ispravan.\nPosle toga se ova verzija zatvara (uz automatsku rezervnu kopiju) i pokreće nova. "
-                    "Baza ostaje ista.")
+                    "ispravan.\nPosle toga se ova verzija zatvara (uz automatsku rezervnu kopiju), pokreće se nova, "
+                    "a stara se briše sa diska. Baza ostaje ista.")
         elif asset:
             hint = (f"Na stranici izdanja preuzmite {asset.name} i raspakujte ga umesto postojećeg programa.\n"
                     "Baza ostaje ista.")
@@ -95,24 +95,65 @@ def open_release_page(parent: wx.Window, info: UpdateInfo) -> bool:
     return False
 
 
+class DownloadProgress(wx.Dialog):
+    """Prozor napretka stalne širine (sistemski prozor napretka je na Windows-u menjao veličinu dok traje
+    preuzimanje — prijava vlasnika na v0.4.2)."""
+
+    WIDTH = 460
+    RANGE = 1000
+
+    def __init__(self, parent, asset: Asset):
+        super().__init__(parent, title="Preuzimanje nove verzije", style=wx.CAPTION | wx.CLOSE_BOX)
+        self.total = asset.size
+        self.cancelled = False
+        width = self.FromDIP(self.WIDTH)
+        name = wx.StaticText(self, label=f"Preuzimam {asset.name}")
+        self.gauge = wx.Gauge(self, range=self.RANGE, size=(width, -1))
+        self.detail = wx.StaticText(self, label=self._detail(0), style=wx.ST_NO_AUTORESIZE)
+        self.detail.SetMinSize((width, -1))
+        self.cancel = wx.Button(self, wx.ID_CANCEL, "Prekini")
+        self.cancel.Bind(wx.EVT_BUTTON, lambda e: self._abort())
+        self.Bind(wx.EVT_CLOSE, lambda e: self._abort())
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(name, 0, wx.LEFT | wx.RIGHT | wx.TOP, 16)
+        sizer.Add(self.gauge, 0, wx.EXPAND | wx.ALL, 16)
+        sizer.Add(self.detail, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 16)
+        sizer.Add(self.cancel, 0, wx.ALIGN_RIGHT | wx.ALL, 16)
+        self.SetSizerAndFit(sizer)
+        self.CentreOnParent()
+
+    def _detail(self, done: int) -> str:
+        percent = done * 100 // max(self.total, 1)
+        return f"{megabytes(done)} od {megabytes(self.total)} ({percent} %)"
+
+    def _abort(self) -> None:
+        self.cancelled = True
+        self.cancel.Disable()
+        self.detail.SetLabel("Prekidam preuzimanje...")
+
+    def report(self, done: int, total: int) -> bool:
+        """Poziva se tokom preuzimanja; vraća False ako je korisnik prekinuo."""
+        if not self.cancelled:
+            self.gauge.SetValue(min(self.RANGE, done * self.RANGE // max(total, 1)))
+            self.detail.SetLabel(self._detail(done))
+        wx.YieldIfNeeded()  # prozor se osvežava i dugme „Prekini“ reaguje
+        return not self.cancelled
+
+
 def download_with_progress(parent: wx.Window, asset: Asset, folder: Path) -> Path | None:
     """Preuzimanje uz prozor napretka (može se prekinuti); None ako nije uspelo ili je prekinuto."""
-    progress = wx.ProgressDialog("Preuzimanje nove verzije", f"Preuzimam {asset.name}...", maximum=1000,
-                                 parent=parent, style=wx.PD_APP_MODAL | wx.PD_CAN_ABORT | wx.PD_AUTO_HIDE
-                                 | wx.PD_ELAPSED_TIME | wx.PD_REMAINING_TIME)
-
-    def report(done: int, total: int) -> bool:
-        keep_going, _ = progress.Update(min(1000, done * 1000 // max(total, 1)),
-                                        f"Preuzimam {asset.name}... {megabytes(done)} od {megabytes(total)}")
-        return keep_going
-
+    progress = DownloadProgress(parent, asset)
+    disabler = wx.WindowDisabler(progress)  # ostali prozori ne reaguju dok traje preuzimanje
+    progress.Show()
     try:
-        return download_asset(asset, folder, progress=report)
+        return download_asset(asset, folder, progress=progress.report)
     except UpdateError as err:
+        del disabler
         progress.Destroy()
         progress = None
         wx.MessageBox(str(err), "Preuzimanje nove verzije", wx.OK | wx.ICON_WARNING, parent)
         return None
     finally:
         if progress:
+            del disabler
             progress.Destroy()

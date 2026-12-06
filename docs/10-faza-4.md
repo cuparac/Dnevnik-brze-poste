@@ -173,10 +173,31 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   provera statusa kod kurira, finansije, statistika, izveštaji, uvoz, rezervne kopije, ažuriranja, česta pitanja;
   u meniju Pomoć „Korisničko uputstvo“ (isporučuje se uz program). Stavka se dodaje tek kad je uputstvo gotovo.
 
+**Ispravke posle provere v0.4.2 kod vlasnika (2026-12-06, verzija 0.4.3, lokalno):**
+- Vlasnik potvrdio na Windows-u: prelaz 0.4.1 → 0.4.2 preko „Preuzmi i pokreni“, F1 otvara uputstvo u pregledaču,
+  tamni izgled radi.
+- *Prozor napretka* (prijava: veličina nije bila kako treba): sistemski `wx.ProgressDialog` zamenjen sopstvenim
+  prozorom stalne širine (naziv fajla, traka, „x MB od y MB (z %)“, dugme „Prekini“); ostali prozori su
+  onemogućeni dok traje preuzimanje.
+- *Stara verzija se briše* (zahtev vlasnika): stara verzija posle zatvaranja pokreće novu sa
+  `--obrisi-staru <stari .exe>`; nova u pozadini briše stari fajl čim se stara potpuno zatvori (Windows ne
+  dozvoljava brisanje programa koji radi — pokušava se do 60 s). Briše se samo `.exe` iz istog foldera i nikad
+  program koji radi. Ako je nova preuzeta u folder Preuzimanja (bez prava upisa pored starog), stari ostaje i
+  korisnik je obavešten. Nova verzija zadržava svoj naziv fajla (sa brojem verzije).
+- *Važi tek od sledećeg prelaza:* ažuriranje izvodi stara verzija, pa prelaz 0.4.2 → 0.4.3 još ima stari prozor i
+  ne briše 0.4.2; nov prozor i brisanje se stvarno proveravaju na prelazu 0.4.3 → sledeća verzija.
+- Testovi: +8 (ukupno 221) — prozor napretka (stalna veličina, procenat, prekid), prosleđivanje stare verzije,
+  brisanje uz čekanje da se stara zatvori, odbijanje nebezbednih putanja, odustajanje posle isteka pokušaja,
+  stara ostaje kad je nova u drugom folderu, argument pri pokretanju.
+
+**Otvoreno pitanje vlasnika (2026-12-06): kućice (checkbox) za označavanje pošiljaka** — predlog u izveštaju,
+čeka se odluka.
+
 **Sledeća ispravka (zahtev vlasnika 2026-12-06): pamćenje širine kolona** u glavnoj tabeli (kao što se već pamte
 redosled i vidljivost kolona), uključujući vraćanje na podrazumevane širine.
 
-**Digitalni potpis Windows programa (pitanje vlasnika 2026-12-06; odluka vlasnika — traži trošak ili nalog):**
+**Digitalni potpis Windows programa (pitanje vlasnika 2026-12-06). Odluka vlasnika 2026-12-06: za sada bez
+sertifikata — ostaje u poznatim ograničenjima, proverava se kasnije.**
 upozorenja pri preuzimanju i pokretanju („nije često preuzimano“, „Windows je zaštitio vaš računar“) daje Microsoft
 SmartScreen jer program nije potpisan i nema „reputaciju“. Mogućnosti:
 - *OV sertifikat za potpisivanje koda* (Sectigo, DigiCert, GlobalSign, Certum…; godišnja pretplata, provera
@@ -226,5 +247,6 @@ zavisnost programa) — konačan izbor uz odobrenje vlasnika, provera instalacij
 Ažuriranje iz programa za instaliranu verziju preuzima i pokreće instalaciju nove verzije. Tag i objavu radi vlasnik ili se rade uz njegovo izričito odobrenje.
 
 **Poznata ograničenja (ostaju, osim ako vlasnik ne odluči drugačije):** širina kolona se ne pamti; programi nisu
-digitalno potpisani (Windows SmartScreen i macOS upozoravaju pri prvom pokretanju); status kod kurira se upisuje
+digitalno potpisani (Windows SmartScreen i macOS upozoravaju pri preuzimanju i prvom pokretanju; odluka vlasnika
+2026-12-06: za sada bez sertifikata, mogućnosti — Microsoft Store/MSIX, OV sertifikat — proveriti kasnije); status kod kurira se upisuje
 ručno (bez API-ja, odluka vlasnika).

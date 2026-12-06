@@ -23,7 +23,7 @@ def configure_app(app) -> None:
     app.locale = wx.Locale(wx.LANGUAGE_DEFAULT)  # referenca mora da živi dok radi aplikacija
 
 
-def run_app() -> int:
+def run_app(remove_old: Path | None = None) -> int:
     import wx
 
     from dnevnik import APP_NAME
@@ -45,6 +45,12 @@ def run_app() -> int:
 
     with db.session() as s:
         appearance.apply_at_startup(app, appearance.saved_appearance(s))  # pre prvog prozora (Windows)
+    if remove_old:  # posle ažuriranja: stara verzija se briše čim se potpuno zatvori
+        import threading
+
+        from dnevnik.services.updates import remove_old_program
+
+        threading.Thread(target=remove_old_program, args=(remove_old,), daemon=True).start()
     frame = MainFrame(db)
     frame.Show()
     app.MainLoop()
@@ -56,12 +62,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="DnevnikBrzePoste")
     parser.add_argument("--dijagnostika", metavar="FOLDER", type=Path,
                         help="tehnička provera; izveštaj i test baza se upisuju u FOLDER")
+    parser.add_argument("--obrisi-staru", metavar="EXE", type=Path, dest="remove_old",
+                        help=argparse.SUPPRESS)  # stara verzija posle ažuriranja (zadaje je sam program)
     args = parser.parse_args(argv)
     if args.dijagnostika:
         from dnevnik.diagnostics import run_diagnostics
 
         return run_diagnostics(args.dijagnostika)
-    return run_app()
+    return run_app(args.remove_old)
 
 
 if __name__ == "__main__":

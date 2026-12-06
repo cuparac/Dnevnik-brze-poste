@@ -1147,19 +1147,47 @@ def test_update_download_then_restart_after_close(app, db, tmp_path, monkeypatch
     monkeypatch.setattr(updates_ui.UpdateDialog, "ShowModal", lambda self: updates_ui.ID_DOWNLOAD)
     monkeypatch.setattr(u, "can_self_update", lambda: True)
     monkeypatch.setattr(u, "download_dir", lambda: tmp_path)
+    old = tmp_path / "DnevnikBrzePoste-0.4.1-windows-x86.exe"  # stara verzija u istom folderu
 
     f = MainFrame(db)
+    f.program_path = old
     f.popen = lambda command, **kw: calls.append((command, bool(db_closed)))
     db_closed = []
     original_close = db.close
     monkeypatch.setattr(db, "close", lambda: db_closed.append(True) or original_close())
     f.Show()
     f.on_check_updates()
-    assert calls == [([str(downloaded)], True)]  # nova verzija se pokreće tek posle zatvaranja baze
+    # nova verzija se pokreće tek posle zatvaranja baze i dobija staru da je obriše
+    assert calls == [([str(downloaded), "--obrisi-staru", str(old)], True)]
     for _ in range(5):  # wx uklanja zatvoren prozor u sledećem trenutku mirovanja
         wx.Yield()
     assert not f  # stara verzija je zatvorena
     assert list((db.path.parent / "rezervne-kopije").glob("dnevnik_auto_*.sqlite3"))  # automatska kopija
+
+
+def test_update_restart_keeps_old_when_downloaded_elsewhere(frame, tmp_path, monkeypatch, no_dialogs):
+    calls = []
+    frame.popen = lambda command, **kw: calls.append(command)
+    (tmp_path / "program").mkdir()
+    frame.program_path = tmp_path / "program" / "DnevnikBrzePoste-0.4.1-windows-x86.exe"
+    frame._launch_new_version(tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe")  # npr. u Preuzimanja
+    assert calls == [[str(tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe")]]
+
+
+def test_download_progress_fixed_width_and_abort(app, frame):
+    from dnevnik.services.updates import Asset
+    from dnevnik.ui import updates as updates_ui
+
+    asset = Asset("DnevnikBrzePoste-0.5.0-windows-x86.exe", "https://x", 30 * 1024 * 1024, None)
+    dlg = updates_ui.DownloadProgress(frame, asset)
+    dlg.Show()
+    width = dlg.GetSize().width
+    assert dlg.report(1024, asset.size) and "0.0 MB od 30.0 MB (0 %)" == dlg.detail.GetLabel()
+    assert dlg.report(29 * 1024 * 1024, asset.size) and "(96 %)" in dlg.detail.GetLabel()
+    assert dlg.gauge.GetValue() == 966 and dlg.GetSize().width == width  # veličina se ne menja
+    dlg._abort()
+    assert not dlg.report(30 * 1024 * 1024, asset.size)  # „Prekini“ zaustavlja preuzimanje
+    dlg.Destroy()
 
 
 def test_update_restart_cancelled_when_close_vetoed(frame, tmp_path, monkeypatch, no_dialogs):

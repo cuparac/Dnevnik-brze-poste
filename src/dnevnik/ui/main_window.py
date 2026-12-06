@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -1046,10 +1047,20 @@ class MainFrame(wx.Frame):
             if path is not None:
                 self.offer_restart(path)
 
+    program_path: Path | None = None  # zamenjivo u testovima; inače program koji radi (sys.executable)
+
+    def _old_program(self, new: Path) -> Path | None:
+        """Stari .exe koji nova verzija briše, ili None ako je nova preuzeta u drugi folder."""
+        exe = Path(self.program_path or sys.executable)
+        return exe if updates_service.replaces_program(new, exe) else None
+
     def offer_restart(self, path: Path) -> bool:
+        old = self._old_program(path)
+        after = ("Stara verzija se briše sa diska čim se zatvori." if old else
+                 "Stari program ostaje gde je (nova je preuzeta u drugi folder) i možete ga obrisati.")
         if not confirm(self, f"Nova verzija je preuzeta i proverena:\n{path}\n\n"
                              "Zatvoriti ovu verziju i pokrenuti novu? Pre zatvaranja se pravi automatska "
-                             "rezervna kopija (ako je uključena). Stari program ostaje u folderu i možete ga obrisati.",
+                             f"rezervna kopija (ako je uključena). {after}",
                        "Nova verzija"):
             wx.MessageBox(f"Novu verziju možete pokrenuti kasnije:\n{path}", "Nova verzija",
                           wx.OK | wx.ICON_INFORMATION, self)
@@ -1060,7 +1071,7 @@ class MainFrame(wx.Frame):
 
     def _launch_new_version(self, path: Path) -> bool:
         """Posle zatvaranja baze — dve verzije programa nikad ne rade nad bazom u isto vreme."""
-        command, kwargs = updates_service.launch_command(path)
+        command, kwargs = updates_service.launch_command(path, remove_old=self._old_program(path))
         try:
             self.popen(command, **kwargs)
             return True

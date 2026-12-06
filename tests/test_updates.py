@@ -197,6 +197,57 @@ def test_launch_command_resets_pyinstaller_environment(tmp_path, monkeypatch):
     assert ("creationflags" in kwargs) == (sys.platform == "win32")
 
 
+def test_launch_command_passes_old_program_to_remove(tmp_path):
+    new, old = tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe", tmp_path / "DnevnikBrzePoste-0.4.2-windows-x86.exe"
+    command, _ = u.launch_command(new, remove_old=old)
+    assert command == [str(new), "--obrisi-staru", str(old)]
+
+
+def test_replaces_program_only_in_same_folder(tmp_path):
+    exe = tmp_path / "Dnevnik.exe"
+    assert u.replaces_program(tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe", exe)
+    assert not u.replaces_program(tmp_path / "drugi" / "DnevnikBrzePoste-0.5.0-windows-x86.exe", exe)
+    assert not u.replaces_program(exe, exe)
+    assert not u.replaces_program(tmp_path / "a.exe", tmp_path / "python3")  # pokrenut iz izvornog koda
+
+
+def test_remove_old_program_waits_until_old_closes(tmp_path):
+    exe = tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe"
+    old = tmp_path / "DnevnikBrzePoste-0.4.2-windows-x86.exe"
+    old.write_bytes(b"stara")
+    real_unlink, tries, sleeps = u.Path.unlink, [], []
+
+    def busy_unlink(self, *a, **k):  # prva dva puta stara verzija još radi (Windows ne da brisanje)
+        tries.append(self)
+        if len(tries) <= 2:
+            raise PermissionError("u upotrebi")
+        return real_unlink(self, *a, **k)
+
+    import unittest.mock as mock
+    with mock.patch.object(u.Path, "unlink", busy_unlink):
+        assert u.remove_old_program(old, exe, sleep=sleeps.append)
+    assert not old.exists() and len(tries) == 3 and len(sleeps) == 2
+
+
+def test_remove_old_program_gives_up_and_refuses_unsafe_paths(tmp_path):
+    exe = tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe"
+    exe.write_bytes(b"nova")
+    assert not u.remove_old_program(exe, exe, sleep=lambda s: None)  # nikad sam sebe
+    (tmp_path / "drugi").mkdir()
+    other = tmp_path / "drugi" / "x.exe"
+    other.write_bytes(b"")
+    assert not u.remove_old_program(other, exe, sleep=lambda s: None) and other.exists()  # drugi folder
+    doc = tmp_path / "baza.sqlite3"
+    doc.write_bytes(b"")
+    assert not u.remove_old_program(doc, exe, sleep=lambda s: None) and doc.exists()  # samo .exe
+    assert u.remove_old_program(tmp_path / "nema.exe", exe)  # već obrisana
+    locked = tmp_path / "zauzet.exe"
+    locked.write_bytes(b"")
+    import unittest.mock as mock
+    with mock.patch.object(u.Path, "unlink", side_effect=PermissionError):
+        assert not u.remove_old_program(locked, exe, attempts=3, sleep=lambda s: None)
+
+
 def test_ssl_context_adds_bundled_certificates_when_system_has_none(monkeypatch):
     """Windows 10 bez korenskog sertifikata GitHub-a (provera vlasnika na v0.4.0): lista iz certifi pomaže."""
     import ssl
@@ -228,3 +279,13 @@ def test_certificate_error_has_clear_message():
         u.fetch_releases(opener=failing)
     text = str(info.value)
     assert "sertifikat" in text and "internet vezu" not in text and u.RELEASES_PAGE in text
+
+
+def test_main_passes_old_program_to_new_version(monkeypatch, tmp_path):
+    import dnevnik.__main__ as entry
+
+    seen = []
+    monkeypatch.setattr(entry, "run_app", lambda remove_old=None: seen.append(remove_old) or 0)
+    assert entry.main(["--obrisi-staru", str(tmp_path / "stara.exe")]) == 0
+    assert entry.main([]) == 0
+    assert seen == [tmp_path / "stara.exe", None]
