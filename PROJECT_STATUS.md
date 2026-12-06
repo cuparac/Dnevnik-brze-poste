@@ -103,7 +103,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 2a. Od sledećeg izdanja u release idu samo programi (urađeno lokalno u `build.yml`). Za v1: instalacije za Windows (4e, alat uz odobrenje vlasnika).
 3. ✅ `v0.4.2` objavljena; vlasnik potvrdio prelaz 0.4.1 → 0.4.2, F1/uputstvo i tamni izgled.
-3c. Lokalno 0.4.4 (nije poslato): klik i strelice uz kućice ne poništavaju oznake, pamćenje prozora. Prelaz 0.4.3 → 0.4.4 je prva stvarna provera novog prozora preuzimanja i brisanja stare verzije.
+3c. `v0.4.4` poslata i tagovana 2026-12-06 (main 00a8f10, build u toku): klik i strelice uz kućice ne poništavaju oznake, pamćenje prozora. Prelaz 0.4.3 → 0.4.4 je prva stvarna provera novog prozora preuzimanja i brisanja stare verzije.
 3b. ✅ `v0.4.3` objavljena 2026-12-06 — GitHub build (run 47593469004) prošao na svih 5 platformi, 230 passed svuda, dijagnostika prošla, izdanje sadrži samo 5 programa. Sadrži: prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje i prikaz po stranama (meni Prikaz). Stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
 3a. Sledeća ispravka: pamćenje širine kolona. Digitalni potpis: za sada ne.
 4. 4c: moderan README i uklanjanje internih fajlova iz javnog repozitorijuma (ostaju lokalno; spisak u `docs/10-faza-4.md`, potvrda vlasnika), zatim 4d, 4e.
@@ -157,3 +157,4 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 - **2026-12-06 (37):** Vlasnik odobrio slanje: `v0.4.3` poslata i tagovana (main 0c1d90d); GitHub build prošao na svih 5 platformi (230 passed). Vlasnik da proba kućice, strane i prelaz 0.4.2 → 0.4.3.
 - **2026-12-06 (38):** Prijava vlasnika na v0.4.3: klik pored kućica poništavao je štiklirane pošiljke. Ispravljeno lokalno: uz kućice i 2+ oznake običan klik samo pomera kursor (kućice, „Sve“, Ctrl/Shift menjaju oznake); provereno pravim događajem klika; 2 testa (232 prolaze); uputstvo dopunjeno. Nije poslato.
 - **2026-12-06 (39):** Vlasnik: strelice ne smeju da poništavaju oznake; program da pamti prozor (i uvećanje). Urađeno lokalno (0.4.4): strelice/PgUp/PgDn/Home/End uz kućice i 2+ oznake pomeraju samo kursor; veličina, položaj i uvećanje prozora se čuvaju u bazi pri zatvaranju i vraćaju pri pokretanju (van ekrana → sredina); provereno pravim događajima; 6 testova (238 prolaze); uputstvo dopunjeno. Nije poslato.
+- **2026-12-06 (40):** Vlasnik odobrio slanje: `v0.4.4` poslata i tagovana (main 00a8f10); GitHub build u toku.
