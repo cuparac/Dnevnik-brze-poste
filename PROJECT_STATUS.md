@@ -25,7 +25,7 @@ Android i iOS nisu deo projekta.
 
 ## Trenutna faza: FAZA 4 — Završetak (odobrena 2026-12-06; plan u `docs/10-faza-4.md`)
 
-**FAZA 4:** dodata platforma **Windows ARM64** (zahtev vlasnika): `packaging/build_windows_arm64.bat`, posao `windows (arm64)` na GitHub-u (`windows-11-arm`), dijagnostika prepoznaje ARM64; urađeno lokalno (verzija 0.4.0), čeka GitHub build. **4b (deo), urađeno lokalno:** meni **Pomoć** — „O programu“ (ikona, verzija, platforma, autor Milan Janković, „© 2026 Milan Janković. Sva prava zadržana.“, putanje baze i kopija) i „Proveri ažuriranja…“ (samo na klik, javni GitHub API izdanja; na Windows-u preuzimanje sa proverom SHA-256 i pokretanje nove verzije posle zatvaranja stare; macOS otvara stranicu izdanja). Ostalo: 4b korisničko uputstvo, 4c priprema za GitHub, 4d završno testiranje, 4e verzija 1.0.
+**FAZA 4:** dodata platforma **Windows ARM64** (zahtev vlasnika): `packaging/build_windows_arm64.bat`, posao `windows (arm64)` na GitHub-u (`windows-11-arm`), dijagnostika prepoznaje ARM64; objavljeno u `v0.4.0` — GitHub build prošao na pravom ARM64 Windows-u. **4b (deo), urađeno lokalno:** meni **Pomoć** — „O programu“ (ikona, verzija, platforma, autor Milan Janković, „© 2026 Milan Janković. Sva prava zadržana.“, putanje baze i kopija) i „Proveri ažuriranja…“ (samo na klik, javni GitHub API izdanja; na Windows-u preuzimanje sa proverom SHA-256 i pokretanje nove verzije posle zatvaranja stare; macOS otvara stranicu izdanja). Ostalo: 4b korisničko uputstvo, 4c priprema za GitHub, 4d završno testiranje, 4e verzija 1.0.
 
 ### FAZA 3
 
@@ -63,6 +63,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **Vlasnik, v0.3.0 na Windows 10 32-bit (VM):** koraci 1, 2 i 4 prošli; korak 3 — greška „OpenClipboard Failed“ u prozoru provere (broj se kopirao dvaput zaredom). Ispravka 0.3.1 lokalno: jedno kopiranje, ponovni pokušaji, bez prozora sa greškom; `pytest` **176 passed**, lokalni build i dijagnostika prošli. Dijagnostika vlasnika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.3.0.txt`).
 - GitHub Actions, izdanje `v0.3.1` (run 47582974764): 176/176 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 179 MB, x64 272 MB, macOS Intel 322 MB, arm64 348 MB).
 - GitHub Actions, izdanje `v0.3.0` (run 47580313014): 173/173 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 323 MB, arm64 350 MB).
+- GitHub Actions, izdanje `v0.4.0` (run 47585743415): svih 5 platformi uspešno — macOS 202/202, Windows x86/x64/ARM64 201 prošao + 1 preskočen (test samo za macOS); dijagnostika prošla svuda (Windows x86 182 MB, x64 277 MB, **ARM64 270 MB**, macOS Intel 326 MB, arm64 350 MB); korak HTTPS: 410 sistemskih sertifikata na Windows-u. Provera ažuriranja prepoznaje ARM64 fajl izdanja.
 - FAZA 4b deo (0.4.0, O programu i ažuriranja): `pytest` **202 passed**; stvarna provera prema GitHub API-ju i stvarno preuzimanje fajla iz v0.3.1 sa SHA-256; lokalni macOS build — dijagnostika prošla, i bez Python sertifikata (sistemski sertifikati macOS-a). „Preuzmi i pokreni“ se stvarno proverava tek kad posle v0.4.0 bude objavljena novija verzija.
 - FAZA 4a (0.4.0, ARM64): `pytest` **178 passed**; ARM64 build još nije pokrenut (GitHub).
 - FAZA 3a/3b (0.3.0): `pytest` **173 passed**; lokalni macOS build — dijagnostika zapakovanog programa prošla (492 MB); nadogradnja kopije stvarne baze sa 50.000 zapisa 0006 → 0007: 0,01 s, integritet u redu.
@@ -81,7 +82,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 ## Otvoreni problemi / blokeri
 
 1. Nema blokera. v0.2.0 se nije pokretao na procesorima bez SSE4.2 — ispravljeno u v0.2.1 i potvrđeno kod vlasnika. Prevlačenje kolona nije radilo — ispravljeno u v0.2.2 i potvrđeno kod vlasnika.
-2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.3.1 (`main` na cf577a7). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
+2. Poslednje izdanje: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.4.0 (tag na 907a52a). GitHub upozorava da je Node.js 20 u akcijama zastareo (samo upozorenje; build radi).
 3. City Express: 8 cifara posle početka — vlasnik potvrdio (2026-12-05).
 3a. D Express i AKS nemaju objavljen oblik broja — bez pravila i primera dok vlasnik ne dostavi pravi broj. Post Express `PE` je sa posta.rs; dužina nije objavljena.
 4. Ograničenja: sistemski font za PDF, sporiji start portable `.exe`, nepotpisani programi, širina kolona se ne pamti.
@@ -89,7 +90,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 
 ## Sledeći koraci
 
-1. Uz odobrenje vlasnika: push i tag `v0.4.0` — prvi ARM64 build na GitHub-u (ARM64 build, testovi, dijagnostika) i prva verzija sa menijem Pomoć.
+1. ✅ `v0.4.0` objavljena (ARM64 + meni Pomoć), build prošao na svih 5 platformi.
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 3. 4b korisničko uputstvo (i stavka „Korisničko uputstvo“ u meniju Pomoć), zatim 4c–4e.
 
@@ -98,7 +99,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - Okruženje: `.venv` (Python 3.15, arm64) i `build/venv-x86_64` (Rosetta). Testovi: `.venv/bin/python -m pytest -q`.
 - Pokretanje: `PYTHONPATH=src .venv/bin/python -m dnevnik`. Dijagnostika: `... -m dnevnik --dijagnostika <folder>`.
 - Build-ovi su u `build/` (ne čuvaju se u Git-u). Lokalni macOS build: `.venv/bin/python -m PyInstaller --noconfirm --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec`.
-- GitHub: `origin/main` je na cf577a7 (izdanje `v0.3.1`; ranije `v0.3.0` na 162b075; ranije `v0.2.2` na 5e31ae8; ranije `v0.2.1` na 5096cdf, `v0.2.0` na 38d034a). `gh` nije instaliran — build se prati preko GitHub API-ja (curl). Praćenje build-a: GitHub API za run po SHA i tagu. Ranije: **izdanje `v0.0.2`** (run 47545061653: svi poslovi uspešni, macOS 75/75, Windows testovi prošli jer build skripta inače prekida build; dijagnostika x86 176 MB, x64 265 MB). Ranije: **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
+- GitHub: izdanje `v0.4.0` na 907a52a (lokalno posle toga commit-ovi sa statusom/planom 4c); ranije `v0.3.1` na cf577a7 ( ranije `v0.3.0` na 162b075; ranije `v0.2.2` na 5e31ae8; ranije `v0.2.1` na 5096cdf, `v0.2.0` na 38d034a). `gh` nije instaliran — build se prati preko GitHub API-ja (curl). Praćenje build-a: GitHub API za run po SHA i tagu. Ranije: **izdanje `v0.0.2`** (run 47545061653: svi poslovi uspešni, macOS 75/75, Windows testovi prošli jer build skripta inače prekida build; dijagnostika x86 176 MB, x64 265 MB). Ranije: **Izdanje `v0.0.1` (pre-release) objavljeno** uz odobrenje vlasnika: https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v0.0.1 (oba Windows `.exe`, oba macOS zip-a, `pokreni-dijagnostiku.bat`, `dijagnostika-*.txt`). Build run 47540230884 — svi poslovi uspešni.
 - GitHub Actions (`.github/workflows/build.yml`, `docs/06-github-build-i-verzije.md`): build za Windows x86/x64 i macOS arm64/x64 na svaki push; tag `v0.x.y` pravi pre-release. Vlasnik je 2026-12-05 tražio v0 izdanja dok projekat ne bude kompletan.
 
 ## Istorija sesija
@@ -128,3 +129,4 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **2026-12-06 (23):** Vlasnik potvrdio da na v0.3.1 sve radi (korak 3 bez greške) — **FAZA 3 završena** (3a, 3b; bez API-ja). FAZA 4 čeka odobrenje.
 - **2026-12-06 (24):** Vlasnik odobrio FAZU 4 i tražio Windows ARM64. Provereni ARM64 paketi svih biblioteka; ARM64 build skripta, GitHub posao, dijagnostika; 2 testa, 178 prolaze. Plan FAZE 4 (`docs/10-faza-4.md`). Verzija 0.4.0, lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (25):** Vlasnik tražio ažuriranja u 4b i prozor „O programu“ (autor Milan Janković, „Sva prava zadržana“, ikona). Urađeno: meni Pomoć, „O programu“, provera ažuriranja preko javnog GitHub API-ja (samo na klik), preuzimanje sa SHA-256 i pokretanje nove verzije posle zatvaranja stare (Windows), sistemski sertifikati na macOS-u, korak dijagnostike; 24 testa, 202 prolaze; stvarna provera i preuzimanje prema GitHub-u. Lokalni commit; čeka se odobrenje za push.
+- **2026-12-06 (26):** Vlasnik odobrio slanje: `v0.4.0` poslata i tagovana; GitHub build uspešan na 5 platformi (prvi Windows ARM64: testovi i dijagnostika prošli, 270 MB). Vlasnik dodao zahtev za 4c: moderan README. Čeka se provera v0.4.0 kod vlasnika.

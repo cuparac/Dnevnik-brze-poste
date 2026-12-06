@@ -16,7 +16,7 @@ uputstvo, priprema za GitHub (pravilo 12) i verzija 1.0.
 Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju, ali ARM64 program radi direktno
 (brže, manje memorije).
 
-## 4a — Windows ARM64 (urađeno lokalno, čeka GitHub build)
+## 4a — Windows ARM64 (urađeno; GitHub build v0.4.0 prošao)
 
 - Provereno na PyPI: sve biblioteke programa imaju gotove pakete za Windows ARM64 i Python 3.15 — wxPython 4.3.2,
   SQLAlchemy 2.1.10, Pillow 13.0.0, numpy 2.5.5 (zavisnost wxPython-a pri instalaciji; u program ne ulazi),
@@ -29,7 +29,10 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   ispisuju SSE/AVX (x86 instrukcije), nego „ARM64 procesor“.
 - Testovi (+2, ukupno 178): ispis procesora na ARM64; ARM64 skripta (Windows kraj reda, provera Python-a, putanje)
   i ARM64 posao u GitHub build-u.
-- **Nije još provereno:** sam ARM64 build — biće proveren prvim GitHub build-om posle slanja.
+- **Provereno na GitHub-u (izdanje v0.4.0, run 47585743415):** ARM64 posao na pravom ARM64 Windows-u — 201 test
+  prošao, 1 preskočen (samo za macOS); dijagnostika zapakovanog programa sve provere prošle, 270 MB, `win-arm64`,
+  „ARM64 procesor“. U izdanju je `DnevnikBrzePoste-0.4.0-windows-arm64.exe` (34 MB). Na ARM Windows-u kod
+  vlasnika nije provereno (ako ga nema, ostaje GitHub provera).
 
 ## 4b (deo) — Meni Pomoć: „O programu“ i ažuriranja (urađeno lokalno, 2026-12-06)
 
