@@ -109,3 +109,11 @@ def test_check_https_certificates(monkeypatch):
     monkeypatch.setattr(updates, "certifi_file", lambda: None)
     with pytest.raises(AssertionError, match="certifi"):
         diagnostics.check_https_certificates()
+
+
+def test_release_contains_only_programs():
+    """Zahtev vlasnika (2026-12-06): u izdanju samo programi, bez fajlova dijagnostike."""
+    workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+    create = [line for line in workflow.splitlines() if "gh release create" in line]
+    assert len(create) == 1 and "dist/DnevnikBrzePoste-*" in create[0] and "dist/*" not in create[0]
+    assert "packaging/pokreni-dijagnostiku.bat" in workflow  # link za tehničku proveru ostaje u opisu izdanja

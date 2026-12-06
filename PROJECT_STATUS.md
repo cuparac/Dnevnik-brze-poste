@@ -96,6 +96,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 1. ✅ `v0.4.0` objavljena (ARM64 + meni Pomoć), build prošao na svih 5 platformi.
 1a. Uz odobrenje vlasnika: push i tag `v0.4.1` (ispravka sertifikata); vlasnik ponovo proba „Proveri ažuriranja“.
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
+2a. Od sledećeg izdanja u release idu samo programi (urađeno lokalno u `build.yml`). Za v1: instalacije za Windows (4e, alat uz odobrenje vlasnika).
 3. 4b korisničko uputstvo (i stavka „Korisničko uputstvo“ u meniju Pomoć), zatim 4c–4e.
 
 ## Kako nastaviti u novoj sesiji
@@ -135,3 +136,4 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **2026-12-06 (25):** Vlasnik tražio ažuriranja u 4b i prozor „O programu“ (autor Milan Janković, „Sva prava zadržana“, ikona). Urađeno: meni Pomoć, „O programu“, provera ažuriranja preko javnog GitHub API-ja (samo na klik), preuzimanje sa SHA-256 i pokretanje nove verzije posle zatvaranja stare (Windows), sistemski sertifikati na macOS-u, korak dijagnostike; 24 testa, 202 prolaze; stvarna provera i preuzimanje prema GitHub-u. Lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (26):** Vlasnik odobrio slanje: `v0.4.0` poslata i tagovana; GitHub build uspešan na 5 platformi (prvi Windows ARM64: testovi i dijagnostika prošli, 270 MB). Vlasnik dodao zahtev za 4c: moderan README. Čeka se provera v0.4.0 kod vlasnika.
 - **2026-12-06 (27):** Vlasnik: na v0.4.0 „Proveri ažuriranja“ — CERTIFICATE_VERIFY_FAILED. Uzrok: Windows 10 nema korene GitHub-a unapred, Python ih ne preuzima. Vlasnik izabrao mogućnost 1: `certifi` uz program; tačna poruka; korak dijagnostike; 203 testa prolaze; verzija 0.4.1, lokalni commit; čeka se odobrenje za push.
+- **2026-12-06 (28):** Vlasnik odobrio slanje `v0.4.1` (build u toku). Dopuna vlasnika: izdanje bez nepotrebnih fajlova (urađeno lokalno: objavljuju se samo programi, link na dijagnostiku u opisu; test) i instalacije za Windows od v1 (zapisano u 4e).

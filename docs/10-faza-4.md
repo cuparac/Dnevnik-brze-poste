@@ -96,6 +96,15 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
 - Napomena za probu ažuriranja: v0.4.0 na toj mašini i dalje nema listu. Ako se pre toga u Edge-u otvori
   github.com, Windows preuzme koren i v0.4.0 može da proba „Preuzmi i pokreni“ prelaskom na 0.4.1.
 
+## Dopuna vlasnika (2026-12-06): čišće izdanje i instalacije za v1
+
+- **Izdanje bez nepotrebnih fajlova (urađeno lokalno, važi od sledećeg izdanja):** u izdanje na GitHub-u idu samo
+  programi `DnevnikBrzePoste-<verzija>-<platforma>.exe/.zip`. Fajlovi `dijagnostika-*.txt` i
+  `pokreni-dijagnostiku.bat` se više ne objavljuju: rezultati dijagnostike ostaju u GitHub Actions build-u (artefakti
+  i obaveštenja), a opis izdanja ima link na `pokreni-dijagnostiku.bat` u repozitorijumu (za prijavu problema).
+  Provera ažuriranja se ne menja (bira samo fajlove programa). Test: izdanje objavljuje samo programe.
+- **Instalacije za Windows od verzije 1.0** — vidi 4e.
+
 ## Predlog ostalih delova
 
 **4b — Meni Pomoć: O programu, ažuriranja, korisničko uputstvo** (dopuna vlasnika 2026-12-06; „O programu“ i ažuriranja urađeni — odeljak iznad, uputstvo sledi).
@@ -128,7 +137,12 @@ adrese; baze, rezervne kopije i folder dijagnostike su u `.gitignore`.
 delovi programa) na Windows 10 32-bit; ARM64 ako vlasnik ima ARM Windows.
 
 **4e — Verzija 1.0.** GitHub build sada pravi samo v0 izdanja (pre-release); za 1.0 se dozvoljava tag `v1.*` i
-izdanje bez oznake „razvojna verzija“. Tag i objavu radi vlasnik ili se rade uz njegovo izričito odobrenje.
+izdanje bez oznake „razvojna verzija“. **Zahtev vlasnika (2026-12-06): od v1 i instalacije za Windows** — pored
+portable `.exe`, instalacioni program za x86, x64 i ARM64 (prečica u meniju Start i na radnoj površini, ikona,
+uklanjanje kroz „Aplikacije“ u Windows-u; baza ostaje u `%APPDATA%\DnevnikBrzePoste` i ne briše se pri uklanjanju).
+Predlog alata: Inno Setup (besplatan, podržava Windows 32-bit, x64 i ARM64; koristi se samo pri build-u, nije
+zavisnost programa) — konačan izbor uz odobrenje vlasnika, provera instalacije na Windows 10 32-bit.
+Ažuriranje iz programa za instaliranu verziju preuzima i pokreće instalaciju nove verzije. Tag i objavu radi vlasnik ili se rade uz njegovo izričito odobrenje.
 
 **Poznata ograničenja (ostaju, osim ako vlasnik ne odluči drugačije):** širina kolona se ne pamti; programi nisu
 digitalno potpisani (Windows SmartScreen i macOS upozoravaju pri prvom pokretanju); status kod kurira se upisuje
