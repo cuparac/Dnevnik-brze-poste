@@ -13,7 +13,7 @@ Autor: Milan Janković. © 2026 Milan Janković. Sva prava zadržana.
 
 | Operativni sistem | Procesor | Fajl u izdanju | Provereno |
 |---|---|---|---|
-| **Windows 10, 32-bit** (primarna platforma) | x86 (32-bit) | `DnevnikBrzePoste-<verzija>-windows-x86.exe` | stvarno pokretanje na Windows 10 32-bit (22H2) + automatski test na svakom izdanju |
+| **Windows 10, 32-bit** | x86 (32-bit) | `DnevnikBrzePoste-<verzija>-windows-x86.exe` | stvarno pokretanje na Windows 10 32-bit (22H2) + automatski test na svakom izdanju |
 | **Windows 10 i 11, 64-bit** | x64 (Intel, AMD) | `DnevnikBrzePoste-<verzija>-windows-x64.exe` | automatski test na svakom izdanju (Windows Server 2025) |
 | **Windows 11 na ARM procesoru** | ARM64 | `DnevnikBrzePoste-<verzija>-windows-arm64.exe` | automatski test na svakom izdanju (Windows 11 ARM) |
 | **macOS, Apple Silicon** (M1 i noviji) | arm64 | `DnevnikBrzePoste-<verzija>-macos-arm64.zip` | razvojni Mac + automatski test na svakom izdanju (macOS 15) |
@@ -24,7 +24,7 @@ Autor: Milan Janković. © 2026 Milan Janković. Sva prava zadržana.
   je za njega bolji 64-bitni program.
 - **macOS:** prema tehničkim zahtevima ugrađenih biblioteka, najmanje macOS 10.15 (Intel) odnosno macOS 11 (Apple
   Silicon). Na verzijama starijim od macOS 15 program nije stvarno proveren.
-- **Linux** nije podržan.
+- **Linux** trenutno nije podržan.
 - „Automatski test“ znači: na GitHub-u se za svako izdanje pokreću svi automatski testovi i tehnička provera
   zapakovanog programa (glavni prozor sa 50.000 pošiljaka, PDF, Excel, rezervna kopija).
 - Programi nisu digitalno potpisani, pa Windows (SmartScreen) i macOS upozoravaju pri preuzimanju i prvom
