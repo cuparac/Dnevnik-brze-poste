@@ -63,6 +63,10 @@ ALL_COMPANIES = "Sve firme"
 ALL_YEARS = "Sve godine"
 CUSTOM_VIEW = "Prilagođen pregled"
 PAGES_SETTING = "prikaz_po_stranama"  # Prikaz → Prikaz po stranama ("1" = uključeno)
+WINDOW_SETTING = "prozor"  # položaj i veličina glavnog prozora: "x,y,širina,visina,uvećan(0/1)"
+NAV_KEYS = {wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME,
+            wx.WXK_END, wx.WXK_NUMPAD_UP, wx.WXK_NUMPAD_DOWN, wx.WXK_NUMPAD_LEFT, wx.WXK_NUMPAD_RIGHT,
+            wx.WXK_NUMPAD_PAGEUP, wx.WXK_NUMPAD_PAGEDOWN, wx.WXK_NUMPAD_HOME, wx.WXK_NUMPAD_END}
 CHECKBOX_SETTING = "kucice_za_oznacavanje"  # Prikaz → Kućice za označavanje ("1" = uključeno)
 
 PICKUP_CHOICES = [("Svi", None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
@@ -266,11 +270,65 @@ class MainFrame(wx.Frame):
         self.reload_choices()
         self._restore_settings()
         self.refresh()
-        # Početna veličina prema ekranu: na manjem monitoru prozor se otvara preko celog ekrana.
+        # Veličina i položaj kao pri poslednjem zatvaranju (i posle ažuriranja — čuvaju se u bazi); prvi put prema
+        # ekranu: na manjem monitoru prozor se otvara preko celog ekrana.
         self.SetMinSize(self.FromDIP(wx.Size(760, 500)))
-        if fit_to_screen(self, 1320, 800, margin=0):
+        self._normal_rect: wx.Rect | None = None
+        self._maximized = False
+        if not self.restore_window_state():
+            if fit_to_screen(self, 1320, 800, margin=0):
+                self.Maximize()
+            self.Centre()
+        self.Bind(wx.EVT_SIZE, self._track_window)
+        self.Bind(wx.EVT_MOVE, self._track_window)
+
+    # --- veličina i položaj prozora ----------------------------------------------
+    def _track_window(self, event) -> None:
+        """Pamti običnu (neuvećanu) veličinu i položaj, da se posle uvećanja ili umanjenja zna na šta se vraća."""
+        event.Skip()
+        if self.IsIconized():
+            return
+        self._maximized = self.IsMaximized()
+        if not self._maximized and self.IsShown():
+            self._normal_rect = self.GetRect()
+
+    def window_state(self) -> str:
+        rect = self._normal_rect or self.GetRect()
+        maximized = self._maximized if self.IsIconized() else self.IsMaximized()
+        if not maximized and not self.IsIconized():
+            rect = self.GetRect()
+        return f"{rect.x},{rect.y},{rect.width},{rect.height},{int(maximized)}"
+
+    def save_window_state(self) -> None:
+        self._save_setting(WINDOW_SETTING, self.window_state())
+
+    def restore_window_state(self) -> bool:
+        """Vraća sačuvanu veličinu i položaj; False ako zapisa nema ili je neispravan (tada podrazumevano)."""
+        with self.db.session() as s:
+            value = get_setting(s, WINDOW_SETTING, "") or ""
+        parts = value.split(",")
+        if len(parts) != 5 or not all(p.lstrip("-").isdigit() for p in parts):
+            return False
+        x, y, width, height, maximized = (int(p) for p in parts)
+        if width <= 0 or height <= 0:
+            return False
+        rect = wx.Rect(x, y, width, height)
+        idx = wx.Display.GetFromPoint(wx.Point(x + width // 2, y + min(height // 2, 20)))
+        on_screen = idx != wx.NOT_FOUND
+        area = wx.Display(idx if on_screen else 0).GetClientArea()
+        rect.width, rect.height = min(width, area.width), min(height, area.height)
+        if on_screen:  # npr. drugi monitor je isključen: prozor se ne otvara van ekrana
+            rect.x = min(max(rect.x, area.x), area.x + area.width - rect.width)
+            rect.y = min(max(rect.y, area.y), area.y + area.height - rect.height)
+            self.SetSize(rect)
+        else:
+            self.SetSize(rect.width, rect.height)
+            self.Centre()
+        self._normal_rect = self.GetRect()
+        if maximized:
             self.Maximize()
-        self.Centre()
+            self._maximized = True
+        return True
 
     # --- meni ------------------------------------------------------------------
     def _build_menu(self) -> None:
@@ -1023,6 +1081,41 @@ class MainFrame(wx.Frame):
             return
         event.Skip()
 
+    def move_cursor(self, key: int) -> None:
+        """Strelice, PgUp/PgDn, Home/End uz kućice i 2+ oznake: pomera se kursor, oznake ostaju (zahtev vlasnika)."""
+        rows = len(self.table.rows)
+        if not rows:
+            return
+        row = min(max(self.grid.GetGridCursorRow(), 0), rows - 1)
+        positions = [p for p in range(len(COLUMNS)) if self.grid.IsColShown(self.grid.GetColAt(p))
+                     and self.grid.GetColAt(p) != SELECT_COL] or [0]
+        col = self.grid.GetGridCursorCol()
+        pos = self.grid.GetColPos(col) if 0 <= col < len(COLUMNS) else positions[0]
+        index = min(range(len(positions)), key=lambda i: abs(positions[i] - pos))
+        page = max(1, self.grid.GetGridWindow().GetClientSize().height // max(self.grid.GetDefaultRowSize(), 1) - 1)
+        up = {wx.WXK_UP, wx.WXK_NUMPAD_UP}
+        down = {wx.WXK_DOWN, wx.WXK_NUMPAD_DOWN}
+        if key in up:
+            row -= 1
+        elif key in down:
+            row += 1
+        elif key in (wx.WXK_PAGEUP, wx.WXK_NUMPAD_PAGEUP):
+            row -= page
+        elif key in (wx.WXK_PAGEDOWN, wx.WXK_NUMPAD_PAGEDOWN):
+            row += page
+        elif key in (wx.WXK_LEFT, wx.WXK_NUMPAD_LEFT):
+            index -= 1
+        elif key in (wx.WXK_RIGHT, wx.WXK_NUMPAD_RIGHT):
+            index += 1
+        elif key in (wx.WXK_HOME, wx.WXK_NUMPAD_HOME):
+            index = 0
+        elif key in (wx.WXK_END, wx.WXK_NUMPAD_END):
+            index = len(positions) - 1
+        row = min(max(row, 0), rows - 1)
+        col = self.grid.GetColAt(positions[min(max(index, 0), len(positions) - 1)])
+        self.grid.SetGridCursor(row, col)
+        self.grid.MakeCellVisible(row, col)
+
     def _keeps_marks(self, event) -> bool:
         """Uz uključene kućice i bar dve štiklirane pošiljke običan klik na red ne menja oznake (zahtev vlasnika);
         menjaju se kućicom, naslovom „Sve“ ili klikom uz Ctrl/Shift."""
@@ -1063,6 +1156,8 @@ class MainFrame(wx.Frame):
             self.copy_tracking_numbers()
         elif key == wx.WXK_SPACE and self.checkboxes_shown() and not event.HasAnyModifiers():
             self.toggle_row_mark(self.grid.GetGridCursorRow())
+        elif key in NAV_KEYS and self._keeps_marks(event):
+            self.move_cursor(key)
         else:
             event.Skip()
 
@@ -1194,6 +1289,10 @@ class MainFrame(wx.Frame):
             event.Veto()
             self.launch_after_close = None
             return
+        try:
+            self.save_window_state()
+        except Exception:  # noqa: BLE001 - zatvaranje ne sme da zavisi od pamćenja veličine prozora
+            pass
         self.db.close()
         if self.launch_after_close is not None:
             self._launch_new_version(self.launch_after_close)

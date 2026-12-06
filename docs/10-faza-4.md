@@ -211,6 +211,18 @@ kao ranije. Strelice i dalje biraju jedan red (ponašanje tabele, nije menjano).
 u tabeli (tom proverom nađena i ispravljena greška: `GridEvent` nema `CmdDown`; lažni događaj u testovima sada
 to oponaša). Testovi: +2 (ukupno 232).
 
+**Još dve ispravke (zahtev vlasnika 2026-12-06, lokalno, 0.4.4):**
+- *Strelice ne poništavaju oznake:* uz kućice i 2+ oznake strelice, PgUp/PgDn i Home/End pomeraju samo kursor
+  (vidljive kolone redom kao u tabeli, kolona sa kućicama se preskače); uz Shift/Ctrl, sa jednom oznakom ili bez
+  kućica — ponašanje tabele kao ranije.
+- *Pamćenje prozora:* pri zatvaranju se u bazu (podešavanje `prozor`: „x,y,širina,visina,uvećan“) upisuju obična
+  veličina i položaj i da li je prozor bio uvećan; pri pokretanju se vraćaju (prozor koji bi bio van ekrana, npr.
+  isključen drugi monitor, otvara se na sredini glavnog ekrana; veličina se smanjuje na radnu površinu).
+  Podešavanje je u bazi, pa važi i posle ažuriranja. Prvi put posle prelaza na 0.4.4 važi podrazumevana veličina
+  (stara verzija ne čuva zapis).
+- Provereno: pravi događaj tastera kroz prozor tabele (oznake ostaju), pravo uvećanje → zatvaranje → ponovno
+  otvaranje (uvećan; vraćanje iz uvećanja na sačuvanu običnu veličinu). Testovi: +6 (ukupno 238).
+
 **Prikaz po stranama (zahtev vlasnika 2026-12-06: strane kao opcija; 0.4.3, lokalno):**
 - **Prikaz → Prikaz po stranama** (stavka sa kvačicom, podrazumevano isključeno; podešavanje `prikaz_po_stranama`).
   Isključeno: kao ranije, sve pošiljke u jednoj tabeli (virtuelna tabela, pomeranje).

@@ -1522,3 +1522,112 @@ def test_click_selects_row_normally_with_one_mark_or_without_checkboxes(frame, d
     event = _FakeGridEvent(1, col("recipient_name"))
     frame._on_cell_click(event)  # bez kućica: ponašanje kao ranije
     assert event.skipped
+
+
+def _key(code, ctrl=False, shift=False):
+    event = wx.KeyEvent(wx.wxEVT_KEY_DOWN)  # pravi događaj tastera
+    event.SetKeyCode(code)
+    event.SetControlDown(ctrl)
+    event.SetShiftDown(shift)
+    return event
+
+
+def test_arrows_move_cursor_and_keep_two_or_more_marks(frame, db):
+    """Zahtev vlasnika: strelice biraju red (kursor), ali ne poništavaju štiklirane pošiljke."""
+    from dnevnik.ui.shipment_table import SELECT_COL
+
+    _three_shipments(frame, db)
+    frame.set_checkboxes(True)
+    frame.grid.ClearSelection()
+    ids = [r.id for r in frame.table.rows]
+    for row in (0, 2):
+        frame._on_cell_click(_FakeGridEvent(row, SELECT_COL))
+    frame.grid.SetGridCursor(0, col("recipient_name"))
+    frame._on_grid_key(_key(wx.WXK_DOWN))
+    assert frame.grid.GetGridCursorRow() == 1 and frame.selected_ids() == [ids[0], ids[2]]
+    frame._on_grid_key(_key(wx.WXK_DOWN))
+    frame._on_grid_key(_key(wx.WXK_DOWN))  # na poslednjem redu ostaje
+    assert frame.grid.GetGridCursorRow() == 2
+    frame._on_grid_key(_key(wx.WXK_PAGEUP))
+    assert frame.grid.GetGridCursorRow() == 0
+    frame._on_grid_key(_key(wx.WXK_RIGHT))  # sledeća vidljiva kolona, redom kao u tabeli
+    assert frame.grid.GetGridCursorCol() == frame.grid.GetColAt(frame.grid.GetColPos(col("recipient_name")) + 1)
+    frame._on_grid_key(_key(wx.WXK_HOME))
+    assert frame.grid.GetGridCursorCol() == 0  # Rb. (kolona sa kućicama se preskače)
+    frame._on_grid_key(_key(wx.WXK_LEFT))
+    assert frame.grid.GetGridCursorCol() == 0
+    frame._on_grid_key(_key(wx.WXK_SPACE))  # razmak i dalje štiklira red sa kursorom
+    assert frame.selected_ids() == [ids[2]]
+
+
+def test_arrows_behave_as_before_with_one_mark_or_shift(frame, db):
+    from dnevnik.ui.shipment_table import SELECT_COL
+
+    _three_shipments(frame, db)
+    frame.set_checkboxes(True)
+    frame.grid.ClearSelection()
+    frame._on_cell_click(_FakeGridEvent(0, SELECT_COL))
+    event = _key(wx.WXK_DOWN)
+    frame._on_grid_key(event)  # jedna oznaka: tabela bira red kao ranije
+    assert event.GetSkipped()
+    frame._on_cell_click(_FakeGridEvent(2, SELECT_COL))
+    event = _key(wx.WXK_DOWN, shift=True)
+    frame._on_grid_key(event)  # Shift: proširivanje izbora radi tabela
+    assert event.GetSkipped()
+
+
+def test_window_size_and_position_remembered(frame, db):
+    frame.Maximize(False)
+    frame.SetSize(wx.Rect(60, 70, 900, 620))
+    for _ in range(3):
+        wx.Yield()
+    frame.save_window_state()
+    with db.session() as s:
+        x, y, w, h, maximized = (int(v) for v in get_setting(s, "prozor").split(","))
+    assert (w, h, maximized) == (900, 620, 0)
+    second = MainFrame(db)
+    assert second.GetSize() == wx.Size(900, 620) and not second.IsMaximized()
+    assert second.GetPosition() == wx.Point(x, y)
+    second.Destroy()
+
+
+def test_window_maximized_remembered_with_normal_size(frame, db):
+    frame._save_setting("prozor", "40,50,880,600,1")
+    second = MainFrame(db)
+    second.Show()
+    for _ in range(3):
+        wx.Yield()
+    assert second.IsMaximized()
+    assert second.window_state().endswith(",1")
+    assert second.window_state().split(",")[2:4] == ["880", "600"]  # obična veličina za vraćanje iz uvećanja
+    second.Destroy()
+
+
+def test_window_state_invalid_or_off_screen(frame, db):
+    frame._save_setting("prozor", "nije,ispravno")
+    second = MainFrame(db)  # neispravan zapis: podrazumevana veličina
+    assert second.GetSize().width > 0
+    second.Destroy()
+    frame._save_setting("prozor", "-30000,-30000,900,600,0")  # npr. isključen drugi monitor
+    third = MainFrame(db)
+    display = wx.Display(0).GetClientArea()
+    assert display.Contains(third.GetRect().GetTopLeft()) and third.GetSize() == wx.Size(900, 600)
+    third.Destroy()
+
+
+def test_window_state_saved_on_close(app, db, monkeypatch, no_dialogs):
+    import sqlite3
+
+    f = MainFrame(db)
+    f.Show()
+    f.Maximize(False)
+    f.SetSize(wx.Rect(80, 90, 940, 640))
+    for _ in range(3):
+        wx.Yield()
+    monkeypatch.setattr(f, "close_with_backup", lambda: True)
+    f.Close()
+    for _ in range(5):
+        wx.Yield()
+    with sqlite3.connect(db.path) as con:
+        value = con.execute("select value from setting where key='prozor'").fetchone()[0]
+    assert value.split(",")[2:] == ["940", "640", "0"]
