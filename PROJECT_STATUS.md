@@ -103,7 +103,7 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 2a. Od sledećeg izdanja u release idu samo programi (urađeno lokalno u `build.yml`). Za v1: instalacije za Windows (4e, alat uz odobrenje vlasnika).
 3. ✅ `v0.4.2` objavljena; vlasnik potvrdio prelaz 0.4.1 → 0.4.2, F1/uputstvo i tamni izgled.
-3b. Lokalno 0.4.3 (nije poslato): prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje i prikaz po stranama (meni Prikaz). Čeka se odobrenje za push; stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
+3b. `v0.4.3` poslata i tagovana 2026-12-06 (build u toku): prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje i prikaz po stranama (meni Prikaz). Stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
 3a. Sledeća ispravka: pamćenje širine kolona. Digitalni potpis: za sada ne.
 4. 4c: moderan README i uklanjanje internih fajlova iz javnog repozitorijuma (ostaju lokalno; spisak u `docs/10-faza-4.md`, potvrda vlasnika), zatim 4d, 4e.
 
@@ -153,3 +153,4 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 - **2026-12-06 (34):** Vlasnik potvrdio v0.4.2 (ažuriranje, uputstvo, tamni izgled); potpis — za sada bez sertifikata (poznato ograničenje). Urađeno 0.4.3: sopstveni prozor napretka stalne širine, nova verzija briše staru (`--obrisi-staru`, čeka da se stara zatvori); 8 testova (221 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (35):** Vlasnik odobrio kućice. Urađeno: Prikaz → Kućice za označavanje (podrazumevano isključeno, pamti se), kolona „Sve“ uvek prva, klik/razmak menja jedan red, naslov „Sve“ sve/ništa, štikliranje = označavanje; 5 testova (226 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push 0.4.3.
 - **2026-12-06 (36):** Vlasnik tražio strane kao opciju. Urađeno: Prikaz → Prikaz po stranama (podrazumevano isključeno, pamti se), strana = koliko staje u tabelu (prati veličinu prozora), dugmad Prva/Prethodna/Sledeća/Poslednja, Rb. se nastavlja, izvoz uvek sve pošiljke prikaza; 4 testa (230 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push 0.4.3.
+- **2026-12-06 (37):** Vlasnik odobrio slanje: `v0.4.3` poslata i tagovana (main 0c1d90d); GitHub build u toku.
