@@ -211,6 +211,9 @@ kao ranije. Strelice i dalje biraju jedan red (ponašanje tabele, nije menjano).
 u tabeli (tom proverom nađena i ispravljena greška: `GridEvent` nema `CmdDown`; lažni događaj u testovima sada
 to oponaša). Testovi: +2 (ukupno 232).
 
+**Potvrda vlasnika 2026-12-06 (v0.4.4 na Windows-u): sve radi** — prelaz 0.4.3 → 0.4.4 (prozor preuzimanja stalne
+veličine, stara verzija obrisana), kućice, prikaz po stranama, klik i strelice čuvaju oznake, pamćenje prozora.
+
 **Još dve ispravke (zahtev vlasnika 2026-12-06, lokalno, 0.4.4):**
 - *Strelice ne poništavaju oznake:* uz kućice i 2+ oznake strelice, PgUp/PgDn i Home/End pomeraju samo kursor
   (vidljive kolone redom kao u tabeli, kolona sa kućicama se preskače); uz Shift/Ctrl, sa jednom oznakom ili bez
