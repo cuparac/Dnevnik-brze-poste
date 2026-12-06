@@ -1202,6 +1202,22 @@ def test_update_dialog_without_self_update_opens_release_page(frame, monkeypatch
     assert pages == ["https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v9.0.0"]
 
 
+def test_update_dialog_shows_only_changes_of_newer_versions(frame):
+    from dnevnik.services import changes
+    from dnevnik.ui import updates as updates_ui
+
+    info = _update_info()
+    log = ("## 9.0.0 — 07.12.2026.\n- Nova **funkcija**.\n\n## 0.5.0 — 01.12.2026.\n- Preskočena verzija.\n\n"
+           "## 0.4.0 — 01.11.2026.\n- Već instalirana.\n")
+    info.latest.notes = "Opis.\n\n" + changes.release_notes(log, "9.0.0") + "\n\n| Fajl | Za |\n|---|---|\n"
+    dlg = updates_ui.UpdateDialog(frame, info, self_update=True)
+    text = dlg.changes_text
+    assert text.startswith("Verzija 9.0.0 (07.12.2026.)") and "Nova funkcija." in text
+    assert "Preskočena verzija." in text and "Već instalirana" not in text
+    assert "**" not in text and "|" not in text and "Opis" not in text
+    dlg.Destroy()
+
+
 def test_update_download_then_restart_after_close(app, db, tmp_path, monkeypatch, no_dialogs):
     from dnevnik.services import updates as u
     from dnevnik.ui import updates as updates_ui

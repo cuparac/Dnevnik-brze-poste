@@ -4,6 +4,7 @@
 # - Windows: pored portable .exe i instalacija (Inno Setup), koja se na GitHub-u stvarno instalira, pokreće,
 #   instalira ponovo preko postojeće i uklanja.
 # - Tag vX.Y.Z: isto + GitHub Release (v0.x.y = razvojna verzija, pre-release; od v1.0.0 obično izdanje).
+#   Opis izdanja počinje izmenama iz IZMENE.md; tag bez odeljka za tu verziju ne prolazi.
 #
 # Napomena: Windows mašine na GitHub-u su 64-bitne. 32-bitni program se tamo gradi i pokreće
 # (kao 32-bitni proces na 64-bitnom Windows-u), ali to NE zamenjuje test na stvarnom
@@ -38,6 +39,10 @@ jobs:
           fi
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::Verzija mora biti oblika X.Y.Z (sada: $VERSION)."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/* ]] && ! PYTHONPATH=src python3 packaging/izmene.py "$VERSION" > /dev/null; then
+            echo "::error::U IZMENE.md nema odeljka sa izmenama za verziju $VERSION."
             exit 1
           fi
 
@@ -222,6 +227,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -238,6 +244,9 @@ jobs:
             KIND="--latest"; TITLE="Dnevnik brze pošte $TAG"
             echo '**Dnevnik brze pošte** — evidencija pošiljaka brze pošte za jednu ili više firmi.' > notes.md
           fi
+          # Izmene ove i ranijih verzija iz IZMENE.md; program („Šta je novo“) čita sve iznad oznake kraj-izmena.
+          echo >> notes.md
+          PYTHONPATH=src python3 packaging/izmene.py "${TAG#v}" >> notes.md
           cat >> notes.md <<'EOF'
 
           | Fajl | Za |

@@ -1,0 +1,45 @@
+# Izmene po verzijama
+
+Ovaj spisak se prikazuje u programu (*Pomoć → Proveri ažuriranja…* → „Šta je novo“) i u opisu izdanja na GitHub-u.
+Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
+Izdanje se ne pravi ako za verziju nema odeljka.
+
+## 1.0.0 — 06.12.2026.
+- Verzija 1.0: završno testiranje svih delova programa i Windows instalacije na Windows 10 32-bit.
+- „Šta je novo“ pri proveri ažuriranja prikazuje spisak izmena — i za sve preskočene verzije.
+
+## 0.5.1 — 06.12.2026.
+- Ako je program otvoren, instalacija i uklanjanje čekaju da ga zatvorite (poruka sa *U redu* / *Otkaži*),
+  umesto neuspelog automatskog zatvaranja.
+
+## 0.5.0 — 06.12.2026.
+- Instalacija za Windows 32-bit, 64-bit i ARM64: bez administratorskih prava, prečice u meniju Start i na radnoj
+  površini, uklanjanje kroz *Podešavanja → Aplikacije* (baza se ne briše). Portable programi ostaju.
+- Instalirana verzija se ažurira iz programa: *Preuzmi i instaliraj* — nova verzija se instalira sama i pokreće.
+
+## 0.4.8 — 06.12.2026.
+- Vraćanje baze iz kopije vraća samo podatke: podešavanja programa i evidencija kopija ostaju.
+- Mala sličica kalendara pored polja *Od* i *Do*.
+- Statistika, PDF izveštaj, Excel izvoz i rezervne kopije su samo u meniju (manje dugmadi u glavnom prozoru).
+
+## 0.4.7 — 06.12.2026.
+- Pretraga bez obzira na kvačice: „sabac“ nalazi „Šabac“, „djordje“ nalazi „Đorđe“.
+- Kalendar za filtere *Od* i *Do*; jasniji nazivi filtera fakturisanja i isplate otkupa.
+- Posle PDF i Excel izveštaja program pita da li da otvori fajl.
+- *Provera statusa kod kurira*: dugme *Kopiraj broj*.
+- *O programu*: klik na putanju otvara folder baze, odnosno rezervnih kopija.
+- Širina kolone „Sve“ se pamti; vraćanje baze ne menja evidenciju kopija.
+
+## 0.4.6 — 06.12.2026.
+- Kontakt autora (e-mail) u prozoru *O programu* i u uputstvu.
+
+## 0.4.5 — 06.12.2026.
+- Program pamti širinu kolona; desni klik na naslove → „Podrazumevana širina kolona“.
+
+## 0.4.4 — 06.12.2026.
+- Uz kućice i dve ili više oznaka, klik pored kućice i strelice ne poništavaju oznake.
+- Program pamti veličinu, položaj i uvećanje glavnog prozora.
+
+## 0.4.3 — 06.12.2026.
+- Kućice za označavanje pošiljaka i prikaz po stranama (meni *Prikaz*).
+- Pri ažuriranju se stara verzija briše sa diska; prozor preuzimanja stalne veličine.

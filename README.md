@@ -163,7 +163,8 @@ na drugom disku ili USB-u.
 ## Ažuriranja
 
 *Pomoć → Proveri ažuriranja…* pita GitHub da li postoji nova verzija — **samo kada kliknete**, bez provere u
-pozadini i bez slanja ličnih podataka.
+pozadini i bez slanja ličnih podataka. Prikazuje i šta je novo u svim novijim verzijama
+(spisak izmena je u [IZMENE.md](IZMENE.md)).
 
 - **Windows, instalirana verzija:** *Preuzmi i instaliraj* preuzima instalaciju nove verzije, proverava da je fajl
   ispravan (veličina i SHA-256 otisak), zatvara staru verziju uz automatsku rezervnu kopiju; nova verzija se

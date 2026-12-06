@@ -111,15 +111,18 @@ nema.
 ## Nova verzija
 
 1. Promenite `__version__` u `src/dnevnik/__init__.py` (npr. `1.0.1`).
-2. Pokrenite testove.
-3. Commit, push na `main`, pa tag iste verzije:
+2. Na vrh `IZMENE.md` dodajte odeljak `## 1.0.1 — dd.mm.gggg.` sa stavkama `- …` (kratko, za korisnike).
+   Od njega se pravi početak opisa izdanja, a program ga prikazuje u „Šta je novo“
+   (proba: `PYTHONPATH=src python packaging/izmene.py 1.0.1`).
+3. Pokrenite testove.
+4. Commit, push na `main`, pa tag iste verzije:
 
    ```bash
    git tag -a v1.0.1 -m "v1.0.1"
    git push origin main v1.0.1
    ```
 
-Workflow prekida izdanje ako se tag i verzija u kodu ne slažu.
+Workflow prekida izdanje ako se tag i verzija u kodu ne slažu ili ako u `IZMENE.md` nema odeljka za tu verziju.
 
 ## Baza i migracije
 

@@ -8,6 +8,7 @@ import wx
 
 from dnevnik import __version__
 from dnevnik.services import updates
+from dnevnik.services.changes import whats_new
 from dnevnik.services.updates import Asset, UpdateError, UpdateInfo
 
 # Zamenjivo u testovima (bez mreže i bez otvaranja pregledača).
@@ -45,7 +46,9 @@ class UpdateDialog(wx.Dialog):
         head = wx.StaticText(self, label=f"Dostupna je verzija {release.version_text} "
                                          f"(objavljena {self._date(release.published)}). Vi imate {__version__}.")
         head.SetFont(head.GetFont().Bold())
-        notes = wx.TextCtrl(self, value=release.notes.strip() or "(bez opisa izmena)",
+        # Samo izmene verzija novijih od ove (i preskočenih), bez tabele fajlova i Markdown oznaka.
+        self.changes_text = whats_new(release.notes, info.current) or "(bez opisa izmena)"
+        notes = wx.TextCtrl(self, value=self.changes_text,
                             style=wx.TE_MULTILINE | wx.TE_READONLY, size=self.FromDIP(wx.Size(620, 260)))
         if self_update and asset and info.installed:
             hint = (f"„Preuzmi i instaliraj“ preuzima {asset.name} ({megabytes(asset.size)}) i proverava da je "
