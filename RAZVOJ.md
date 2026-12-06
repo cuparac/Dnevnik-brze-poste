@@ -110,13 +110,13 @@ nema.
 
 ## Nova verzija
 
-1. Promenite `__version__` u `src/dnevnik/__init__.py` (npr. `0.4.6`).
+1. Promenite `__version__` u `src/dnevnik/__init__.py` (npr. `1.0.1`).
 2. Pokrenite testove.
 3. Commit, push na `main`, pa tag iste verzije:
 
    ```bash
-   git tag -a v0.4.6 -m "v0.4.6"
-   git push origin main v0.4.6
+   git tag -a v1.0.1 -m "v1.0.1"
+   git push origin main v1.0.1
    ```
 
 Workflow prekida izdanje ako se tag i verzija u kodu ne slažu.

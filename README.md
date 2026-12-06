@@ -22,8 +22,8 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS i drugi
 poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je isporučena, šta je fakturisano i šta je
 isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** razvojne verzije 0.x (pre-release) — program je upotrebljiv i redovno se proverava; verzija 1.0 je
-> u pripremi. Podaci iz razvojnih verzija ostaju i posle prelaska na novu verziju.
+> **Stanje:** verzija 1.0 — završena i proverena na svim podržanim sistemima. Podaci iz ranijih (razvojnih 0.x)
+> verzija ostaju i posle prelaska na 1.0.
 
 ## Sadržaj
 
