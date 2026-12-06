@@ -1,0 +1,306 @@
+"""FAZA 4b: provera i preuzimanje novih verzija programa.
+
+Program pita samo zvanični, javni GitHub API za izdanja ovog projekta, i to samo kada korisnik klikne
+„Proveri ažuriranja…“ (nema provere u pozadini). Ne šalje nikakve lične podatke — samo naziv i verziju
+programa (User-Agent, koji GitHub API traži). Preuzimaju se samo fajlovi sa adrese izdanja ovog projekta, a
+pre upotrebe se proveravaju veličina i SHA-256 otisak koje objavljuje GitHub.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import http.client
+import json
+import os
+import platform
+import re
+import ssl
+import subprocess
+import sys
+import sysconfig
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+from dnevnik import APP_DIR_NAME, __version__
+
+REPO = "cuparac/Dnevnik-brze-poste"
+API_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=20"
+RELEASES_PAGE = f"https://github.com/{REPO}/releases"
+RELEASE_PAGE_PREFIX = f"https://github.com/{REPO}/releases/"
+DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
+TIMEOUT = 15
+CHUNK = 64 * 1024
+MAX_ASSET_SIZE = 500 * 1024 * 1024
+
+_VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+_SHA256_RE = re.compile(r"^sha256:([0-9a-f]{64})$")
+_NETWORK_ERRORS = (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException)
+
+
+class UpdateError(Exception):
+    """Greška pri proveri ili preuzimanju ažuriranja (poruka je za korisnika)."""
+
+
+def user_agent() -> str:
+    return f"{APP_DIR_NAME}/{__version__}"
+
+
+def parse_version(text: str) -> tuple[int, int, int] | None:
+    m = _VERSION_RE.match((text or "").strip())
+    return tuple(int(x) for x in m.groups()) if m else None  # type: ignore[return-value]
+
+
+def platform_key(plat: str | None = None, machine: str | None = None) -> str | None:
+    """Oznaka platforme iz naziva fajla u izdanju (npr. „windows-x86“); None ako program za nju ne postoji."""
+    plat = plat or sysconfig.get_platform()
+    if plat == "win32":
+        return "windows-x86"
+    if plat == "win-amd64":
+        return "windows-x64"
+    if plat == "win-arm64":
+        return "windows-arm64"
+    if plat.startswith("macosx"):
+        machine = (machine or platform.machine()).lower()
+        return "macos-arm64" if machine in ("arm64", "aarch64") else "macos-x64"
+    return None
+
+
+@dataclass
+class Asset:
+    name: str
+    url: str
+    size: int
+    sha256: str | None
+
+
+@dataclass
+class Release:
+    version: tuple[int, int, int]
+    tag: str
+    url: str
+    notes: str
+    published: str
+    assets: list[Asset] = field(default_factory=list)
+
+    @property
+    def version_text(self) -> str:
+        return ".".join(str(x) for x in self.version)
+
+    def asset_for(self, key: str | None) -> Asset | None:
+        if not key:
+            return None
+        ext = ".exe" if key.startswith("windows-") else ".zip"
+        for asset in self.assets:
+            if (asset.name.startswith(f"{APP_DIR_NAME}-") and asset.name.endswith(ext)
+                    and asset.name[: -len(ext)].endswith("-" + key)):
+                return asset
+        return None
+
+
+@dataclass
+class UpdateInfo:
+    current: tuple[int, int, int]
+    latest: Release | None
+    platform: str | None
+
+    @property
+    def available(self) -> bool:
+        return self.latest is not None and self.latest.version > self.current
+
+    @property
+    def asset(self) -> Asset | None:
+        return self.latest.asset_for(self.platform) if self.latest else None
+
+
+def parse_releases(data) -> list[Release]:
+    """Iz odgovora GitHub API-ja uzima objavljena izdanja sa ispravnom oznakom verzije (najnovija prva)."""
+    if not isinstance(data, list):
+        raise UpdateError("GitHub je vratio neočekivan odgovor (spisak izdanja nije pronađen).")
+    releases: list[Release] = []
+    for item in data:
+        if not isinstance(item, dict) or item.get("draft"):
+            continue
+        tag = str(item.get("tag_name") or "")
+        version = parse_version(tag)
+        if version is None:
+            continue
+        page = str(item.get("html_url") or "")
+        if not page.startswith(RELEASE_PAGE_PREFIX):
+            page = RELEASES_PAGE
+        assets = []
+        for a in item.get("assets") or []:
+            if not isinstance(a, dict):
+                continue
+            url = str(a.get("browser_download_url") or "")
+            name = str(a.get("name") or "")
+            size = a.get("size")
+            if not url.startswith(DOWNLOAD_PREFIX) or not name or "/" in name or "\\" in name:
+                continue
+            if not isinstance(size, int) or size <= 0 or size > MAX_ASSET_SIZE:
+                continue
+            m = _SHA256_RE.match(str(a.get("digest") or ""))
+            assets.append(Asset(name, url, size, m.group(1) if m else None))
+        releases.append(Release(version, tag, page, str(item.get("body") or ""),
+                                str(item.get("published_at") or "")[:10], assets))
+    releases.sort(key=lambda r: r.version, reverse=True)
+    return releases
+
+
+def _network_message(err: Exception) -> str:
+    if isinstance(err, urllib.error.HTTPError):
+        if err.code in (403, 429):
+            return ("GitHub je privremeno ograničio broj provera sa ove mreže. Pokušajte ponovo za sat vremena "
+                    f"ili otvorite stranicu izdanja:\n{RELEASES_PAGE}")
+        return f"GitHub je vratio grešku {err.code}. Pokušajte kasnije."
+    return ("Nema veze sa GitHub-om. Proverite internet vezu i pokušajte ponovo.\n"
+            f"({getattr(err, 'reason', err)})")
+
+
+MACOS_ROOTS = "/System/Library/Keychains/SystemRootCertificates.keychain"
+_ssl_context: ssl.SSLContext | None = None
+
+
+def _macos_root_certificates() -> str:
+    """Korenski sertifikati macOS-a (ugrađeni alat `security`), u PEM obliku; prazno ako nisu dostupni."""
+    try:
+        result = subprocess.run(["/usr/bin/security", "find-certificate", "-a", "-p", MACOS_ROOTS],
+                                capture_output=True, text=True, timeout=20, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def ssl_context() -> ssl.SSLContext:
+    """HTTPS sa proverom sertifikata.
+
+    Windows: sistemski sertifikati Windows-a (Python ih sam čita). macOS: zapakovan program nema sertifikate
+    Python-a sa python.org, pa se učitavaju sistemski korenski sertifikati macOS-a — bez dodatne biblioteke.
+    """
+    global _ssl_context
+    if _ssl_context is None:
+        context = ssl.create_default_context()
+        if sys.platform == "darwin" and not context.get_ca_certs():
+            pem = _macos_root_certificates()
+            if pem:
+                context.load_verify_locations(cadata=pem)
+        _ssl_context = context
+    return _ssl_context
+
+
+def certificate_count() -> int:
+    return len(ssl_context().get_ca_certs())
+
+
+def _open(url: str, opener=None):
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent(),
+                                                   "Accept": "application/vnd.github+json"})
+    if opener is not None:
+        return opener(request, timeout=TIMEOUT)
+    return urllib.request.urlopen(request, timeout=TIMEOUT, context=ssl_context())
+
+
+def fetch_releases(opener=None) -> list[Release]:
+    try:
+        with _open(API_URL, opener) as response:
+            raw = response.read()
+    except (*_NETWORK_ERRORS, OSError) as err:
+        raise UpdateError(_network_message(err)) from err
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as err:
+        raise UpdateError("GitHub je vratio neočekivan odgovor.") from err
+    return parse_releases(data)
+
+
+def check_for_update(current: str = __version__, fetch: Callable[[], list[Release]] = fetch_releases,
+                     platform: str | None = None) -> UpdateInfo:
+    cur = parse_version(current)
+    if cur is None:
+        raise UpdateError(f"Neispravna oznaka trenutne verzije: {current}")
+    releases = fetch()
+    return UpdateInfo(cur, releases[0] if releases else None, platform if platform is not None else platform_key())
+
+
+def download_asset(asset: Asset, target_dir: Path, progress: Callable[[int, int], bool] | None = None,
+                   opener=None) -> Path:
+    """Preuzima fajl u `target_dir` i proverava veličinu i SHA-256.
+
+    Upisuje u privremeni `.part` fajl i preimenuje ga tek posle uspešne provere. `progress(preuzeto, ukupno)`
+    vraća False ako korisnik odustane.
+    """
+    if not asset.url.startswith(DOWNLOAD_PREFIX):
+        raise UpdateError("Adresa fajla nije sa stranice izdanja ovog programa.")
+    target_dir = Path(target_dir)
+    target = target_dir / asset.name
+    part = target_dir / (asset.name + ".part")
+    digest = hashlib.sha256()
+    done = 0
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        with _open(asset.url, opener) as response, open(part, "wb") as out:
+            while True:
+                chunk = response.read(CHUNK)
+                if not chunk:
+                    break
+                done += len(chunk)
+                if done > asset.size:
+                    raise UpdateError("Preuzeti fajl je veći nego što GitHub navodi — preuzimanje je prekinuto.")
+                out.write(chunk)
+                digest.update(chunk)
+                if progress and not progress(done, asset.size):
+                    raise UpdateError("Preuzimanje je prekinuto.")
+        if done != asset.size:
+            raise UpdateError(f"Fajl nije preuzet do kraja ({done} od {asset.size} bajtova). Pokušajte ponovo.")
+        if asset.sha256 and digest.hexdigest() != asset.sha256:
+            raise UpdateError("SHA-256 otisak preuzetog fajla se ne slaže sa onim koji objavljuje GitHub. "
+                              "Fajl nije upotrebljen.")
+        os.replace(part, target)
+    except UpdateError:
+        part.unlink(missing_ok=True)
+        raise
+    except _NETWORK_ERRORS as err:
+        part.unlink(missing_ok=True)
+        raise UpdateError(_network_message(err)) from err
+    except OSError as err:
+        part.unlink(missing_ok=True)
+        raise UpdateError(f"Fajl nije mogao da se sačuva u {target_dir}:\n{err}") from err
+    return target
+
+
+def can_self_update(plat: str | None = None, frozen: bool | None = None) -> bool:
+    """Samo zapakovani Windows program (.exe) može sam da preuzme i pokrene novu verziju."""
+    plat = plat or sysconfig.get_platform()
+    frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    return bool(frozen) and plat.startswith("win")
+
+
+def download_dir(exe: Path | None = None) -> Path:
+    """Folder za novu verziju: pored postojećeg programa ako je u njega dozvoljen upis, inače Preuzimanja."""
+    exe = Path(exe or sys.executable)
+    folder = exe.parent
+    probe = folder / f".{APP_DIR_NAME}-provera-upisa"
+    try:
+        probe.write_bytes(b"")
+        probe.unlink()
+        return folder
+    except OSError:
+        downloads = Path.home() / "Downloads"
+        return downloads if downloads.is_dir() else Path.home()
+
+
+def launch_command(exe: Path) -> tuple[list[str], dict]:
+    """Komanda i opcije za pokretanje nove verzije posle zatvaranja stare.
+
+    PYINSTALLER_RESET_ENVIRONMENT: novi .exe ne sme da nasledi podešavanja raspakovanog starog programa.
+    """
+    env = dict(os.environ)
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    for key in [k for k in env if k.startswith("_PYI_") or k == "_MEIPASS2"]:
+        env.pop(key)
+    kwargs: dict = {"env": env, "cwd": str(Path(exe).parent), "close_fds": True}
+    if sys.platform == "win32":
+        kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    return [str(exe)], kwargs

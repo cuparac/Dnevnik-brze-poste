@@ -1022,3 +1022,121 @@ def test_status_check_with_busy_clipboard_shows_number_without_error(frame, db, 
     assert frame.open_tracking_page() and "ručno" in frame.status.GetStatusText(0)
     assert frame.copy_tracking_numbers() == "" and "zauzet" in frame.status.GetStatusText(0)
     assert messages == []
+
+
+# --- FAZA 4b: Pomoć — O programu i ažuriranja ----------------------------------------
+def test_help_menu_items(frame):
+    bar = frame.GetMenuBar()
+    help_menu = bar.GetMenu(bar.FindMenu("Pomoć"))
+    labels = [i.GetItemLabelText() for i in help_menu.GetMenuItems() if not i.IsSeparator()]
+    assert labels == ["Proveri ažuriranja…", "O programu…"]
+
+
+def test_about_dialog_shows_author_rights_and_icon(frame, db):
+    from dnevnik import __version__
+    from dnevnik.ui.about import AboutDialog, copyright_text
+
+    dlg = AboutDialog(frame, db)
+    assert dlg.author.GetLabel() == "Autor: Milan Janković"
+    assert dlg.copyright.GetLabel() == "© 2026 Milan Janković. Sva prava zadržana."
+    assert __version__ in dlg.version.GetLabel()
+    bitmap = dlg.icon.GetBitmap()
+    assert bitmap.IsOk() and bitmap.GetWidth() >= 96
+    texts = [w.GetValue() for w in dlg.GetChildren() if isinstance(w, wx.TextCtrl)]
+    assert str(db.path) in texts and any("rezervne-kopije" in t for t in texts)
+    dlg.Destroy()
+    assert copyright_text(date(2028, 1, 1)) == "© 2026–2028 Milan Janković. Sva prava zadržana."
+
+
+def _update_info(version="9.0.0", platform="windows-x86"):
+    import hashlib
+
+    from dnevnik.services import updates as u
+
+    data = b"novi program"
+    name = f"DnevnikBrzePoste-{version}-{platform}.exe"
+    releases = u.parse_releases([{
+        "tag_name": f"v{version}", "body": "Šta je novo", "published_at": "2026-12-07T10:00:00Z",
+        "html_url": f"{u.RELEASE_PAGE_PREFIX}tag/v{version}",
+        "assets": [{"name": name, "size": len(data), "browser_download_url": f"{u.DOWNLOAD_PREFIX}v{version}/{name}",
+                    "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}])
+    return u.check_for_update("0.4.0", fetch=lambda: releases, platform=platform)
+
+
+def test_check_updates_latest_version_message(frame, monkeypatch):
+    from dnevnik.services import updates as u
+    from dnevnik.ui import updates as updates_ui
+
+    messages = []
+    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    monkeypatch.setattr(updates_ui, "check_for_update",
+                        lambda: u.UpdateInfo((9, 9, 9), _update_info().latest, "windows-x86"))
+    frame.on_check_updates()
+    assert "Imate najnoviju verziju" in messages[-1]
+
+    def offline():
+        raise u.UpdateError("Nema veze sa GitHub-om.")
+
+    monkeypatch.setattr(updates_ui, "check_for_update", offline)
+    frame.on_check_updates()
+    assert messages[-1] == "Nema veze sa GitHub-om."
+
+
+def test_update_dialog_without_self_update_opens_release_page(frame, monkeypatch):
+    from dnevnik.ui import updates as updates_ui
+
+    info = _update_info()
+    dlg = updates_ui.UpdateDialog(frame, info, self_update=False)  # npr. macOS ili izvorni kod
+    assert dlg.download_button is None and "9.0.0" in dlg.GetChildren()[0].GetLabel()
+    dlg.Destroy()
+    dlg = updates_ui.UpdateDialog(frame, info, self_update=True)
+    assert dlg.download_button is not None and info.asset.name in dlg.hint.GetLabel()
+    dlg.Destroy()
+
+    pages = []
+    monkeypatch.setattr(updates_ui, "check_for_update", lambda: info)
+    monkeypatch.setattr(updates_ui, "launch_browser", lambda url: pages.append(url) or True)
+    monkeypatch.setattr(updates_ui.UpdateDialog, "ShowModal", lambda self: updates_ui.ID_PAGE)
+    frame.on_check_updates()
+    assert pages == ["https://github.com/cuparac/Dnevnik-brze-poste/releases/tag/v9.0.0"]
+
+
+def test_update_download_then_restart_after_close(app, db, tmp_path, monkeypatch, no_dialogs):
+    from dnevnik.services import updates as u
+    from dnevnik.ui import updates as updates_ui
+
+    info = _update_info()
+    downloaded = tmp_path / info.asset.name
+    calls = []
+
+    def fake_download(asset, folder, progress=None):
+        assert progress(6, 12) and progress(12, 12)  # prozor napretka radi
+        downloaded.write_bytes(b"novi program")
+        return downloaded
+
+    monkeypatch.setattr(updates_ui, "check_for_update", lambda: info)
+    monkeypatch.setattr(updates_ui, "download_asset", fake_download)
+    monkeypatch.setattr(updates_ui.UpdateDialog, "ShowModal", lambda self: updates_ui.ID_DOWNLOAD)
+    monkeypatch.setattr(u, "can_self_update", lambda: True)
+    monkeypatch.setattr(u, "download_dir", lambda: tmp_path)
+
+    f = MainFrame(db)
+    f.popen = lambda command, **kw: calls.append((command, bool(db_closed)))
+    db_closed = []
+    original_close = db.close
+    monkeypatch.setattr(db, "close", lambda: db_closed.append(True) or original_close())
+    f.Show()
+    f.on_check_updates()
+    assert calls == [([str(downloaded)], True)]  # nova verzija se pokreće tek posle zatvaranja baze
+    for _ in range(5):  # wx uklanja zatvoren prozor u sledećem trenutku mirovanja
+        wx.Yield()
+    assert not f  # stara verzija je zatvorena
+    assert list((db.path.parent / "rezervne-kopije").glob("dnevnik_auto_*.sqlite3"))  # automatska kopija
+
+
+def test_update_restart_cancelled_when_close_vetoed(frame, tmp_path, monkeypatch, no_dialogs):
+    calls = []
+    frame.popen = lambda command, **kw: calls.append(command)
+    monkeypatch.setattr(frame, "close_with_backup", lambda: False)  # korisnik odustao od zatvaranja
+    frame.offer_restart(tmp_path / "novi.exe")
+    assert calls == [] and frame.launch_after_close is None and frame.IsShown()

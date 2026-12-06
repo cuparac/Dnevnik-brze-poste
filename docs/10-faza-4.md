@@ -31,12 +31,61 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   i ARM64 posao u GitHub build-u.
 - **Nije još provereno:** sam ARM64 build — biće proveren prvim GitHub build-om posle slanja.
 
+## 4b (deo) — Meni Pomoć: „O programu“ i ažuriranja (urađeno lokalno, 2026-12-06)
+
+- **Meni Pomoć** (poslednji u traci menija): „Proveri ažuriranja…“ i „O programu…“. Stavka „Korisničko uputstvo“
+  se dodaje kad uputstvo bude gotovo (pravilo 6 — bez praznih kontrola).
+- **„O programu“** (`ui/about.py`): ikona programa (96 px, iz `resources/icon.png`), naziv, verzija, platforma
+  (npr. „Windows 32-bit (x86)“, „Windows ARM64“, „macOS Apple Silicon“) i da li je zapakovan program, **„Autor:
+  Milan Janković“**, **„© 2026 Milan Janković. Sva prava zadržana.“** (od 2027. godine raspon, npr. 2026–2027),
+  putanja baze i foldera automatskih kopija (može se označiti i kopirati).
+- **Provera ažuriranja** (`services/updates.py`, `ui/updates.py`), samo na klik:
+  - pita javni GitHub API izdanja ovog projekta; šalje se samo `User-Agent: DnevnikBrzePoste/<verzija>`; uzimaju
+    se objavljena izdanja (i razvojna v0), bez nacrta i bez oznaka koje nisu verzija;
+  - poruke na srpskom kad nema mreže ili GitHub ograniči broj provera (60 na sat po mreži, bez ključa);
+  - ako nema novije: „Imate najnoviju verziju programa“; ako ima: prozor sa verzijom, datumom i opisom izmena;
+  - fajl za platformu se bira po nazivu `DnevnikBrzePoste-<verzija>-<platforma>.exe/.zip` (ne fajl dijagnostike);
+    prihvataju se samo adrese `https://github.com/cuparac/Dnevnik-brze-poste/releases/download/…`.
+- **Preuzmi i pokreni** (samo zapakovan Windows program; macOS i izvorni kod dobijaju „Otvori stranicu izdanja“):
+  - preuzimanje uz prozor napretka koji se može prekinuti, u `.part` fajl; provera veličine i **SHA-256** otiska
+    koji objavljuje GitHub; tek posle uspešne provere fajl dobija pravo ime, inače se briše;
+  - čuva se pored postojećeg programa, a ako tu nema prava upisa — u folder Preuzimanja;
+  - posle potvrde: uobičajeno zatvaranje (automatska kopija, zatvaranje baze), pa tek onda pokretanje novog
+    `.exe` — dve verzije nikad ne rade nad bazom istovremeno; ako korisnik odustane od zatvaranja, nova verzija se
+    ne pokreće; nova verzija sama nadograđuje bazu (migracije);
+  - novi `.exe` se pokreće sa `PYINSTALLER_RESET_ENVIRONMENT=1` (ne nasleđuje raspakovane fajlove starog programa).
+- **HTTPS na macOS-u:** zapakovan program na drugom Mac-u nema sertifikate Python-a sa python.org, pa se učitavaju
+  sistemski korenski sertifikati macOS-a (ugrađeni alat `security`), bez nove biblioteke. Windows koristi svoje
+  sistemske sertifikate. Novi korak dijagnostike „HTTPS sertifikati (provera ažuriranja)“ (bez mreže).
+- **Provereno:** stvarna provera prema GitHub-u (izdanja v0.0.1–v0.3.1 pročitana, izabran tačan `.exe`/zip za svaku
+  platformu; za ARM64 još nema fajla — biće u v0.4.0); stvarno preuzimanje malog fajla iz izdanja v0.3.1 sa proverom
+  SHA-256 i odbijanje pogrešnog otiska; veza samo sa sistemskim sertifikatima macOS-a (API i preuzimanje);
+  lokalni macOS build — dijagnostika prošla i sa uklonjenim Python sertifikatima (151 sistemski sertifikat);
+  izgled oba prozora (snimak ekrana).
+- **Testovi:** +24 (ukupno 202): servis (verzije, platforme, filtriranje izdanja, poruke grešaka, preuzimanje,
+  SHA-256, veličina, prekid, tuđa adresa, folder, pokretanje, sertifikati), dijagnostika, meni Pomoć, „O programu“
+  (autor, prava, ikona, putanje), tok provere, stranica izdanja, preuzimanje → zatvaranje → pokretanje (tek posle
+  zatvaranja baze, uz automatsku kopiju) i odustajanje od zatvaranja.
+- **Nije moguće proveriti dok ne postoji novija objavljena verzija:** stvarno „Preuzmi i pokreni“ na Windows-u.
+  v0.4.0 je prva verzija sa ovom mogućnošću; proverava se kad se objavi sledeća (npr. 0.4.1): v0.4.0 tada treba da
+  ponudi novu verziju, preuzme je i pokrene.
+
 ## Predlog ostalih delova
 
-**4b — Korisničko uputstvo.** Uputstvo na srpskom (latinica): instalacija i pokretanje, firme i kuriri, unos
-pošiljke, statusi, provera statusa kod kurira, finansije (fakture, isplate otkupa), statistika, izveštaji, uvoz,
-rezervne kopije i vraćanje baze, česta pitanja. U programu novi meni **Pomoć**: „Korisničko uputstvo“ (otvara
-uputstvo isporučeno uz program) i „O programu“ (verzija, gde je baza, gde su automatske kopije).
+**4b — Meni Pomoć: O programu, ažuriranja, korisničko uputstvo** (dopuna vlasnika 2026-12-06; „O programu“ i ažuriranja urađeni — odeljak iznad, uputstvo sledi).
+- **„O programu“** (obavezno po zahtevu vlasnika): sličica ikone programa, naziv, verzija i platforma, **autor
+  Milan Janković**, **„© 2026 Milan Janković. Sva prava zadržana.“**, gde je baza i gde su automatske kopije.
+- **Ažuriranja** (zahtev vlasnika): „Proveri ažuriranja…“ — samo na klik korisnika (bez provere u pozadini).
+  Program pita zvanični, javni GitHub API za izdanja ovog projekta (`api.github.com/repos/cuparac/Dnevnik-brze-poste/releases`,
+  bez naloga i ključa; šalje se samo naziv i verzija programa, bez ličnih podataka). Ako postoji novija verzija:
+  prikaz verzije i opisa izmena; na Windows-u „Preuzmi i pokreni“ — preuzima `.exe` za istu platformu (x86, x64
+  ili ARM64), proverava veličinu i SHA-256 otisak koji objavljuje GitHub, čuva ga pored postojećeg programa (ili u
+  folder Preuzimanja), pa posle potvrde zatvara staru verziju (uz automatsku rezervnu kopiju) i pokreće novu.
+  Baza ostaje ista i nova verzija je sama nadograđuje. Stari `.exe` ostaje (može se obrisati). Na macOS-u se otvara
+  stranica izdanja (zip se raspakuje ručno).
+- **Korisničko uputstvo** na srpskom (latinica): instalacija i pokretanje, firme i kuriri, unos pošiljke, statusi,
+  provera statusa kod kurira, finansije, statistika, izveštaji, uvoz, rezervne kopije, ažuriranja, česta pitanja;
+  u meniju Pomoć „Korisničko uputstvo“ (isporučuje se uz program). Stavka se dodaje tek kad je uputstvo gotovo.
 
 **4c — Priprema za GitHub (pravilo 12).** `README.md` (opis, preuzimanje, pokretanje), uputstvo za razvoj i build
 na svim platformama, pregled `.gitignore`, provera da u projektu i Git istoriji nema ličnih ni osetljivih podataka.

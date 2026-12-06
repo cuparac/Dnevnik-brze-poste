@@ -1,0 +1,84 @@
+"""FAZA 4b: prozor „O programu“ (ikona, verzija, autor, prava, gde su podaci)."""
+
+from __future__ import annotations
+
+import sys
+import sysconfig
+from datetime import date
+
+import wx
+
+from dnevnik import APP_NAME, __version__
+from dnevnik.db.session import Database
+from dnevnik.paths import resource_dir
+from dnevnik.services.backup import auto_settings
+
+AUTHOR = "Milan Janković"
+COPYRIGHT_YEAR = 2026
+ICON_SIZE = 96
+
+
+def copyright_text(today: date | None = None) -> str:
+    year = (today or date.today()).year
+    years = str(COPYRIGHT_YEAR) if year <= COPYRIGHT_YEAR else f"{COPYRIGHT_YEAR}–{year}"
+    return f"© {years} {AUTHOR}. Sva prava zadržana."
+
+
+def platform_text() -> str:
+    names = {"win32": "Windows 32-bit (x86)", "win-amd64": "Windows 64-bit (x64)", "win-arm64": "Windows ARM64"}
+    plat = sysconfig.get_platform()
+    if plat in names:
+        return names[plat]
+    if plat.startswith("macosx"):
+        import platform
+
+        return "macOS Apple Silicon" if platform.machine().lower() in ("arm64", "aarch64") else "macOS Intel"
+    return plat
+
+
+def icon_bitmap(size: int) -> wx.Bitmap:
+    image = wx.Image(str(resource_dir() / "resources" / "icon.png"), wx.BITMAP_TYPE_PNG)
+    return wx.Bitmap(image.Scale(size, size, wx.IMAGE_QUALITY_HIGH))
+
+
+class AboutDialog(wx.Dialog):
+    def __init__(self, parent, db: Database):
+        super().__init__(parent, title="O programu")
+        with db.session() as s:
+            backup_folder = auto_settings(s, db.path).folder
+        self.icon = wx.StaticBitmap(self, bitmap=icon_bitmap(self.FromDIP(ICON_SIZE)))
+        name = wx.StaticText(self, label=APP_NAME)
+        name.SetFont(name.GetFont().Bold().Scaled(1.6))
+        mode = "zapakovan program" if getattr(sys, "frozen", False) else "pokrenut iz izvornog koda"
+        self.version = wx.StaticText(self, label=f"Verzija {__version__} — {platform_text()} ({mode})")
+        self.author = wx.StaticText(self, label=f"Autor: {AUTHOR}")
+        self.author.SetFont(self.author.GetFont().Bold())
+        self.copyright = wx.StaticText(self, label=copyright_text())
+
+        details = wx.FlexGridSizer(cols=2, vgap=4, hgap=10)
+        for label, value in (("Baza podataka:", str(db.path)), ("Automatske kopije:", str(backup_folder))):
+            details.Add(wx.StaticText(self, label=label), 0, wx.ALIGN_TOP)
+            text = wx.TextCtrl(self, value=value, style=wx.TE_READONLY | wx.BORDER_NONE,
+                               size=(self.FromDIP(460), -1))
+            text.SetBackgroundColour(self.GetBackgroundColour())
+            details.Add(text, 1, wx.EXPAND)
+        details.AddGrowableCol(1)
+
+        text_col = wx.BoxSizer(wx.VERTICAL)
+        text_col.Add(name, 0, wx.BOTTOM, 4)
+        text_col.Add(self.version, 0, wx.BOTTOM, 12)
+        text_col.Add(self.author, 0, wx.BOTTOM, 4)
+        text_col.Add(self.copyright, 0, wx.BOTTOM, 12)
+        text_col.Add(details, 0, wx.EXPAND)
+
+        top = wx.BoxSizer(wx.HORIZONTAL)
+        top.Add(self.icon, 0, wx.ALIGN_TOP | wx.RIGHT, 16)
+        top.Add(text_col, 1, wx.EXPAND)
+
+        close = wx.Button(self, wx.ID_OK, "Zatvori")
+        close.SetDefault()
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(top, 1, wx.EXPAND | wx.ALL, 16)
+        sizer.Add(close, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 16)
+        self.SetSizerAndFit(sizer)
+        self.CentreOnParent()

@@ -95,3 +95,13 @@ def test_arm64_build_script_matches_other_windows_scripts():
     assert "build\\dist-win-arm64" in text and "packaging\\DnevnikBrzePoste.spec" in text
     workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
     assert "runner: windows-11-arm" in workflow and "arch: arm64" in workflow
+
+
+def test_check_https_certificates(monkeypatch):
+    from dnevnik.services import updates
+
+    monkeypatch.setattr(updates, "certificate_count", lambda: 140)
+    assert diagnostics.check_https_certificates() == "korenskih sertifikata: 140"
+    monkeypatch.setattr(updates, "certificate_count", lambda: 0)
+    with pytest.raises(AssertionError, match="sertifikata"):
+        diagnostics.check_https_certificates()

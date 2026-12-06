@@ -25,7 +25,7 @@ Android i iOS nisu deo projekta.
 
 ## Trenutna faza: FAZA 4 — Završetak (odobrena 2026-12-06; plan u `docs/10-faza-4.md`)
 
-**FAZA 4:** dodata platforma **Windows ARM64** (zahtev vlasnika): `packaging/build_windows_arm64.bat`, posao `windows (arm64)` na GitHub-u (`windows-11-arm`), dijagnostika prepoznaje ARM64; urađeno lokalno (verzija 0.4.0), čeka GitHub build. Predlog ostalih delova: 4b korisničko uputstvo i meni Pomoć, 4c priprema za GitHub, 4d završno testiranje, 4e verzija 1.0.
+**FAZA 4:** dodata platforma **Windows ARM64** (zahtev vlasnika): `packaging/build_windows_arm64.bat`, posao `windows (arm64)` na GitHub-u (`windows-11-arm`), dijagnostika prepoznaje ARM64; urađeno lokalno (verzija 0.4.0), čeka GitHub build. **4b (deo), urađeno lokalno:** meni **Pomoć** — „O programu“ (ikona, verzija, platforma, autor Milan Janković, „© 2026 Milan Janković. Sva prava zadržana.“, putanje baze i kopija) i „Proveri ažuriranja…“ (samo na klik, javni GitHub API izdanja; na Windows-u preuzimanje sa proverom SHA-256 i pokretanje nove verzije posle zatvaranja stare; macOS otvara stranicu izdanja). Ostalo: 4b korisničko uputstvo, 4c priprema za GitHub, 4d završno testiranje, 4e verzija 1.0.
 
 ### FAZA 3
 
@@ -50,7 +50,9 @@ FAZA 1 (detalji: `docs/07-rezultati-faze-1.md`): firme, primaoci sa predlozima, 
 
 Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaza, rezervna kopija baze u izabrani folder, režim `--dijagnostika`.
 
-**Nije urađeno (FAZA 3–4):** provera statusa kod kurira (zvanične integracije), korisničko uputstvo, verzija 1.0.
+FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows ARM64, meni Pomoć (O programu, provera i preuzimanje ažuriranja).
+
+**Nije urađeno (FAZA 4):** korisničko uputstvo, priprema za GitHub (4c), završno testiranje, verzija 1.0.
 
 ## Testovi
 
@@ -61,6 +63,7 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **Vlasnik, v0.3.0 na Windows 10 32-bit (VM):** koraci 1, 2 i 4 prošli; korak 3 — greška „OpenClipboard Failed“ u prozoru provere (broj se kopirao dvaput zaredom). Ispravka 0.3.1 lokalno: jedno kopiranje, ponovni pokušaji, bez prozora sa greškom; `pytest` **176 passed**, lokalni build i dijagnostika prošli. Dijagnostika vlasnika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.3.0.txt`).
 - GitHub Actions, izdanje `v0.3.1` (run 47582974764): 176/176 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 179 MB, x64 272 MB, macOS Intel 322 MB, arm64 348 MB).
 - GitHub Actions, izdanje `v0.3.0` (run 47580313014): 173/173 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 323 MB, arm64 350 MB).
+- FAZA 4b deo (0.4.0, O programu i ažuriranja): `pytest` **202 passed**; stvarna provera prema GitHub API-ju i stvarno preuzimanje fajla iz v0.3.1 sa SHA-256; lokalni macOS build — dijagnostika prošla, i bez Python sertifikata (sistemski sertifikati macOS-a). „Preuzmi i pokreni“ se stvarno proverava tek kad posle v0.4.0 bude objavljena novija verzija.
 - FAZA 4a (0.4.0, ARM64): `pytest` **178 passed**; ARM64 build još nije pokrenut (GitHub).
 - FAZA 3a/3b (0.3.0): `pytest` **173 passed**; lokalni macOS build — dijagnostika zapakovanog programa prošla (492 MB); nadogradnja kopije stvarne baze sa 50.000 zapisa 0006 → 0007: 0,01 s, integritet u redu.
 - Ispravka 0.2.1: `pytest` **162 passed**; lokalni macOS build bez numpy-ja, dijagnostika zapakovanog programa prošla (492 MB).
@@ -86,8 +89,9 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 
 ## Sledeći koraci
 
-1. Uz odobrenje vlasnika: push i tag `v0.4.0` — prvi ARM64 build na GitHub-u (provera da ARM64 build, testovi i dijagnostika prolaze).
-2. Vlasnik: potvrda predloga 4b–4e (`docs/10-faza-4.md`); zatim 4b korisničko uputstvo i meni Pomoć.
+1. Uz odobrenje vlasnika: push i tag `v0.4.0` — prvi ARM64 build na GitHub-u (ARM64 build, testovi, dijagnostika) i prva verzija sa menijem Pomoć.
+2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
+3. 4b korisničko uputstvo (i stavka „Korisničko uputstvo“ u meniju Pomoć), zatim 4c–4e.
 
 ## Kako nastaviti u novoj sesiji
 
@@ -123,3 +127,4 @@ Sve iz FAZE 1 i FAZE 2 iznad, plus iz FAZE 0: PDF i Excel izvoz trenutnog prikaz
 - **2026-12-06 (22):** Vlasnik odobrio slanje: `v0.3.1` poslata i tagovana; GitHub build 176/176 na sve 4 platforme, dijagnostika x86 179 MB. Čeka se ponovljena provera koraka 3.
 - **2026-12-06 (23):** Vlasnik potvrdio da na v0.3.1 sve radi (korak 3 bez greške) — **FAZA 3 završena** (3a, 3b; bez API-ja). FAZA 4 čeka odobrenje.
 - **2026-12-06 (24):** Vlasnik odobrio FAZU 4 i tražio Windows ARM64. Provereni ARM64 paketi svih biblioteka; ARM64 build skripta, GitHub posao, dijagnostika; 2 testa, 178 prolaze. Plan FAZE 4 (`docs/10-faza-4.md`). Verzija 0.4.0, lokalni commit; čeka se odobrenje za push.
+- **2026-12-06 (25):** Vlasnik tražio ažuriranja u 4b i prozor „O programu“ (autor Milan Janković, „Sva prava zadržana“, ikona). Urađeno: meni Pomoć, „O programu“, provera ažuriranja preko javnog GitHub API-ja (samo na klik), preuzimanje sa SHA-256 i pokretanje nove verzije posle zatvaranja stare (Windows), sistemski sertifikati na macOS-u, korak dijagnostike; 24 testa, 202 prolaze; stvarna provera i preuzimanje prema GitHub-u. Lokalni commit; čeka se odobrenje za push.

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import subprocess
 from datetime import date
 from pathlib import Path
 
 import wx
 import wx.grid as gridlib
 
-from dnevnik import APP_NAME
+from dnevnik import APP_NAME, __version__
 from dnevnik.dates import DateError, format_date
 from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PickupStatus, PostagePayer
 from dnevnik.db.session import Database
@@ -47,6 +48,9 @@ from dnevnik.ui.backup import BackupDialog
 from dnevnik.ui.data_io import ColumnsDialog, ImportDialog
 from dnevnik.ui.deleted import DeletedShipmentsDialog
 from dnevnik.ui import status_check as status_check_ui
+from dnevnik.ui import updates as updates_ui
+from dnevnik.ui.about import AboutDialog
+from dnevnik.services import updates as updates_service
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
@@ -280,7 +284,12 @@ class MainFrame(wx.Frame):
         bar.Append(m_ship, "Pošiljke")
         bar.Append(m_fin, "Finansije")
         bar.Append(m_reg, "Šifarnici")
+        m_help = wx.Menu()
+        self._menu(m_help, "Proveri ažuriranja…", lambda e: self.on_check_updates())
+        m_help.AppendSeparator()
+        self._menu(m_help, "O programu…", lambda e: self.on_about())
         bar.Append(m_rep, "Izveštaji")
+        bar.Append(m_help, "Pomoć")
         self.SetMenuBar(bar)
 
     def _menu(self, menu: wx.Menu, label: str, handler) -> wx.MenuItem:
@@ -961,6 +970,60 @@ class MainFrame(wx.Frame):
     def _on_close(self, event: wx.CloseEvent) -> None:
         if event.CanVeto() and not self.close_with_backup():
             event.Veto()
+            self.launch_after_close = None
             return
         self.db.close()
+        if self.launch_after_close is not None:
+            self._launch_new_version(self.launch_after_close)
         event.Skip()
+
+    # --- Pomoć: O programu i ažuriranja -----------------------------------------
+    launch_after_close: Path | None = None
+    popen = staticmethod(subprocess.Popen)  # zamenjivo u testovima
+
+    def on_about(self) -> None:
+        with AboutDialog(self, self.db) as dlg:
+            dlg.ShowModal()
+
+    def on_check_updates(self) -> None:
+        """Samo na klik korisnika: pita GitHub za novu verziju i nudi preuzimanje."""
+        info = updates_ui.run_check(self)
+        if info is None:
+            return
+        if not info.available:
+            latest = f" (poslednja objavljena: {info.latest.version_text})" if info.latest else ""
+            wx.MessageBox(f"Imate najnoviju verziju programa: {__version__}{latest}.", "Provera ažuriranja",
+                          wx.OK | wx.ICON_INFORMATION, self)
+            return
+        self_update = updates_service.can_self_update()
+        with updates_ui.UpdateDialog(self, info, self_update) as dlg:
+            choice = dlg.ShowModal()
+        if choice == updates_ui.ID_PAGE:
+            updates_ui.open_release_page(self, info)
+        elif choice == updates_ui.ID_DOWNLOAD and info.asset is not None:
+            path = updates_ui.download_with_progress(self, info.asset, updates_service.download_dir())
+            if path is not None:
+                self.offer_restart(path)
+
+    def offer_restart(self, path: Path) -> bool:
+        if not confirm(self, f"Nova verzija je preuzeta i proverena:\n{path}\n\n"
+                             "Zatvoriti ovu verziju i pokrenuti novu? Pre zatvaranja se pravi automatska "
+                             "rezervna kopija (ako je uključena). Stari program ostaje u folderu i možete ga obrisati.",
+                       "Nova verzija"):
+            wx.MessageBox(f"Novu verziju možete pokrenuti kasnije:\n{path}", "Nova verzija",
+                          wx.OK | wx.ICON_INFORMATION, self)
+            return False
+        self.launch_after_close = path
+        self.Close()
+        return True
+
+    def _launch_new_version(self, path: Path) -> bool:
+        """Posle zatvaranja baze — dve verzije programa nikad ne rade nad bazom u isto vreme."""
+        command, kwargs = updates_service.launch_command(path)
+        try:
+            self.popen(command, **kwargs)
+            return True
+        except OSError as err:
+            wx.MessageBox(f"Nova verzija nije mogla da se pokrene:\n{path}\n{err}\n\nPokrenite je ručno.",
+                          "Nova verzija", wx.OK | wx.ICON_WARNING, self)
+            return False

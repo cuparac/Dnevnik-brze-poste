@@ -105,6 +105,16 @@ def check_no_numpy() -> str:
     return "numpy nije u paketu"
 
 
+def check_https_certificates() -> str:
+    """Provera ažuriranja ide preko HTTPS-a: program mora imati korenske sertifikate (bez mreže)."""
+    from dnevnik.services.updates import certificate_count
+
+    count = certificate_count()
+    if count == 0:
+        raise AssertionError("nema korenskih sertifikata — „Proveri ažuriranja“ ne bi mogao da se poveže")
+    return f"korenskih sertifikata: {count}"
+
+
 def _system_info(report: Report) -> None:
     from dnevnik import __version__
 
@@ -215,6 +225,7 @@ def run_diagnostics(folder: Path) -> int:
         return _gui_check(state["db"], folder)
 
     report.step("Paket bez numpy (stariji procesori)", check_no_numpy)
+    report.step("HTTPS sertifikati (provera ažuriranja)", check_https_certificates)
     report.step("Kreiranje SQLite baze i migracija", open_db)
     if "db" in state:
         report.step("Upis test zapisa (opterećenje)", seed)

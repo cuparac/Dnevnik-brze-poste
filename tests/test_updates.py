@@ -1,0 +1,223 @@
+"""FAZA 4b: provera i preuzimanje novih verzija (bez mreže — odgovori GitHub-a su lažirani)."""
+
+import hashlib
+import io
+import json
+import os
+import sys
+import urllib.error
+
+import pytest
+
+from dnevnik import __version__
+from dnevnik.services import updates as u
+
+DL = u.DOWNLOAD_PREFIX
+
+
+def _asset(name, data=b"x" * 10, digest=True, url=None):
+    return {"name": name, "size": len(data), "browser_download_url": url or f"{DL}v0.9.0/{name}",
+            "digest": f"sha256:{hashlib.sha256(data).hexdigest()}" if digest else None}
+
+
+def _release(tag, assets=(), draft=False, prerelease=True, body="Izmene"):
+    return {"tag_name": tag, "draft": draft, "prerelease": prerelease, "body": body,
+            "html_url": f"{u.RELEASE_PAGE_PREFIX}tag/{tag}", "published_at": "2026-12-07T10:00:00Z",
+            "assets": list(assets)}
+
+
+class FakeResponse(io.BytesIO):
+    pass
+
+
+def opener_for(payload: bytes, seen=None):
+    def opener(request, timeout):
+        if seen is not None:
+            seen.append((request.full_url, dict(request.header_items()), timeout))
+        return FakeResponse(payload)
+    return opener
+
+
+def test_parse_version():
+    assert u.parse_version("v0.4.0") == (0, 4, 0)
+    assert u.parse_version("1.10.2") == (1, 10, 2)
+    assert u.parse_version("v1.0") is None and u.parse_version("nightly") is None
+    assert u.parse_version(__version__) is not None
+
+
+def test_platform_key():
+    assert u.platform_key("win32") == "windows-x86"
+    assert u.platform_key("win-amd64") == "windows-x64"
+    assert u.platform_key("win-arm64") == "windows-arm64"
+    assert u.platform_key("macosx-11.0-arm64", "arm64") == "macos-arm64"
+    assert u.platform_key("macosx-10.13-x86_64", "x86_64") == "macos-x64"
+    assert u.platform_key("linux-x86_64") is None
+
+
+def test_parse_releases_filters_and_sorts():
+    data = [
+        _release("v0.3.1"),
+        _release("v0.10.0", draft=True),  # nacrt se ne nudi
+        _release("nightly"),  # neispravna oznaka
+        _release("v0.4.0", assets=[
+            _asset("DnevnikBrzePoste-0.4.0-windows-x86.exe"),
+            _asset("dijagnostika-windows-x86.txt"),
+            _asset("DnevnikBrzePoste-0.4.0-windows-x64.exe", url="https://evil.example/x.exe"),  # tuđa adresa
+            _asset("DnevnikBrzePoste-0.4.0-macos-arm64.zip", digest=False),
+        ]),
+    ]
+    releases = u.parse_releases(data)
+    assert [r.tag for r in releases] == ["v0.4.0", "v0.3.1"]
+    latest = releases[0]
+    assert [a.name for a in latest.assets] == ["DnevnikBrzePoste-0.4.0-windows-x86.exe",
+                                               "dijagnostika-windows-x86.txt",
+                                               "DnevnikBrzePoste-0.4.0-macos-arm64.zip"]
+    assert latest.asset_for("windows-x86").name.endswith("windows-x86.exe")  # ne fajl dijagnostike
+    assert latest.asset_for("windows-x64") is None
+    assert latest.asset_for("windows-arm64") is None
+    assert latest.asset_for("macos-arm64").sha256 is None
+    assert latest.version_text == "0.4.0" and latest.published == "2026-12-07"
+
+
+def test_parse_releases_rejects_unexpected_answer():
+    with pytest.raises(u.UpdateError):
+        u.parse_releases({"message": "Not Found"})
+
+
+def test_check_for_update():
+    releases = u.parse_releases([_release("v0.5.0", [_asset("DnevnikBrzePoste-0.5.0-windows-x86.exe")])])
+    info = u.check_for_update("0.4.0", fetch=lambda: releases, platform="windows-x86")
+    assert info.available and info.asset.name == "DnevnikBrzePoste-0.5.0-windows-x86.exe"
+    assert not u.check_for_update("0.5.0", fetch=lambda: releases, platform="windows-x86").available
+    assert not u.check_for_update("0.6.0", fetch=lambda: releases, platform="windows-x86").available
+    empty = u.check_for_update("0.4.0", fetch=lambda: [], platform="windows-x86")
+    assert not empty.available and empty.latest is None
+
+
+def test_fetch_sends_only_program_name_and_version():
+    seen = []
+    payload = json.dumps([_release("v0.4.0")]).encode()
+    releases = u.fetch_releases(opener=opener_for(payload, seen))
+    assert releases[0].tag == "v0.4.0"
+    url, headers, timeout = seen[0]
+    assert url == u.API_URL and timeout == u.TIMEOUT
+    assert headers["User-agent"] == f"DnevnikBrzePoste/{__version__}"
+
+
+def test_fetch_errors_have_serbian_messages():
+    def offline(request, timeout):
+        raise urllib.error.URLError("nema mreže")
+
+    def limited(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 403, "rate limit", None, None)
+
+    with pytest.raises(u.UpdateError, match="Nema veze sa GitHub-om"):
+        u.fetch_releases(opener=offline)
+    with pytest.raises(u.UpdateError, match="ograničio broj provera"):
+        u.fetch_releases(opener=limited)
+    with pytest.raises(u.UpdateError, match="neočekivan odgovor"):
+        u.fetch_releases(opener=opener_for(b"<html>"))
+
+
+def _parsed_asset(data, **kw):
+    a = _asset("DnevnikBrzePoste-0.9.0-windows-x86.exe", data, **kw)
+    return u.Asset(a["name"], a["browser_download_url"], a["size"], hashlib.sha256(data).hexdigest())
+
+
+def test_download_checks_sha256_and_reports_progress(tmp_path):
+    data = os.urandom(200_000)
+    asset = _parsed_asset(data)
+    steps = []
+    path = u.download_asset(asset, tmp_path, progress=lambda d, t: steps.append((d, t)) or True,
+                            opener=opener_for(data))
+    assert path == tmp_path / asset.name and path.read_bytes() == data
+    assert steps[-1] == (len(data), len(data)) and len(steps) > 1
+    assert list(tmp_path.iterdir()) == [path]  # bez zaostalog .part fajla
+
+
+def test_download_rejects_wrong_sha256(tmp_path):
+    data = b"pravi program"
+    asset = _parsed_asset(data)
+    with pytest.raises(u.UpdateError, match="SHA-256"):
+        u.download_asset(asset, tmp_path, opener=opener_for(b"lazni progr"[: len(data)].ljust(len(data), b"!")))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_download_rejects_wrong_size_and_cancel(tmp_path):
+    data = b"a" * 1000
+    asset = _parsed_asset(data)
+    with pytest.raises(u.UpdateError, match="do kraja"):
+        u.download_asset(asset, tmp_path, opener=opener_for(data[:500]))
+    with pytest.raises(u.UpdateError, match="veći"):
+        u.download_asset(asset, tmp_path, opener=opener_for(data + b"b"))
+    with pytest.raises(u.UpdateError, match="prekinuto"):
+        u.download_asset(asset, tmp_path, progress=lambda d, t: False, opener=opener_for(data))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_download_only_from_project_releases(tmp_path):
+    asset = u.Asset("x.exe", "https://evil.example/x.exe", 1, None)
+    with pytest.raises(u.UpdateError, match="nije sa stranice izdanja"):
+        u.download_asset(asset, tmp_path, opener=opener_for(b"x"))
+
+
+def test_download_network_error(tmp_path):
+    def broken(request, timeout):
+        raise ConnectionResetError("prekid")
+
+    with pytest.raises(u.UpdateError, match="Nema veze"):
+        u.download_asset(_parsed_asset(b"abc"), tmp_path, opener=broken)
+
+
+def test_can_self_update():
+    assert u.can_self_update("win32", frozen=True)
+    assert u.can_self_update("win-arm64", frozen=True)
+    assert not u.can_self_update("win32", frozen=False)  # pokrenut iz izvornog koda
+    assert not u.can_self_update("macosx-11.0-arm64", frozen=True)  # .app u zip-u: ručno
+
+
+def test_download_dir_next_to_program_or_downloads(tmp_path, monkeypatch):
+    exe = tmp_path / "program" / "DnevnikBrzePoste.exe"
+    exe.parent.mkdir()
+    assert u.download_dir(exe) == exe.parent
+    assert list(exe.parent.iterdir()) == []  # proba upisa ne ostavlja fajl
+    home = tmp_path / "home"
+    (home / "Downloads").mkdir(parents=True)
+    monkeypatch.setattr(u.Path, "home", lambda: home)
+    assert u.download_dir(tmp_path / "nema-foldera" / "x.exe") == home / "Downloads"
+
+
+def test_launch_command_resets_pyinstaller_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("_PYI_APPLICATION_HOME_DIR", "C:/Temp/_MEI123")
+    exe = tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe"
+    command, kwargs = u.launch_command(exe)
+    assert command == [str(exe)] and kwargs["cwd"] == str(tmp_path)
+    assert kwargs["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert "_PYI_APPLICATION_HOME_DIR" not in kwargs["env"]
+    assert ("creationflags" in kwargs) == (sys.platform == "win32")
+
+
+def test_ssl_context_loads_macos_roots_when_python_has_none(monkeypatch):
+    import ssl
+
+    class EmptyContext:
+        loaded = None
+
+        def get_ca_certs(self):
+            return [1] if self.loaded else []
+
+        def load_verify_locations(self, cadata=None):
+            self.loaded = cadata
+
+    ctx = EmptyContext()
+    monkeypatch.setattr(u, "_ssl_context", None)
+    monkeypatch.setattr(ssl, "create_default_context", lambda: ctx)
+    monkeypatch.setattr(u.sys, "platform", "darwin")
+    monkeypatch.setattr(u, "_macos_root_certificates", lambda: "-----BEGIN CERTIFICATE-----")
+    assert u.ssl_context() is ctx and ctx.loaded.startswith("-----BEGIN")
+    assert u.certificate_count() == 1
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="samo macOS")
+def test_macos_root_certificates_available():
+    assert u._macos_root_certificates().count("BEGIN CERTIFICATE") > 50
