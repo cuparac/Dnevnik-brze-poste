@@ -190,8 +190,19 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   brisanje uz čekanje da se stara zatvori, odbijanje nebezbednih putanja, odustajanje posle isteka pokušaja,
   stara ostaje kad je nova u drugom folderu, argument pri pokretanju.
 
-**Otvoreno pitanje vlasnika (2026-12-06): kućice (checkbox) za označavanje pošiljaka** — predlog u izveštaju,
-čeka se odluka.
+**Kućice za označavanje pošiljaka (vlasnik odobrio predlog 2026-12-06; 0.4.3, lokalno):**
+- Novi meni **Prikaz → Kućice za označavanje** (stavka sa kvačicom, podrazumevano isključeno, izbor se pamti u
+  podešavanju `kucice_za_oznacavanje`).
+- Kolona „Sve“ sa kućicama, uvek prva (ispred „Rb.“, i posle prevlačenja drugih kolona i „Podrazumevanog
+  redosleda“). U spisku kolona je na kraju, pa se indeksi i sačuvani redosled/sakrivene kolone ne menjaju; ne
+  ulazi u sačuvani redosled, sakrivene kolone ni izvoz.
+- Kućica prikazuje da li je red označen (bez posebnog stanja) — štikliranje *je* označavanje, pa sve postojeće
+  radnje rade isto. Klik na kućicu menja samo taj red (ostali ostaju), razmak menja red sa kursorom, klik na naslov
+  „Sve“ označava sve u prikazu ili poništava sve. Bez uključenih kućica razmak radi kao ranije.
+- Provereno: pravi događaj klika na ćeliju u tabeli (macOS, snimak ekrana), 5 testova (ukupno 226): meni,
+  podrazumevano, pamćenje, klik bez gubitka drugih oznaka, razmak, „Sve“/poništi, radnja nad štikliranim, kolona
+  uvek prva i van sačuvanih podešavanja. Dva postojeća testa prevlačenja prilagođena (mesto 0 je kolona sa
+  kućicama, skrivena). Na Windows-u se proverava posle objave.
 
 **Sledeća ispravka (zahtev vlasnika 2026-12-06): pamćenje širine kolona** u glavnoj tabeli (kao što se već pamte
 redosled i vidljivost kolona), uključujući vraćanje na podrazumevane širine.

@@ -21,6 +21,12 @@ class Column:
     value: Callable[[int, ShipmentRow], str]
     right: bool = False
     check: bool = False  # kolona sa kvačicom (klik menja status)
+    select: bool = False  # kućica za označavanje reda (Prikaz → Kućice za označavanje)
+
+    @property
+    def ident(self) -> str:
+        """Ključ kolone u podešavanjima (redosled) i izvozu."""
+        return "oznaka" if self.select else (self.key or "rb")
 
 
 COLUMNS: list[Column] = [
@@ -46,9 +52,12 @@ COLUMNS: list[Column] = [
            lambda i, r: InvoiceStatus(r.invoice_status).label if r.invoice_status else ""),
     Column("cod_status", "Isplata otkupa", 130, lambda i, r: CodStatus(r.cod_status).label if r.cod_status else ""),
     Column("note", "Napomena", 150, lambda i, r: r.note or ""),
+    # Na kraju spiska (indeksi ostalih kolona i sačuvana podešavanja se ne menjaju), a u prikazu uvek prva.
+    Column("", "Sve", 40, lambda i, r: "", select=True),
 ]
 
 PICKED_UP_COL = next(i for i, c in enumerate(COLUMNS) if c.check)
+SELECT_COL = next(i for i, c in enumerate(COLUMNS) if c.select)
 
 
 class ShipmentTable(gridlib.GridTableBase):
@@ -69,9 +78,13 @@ class ShipmentTable(gridlib.GridTableBase):
         return False
 
     def GetTypeName(self, row, col):
-        return gridlib.GRID_VALUE_BOOL if COLUMNS[col].check else gridlib.GRID_VALUE_STRING
+        column = COLUMNS[col]
+        return gridlib.GRID_VALUE_BOOL if column.check or column.select else gridlib.GRID_VALUE_STRING
 
     def GetValue(self, row, col):
+        if COLUMNS[col].select:  # kućica prikazuje da li je red označen
+            grid = self.GetView()
+            return "1" if grid is not None and 0 <= row < len(self.rows) and grid.IsInSelection(row, 0) else ""
         if 0 <= row < len(self.rows):
             return COLUMNS[col].value(row, self.rows[row])
         return ""
@@ -115,7 +128,7 @@ def create_shipment_grid(parent: wx.Window) -> tuple[gridlib.Grid, ShipmentTable
             attr = gridlib.GridCellAttr()
             attr.SetAlignment(wx.ALIGN_RIGHT, wx.ALIGN_CENTRE)
             grid.SetColAttr(idx, attr)
-        elif col.check:
+        elif col.check or col.select:
             attr = gridlib.GridCellAttr()
             attr.SetRenderer(gridlib.GridCellBoolRenderer())
             attr.SetAlignment(wx.ALIGN_CENTRE, wx.ALIGN_CENTRE)

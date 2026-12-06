@@ -103,8 +103,8 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 2a. Od sledećeg izdanja u release idu samo programi (urađeno lokalno u `build.yml`). Za v1: instalacije za Windows (4e, alat uz odobrenje vlasnika).
 3. ✅ `v0.4.2` objavljena; vlasnik potvrdio prelaz 0.4.1 → 0.4.2, F1/uputstvo i tamni izgled.
-3b. Lokalno 0.4.3 (nije poslato): prozor napretka stalne širine, nova verzija briše staru. Čeka se odobrenje za push; stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
-3a. Sledeća ispravka: pamćenje širine kolona. Otvoreno pitanje: kućice za označavanje pošiljaka (predlog dat vlasniku). Digitalni potpis: za sada ne.
+3b. Lokalno 0.4.3 (nije poslato): prozor napretka stalne širine, nova verzija briše staru, kućice za označavanje (Prikaz). Čeka se odobrenje za push; stvarna provera brisanja tek na prelazu 0.4.3 → sledeća.
+3a. Sledeća ispravka: pamćenje širine kolona. Digitalni potpis: za sada ne.
 4. 4c: moderan README i uklanjanje internih fajlova iz javnog repozitorijuma (ostaju lokalno; spisak u `docs/10-faza-4.md`, potvrda vlasnika), zatim 4d, 4e.
 
 ## Kako nastaviti u novoj sesiji
@@ -151,3 +151,4 @@ FAZA 4: i korisničko uputstvo (F1), svetli/tamni izgled (Datoteka → Izgled; W
 - **2026-12-06 (32):** Vlasnik odobrio slanje: `v0.4.2` poslata i tagovana; GitHub build prošao na svih 5 platformi, izdanje sadrži samo programe. Dopuna za 4c: interni fajlovi da se sklone sa GitHub-a — zapisan predlog (ostaju lokalno; istorija ostaje bez force push-a).
 - **2026-12-06 (33):** Zapisano za sledeće: pamćenje širine kolona; digitalni potpis — mogućnosti (Microsoft Store/MSIX, OV sertifikat; Azure Artifact Signing nedostupan za Srbiju) u `docs/10-faza-4.md`, čeka se odluka vlasnika.
 - **2026-12-06 (34):** Vlasnik potvrdio v0.4.2 (ažuriranje, uputstvo, tamni izgled); potpis — za sada bez sertifikata (poznato ograničenje). Urađeno 0.4.3: sopstveni prozor napretka stalne širine, nova verzija briše staru (`--obrisi-staru`, čeka da se stara zatvori); 8 testova (221 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push.
+- **2026-12-06 (35):** Vlasnik odobrio kućice. Urađeno: Prikaz → Kućice za označavanje (podrazumevano isključeno, pamti se), kolona „Sve“ uvek prva, klik/razmak menja jedan red, naslov „Sve“ sve/ništa, štikliranje = označavanje; 5 testova (226 prolaze); uputstvo dopunjeno. Lokalni commit; čeka se odobrenje za push 0.4.3.

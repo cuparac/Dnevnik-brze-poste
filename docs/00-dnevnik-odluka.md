@@ -23,6 +23,7 @@
 | 2026-12-05 | Automatska rezervna kopija pri zatvaranju programa je podrazumevano uključena (folder `rezervne-kopije` pored baze, poslednjih 7); menja se u prozoru „Rezervne kopije“ | Zaštita podataka; bez servisa u pozadini |
 | 2026-12-05 | Ikona programa iz slike vlasnika (`packaging/icons/izvor-ikone.png`) | Vlasnik |
 | 2026-12-05 | City Express: posle početka 688001/688002/688005 dolazi **8 cifara** (potvrda pravila koje je već bilo u programu) | Vlasnik |
+| 2026-12-06 | Kućice za označavanje kao opcija: Prikaz → Kućice za označavanje (podrazumevano isključeno), štikliranje = označavanje reda | Vlasnik odobrio predlog; `docs/10-faza-4.md` |
 | 2026-12-06 | Digitalni potpis: za sada bez sertifikata, ostaje u poznatim ograničenjima (proveriti kasnije). Ažuriranje: nova verzija briše staru; prozor napretka stalne širine (0.4.3) | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | Sledeće: pamćenje širine kolona; digitalni potpis — mogućnosti zapisane, odluka vlasnika (trošak/nalog) | Vlasnik; `docs/10-faza-4.md` |
 | 2026-12-06 | 4c: interni fajlovi (AGENTS.md, PROJECT_STATUS.md, docs/) se uklanjaju iz javnog repozitorijuma i ostaju lokalno; spisak potvrđuje vlasnik | Vlasnik (predlog); `docs/10-faza-4.md` |

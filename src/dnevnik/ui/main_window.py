@@ -55,13 +55,14 @@ from dnevnik.ui.about import AboutDialog, open_manual
 from dnevnik.services import updates as updates_service
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
-from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, create_shipment_grid
+from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, SELECT_COL, create_shipment_grid
 from dnevnik.ui.widgets import DateField, fit_to_screen, set_app_icon
 
 HEADER_BG = wx.Colour(31, 58, 95)  # tamnoplava poslovna boja
 ALL_COMPANIES = "Sve firme"
 ALL_YEARS = "Sve godine"
 CUSTOM_VIEW = "Prilagođen pregled"
+CHECKBOX_SETTING = "kucice_za_oznacavanje"  # Prikaz → Kućice za označavanje ("1" = uključeno)
 
 PICKUP_CHOICES = [("Svi", None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
 DELIVERY_CHOICES = [("Sve", None), ("Nisu isporučene", NOT_DELIVERED)] + [(s.label, s.value) for s in DeliveryStatus]
@@ -291,10 +292,14 @@ class MainFrame(wx.Frame):
         m_rep.AppendSeparator()
         self._menu(m_rep, "Izvoz primalaca u Excel…", self.on_export_recipients)
         self._menu(m_rep, "Šablon za uvoz pošiljaka…", self.on_import_template)
+        m_view = wx.Menu()
+        self.checkbox_item = m_view.AppendCheckItem(wx.ID_ANY, "Kućice za označavanje")
+        self.Bind(wx.EVT_MENU, lambda e: self.set_checkboxes(e.IsChecked()), self.checkbox_item)
         bar.Append(m_file, "Datoteka")
         bar.Append(m_ship, "Pošiljke")
         bar.Append(m_fin, "Finansije")
         bar.Append(m_reg, "Šifarnici")
+        bar.Append(m_view, "Prikaz")
         m_help = wx.Menu()
         self._menu(m_help, "Korisničko uputstvo\tF1", lambda e: self.on_manual())
         m_help.AppendSeparator()
@@ -340,42 +345,93 @@ class MainFrame(wx.Frame):
             active = get_setting(s, "active_company")
             hidden = get_setting(s, "hidden_columns", "")
             order = get_setting(s, "column_order", "")
+            checkboxes = get_setting(s, CHECKBOX_SETTING, "") == "1"
         self.apply_column_order((order or "").split("|"))
+        self.set_checkboxes(checkboxes, save=False)
         if active and active.isdigit() and int(active) in self.company_ids:
             self.company_choice.SetSelection(self.company_ids.index(int(active)))
         for label in filter(None, (hidden or "").split("|")):
-            idx = next((i for i, c in enumerate(COLUMNS) if c.label == label), None)
+            idx = next((i for i, c in enumerate(COLUMNS) if c.label == label and not c.select), None)
             if idx is not None:
                 self.grid.HideCol(idx)
 
     @staticmethod
     def _col_key(idx: int) -> str:
-        return COLUMNS[idx].key or "rb"
+        return COLUMNS[idx].ident
 
     def column_order(self) -> list[str]:
-        """Ključevi kolona redom kojim su prikazane u tabeli (posle prevlačenja zaglavlja)."""
-        return [self._col_key(self.grid.GetColAt(pos)) for pos in range(len(COLUMNS))]
+        """Ključevi kolona redom kojim su prikazane u tabeli (posle prevlačenja zaglavlja), bez kućica."""
+        return [self._col_key(idx) for idx in (self.grid.GetColAt(pos) for pos in range(len(COLUMNS)))
+                if idx != SELECT_COL]
+
+    def _pin_checkbox_column(self) -> None:
+        """Kolona sa kućicama je uvek prva (ispred rednog broja), i posle prevlačenja drugih kolona."""
+        order = [self.grid.GetColAt(pos) for pos in range(len(COLUMNS))]
+        if order[0] != SELECT_COL:
+            order.remove(SELECT_COL)
+            self.grid.SetColumnsOrder([SELECT_COL] + order)
+            self.grid.Refresh()
 
     def apply_column_order(self, keys: list[str]) -> None:
         """Vraća sačuvani redosled; nepoznati ključevi se preskaču, kolone kojih nema u zapisu idu na kraj."""
-        by_key = {self._col_key(i): i for i in range(len(COLUMNS))}
+        by_key = {self._col_key(i): i for i in range(len(COLUMNS)) if i != SELECT_COL}
         order = list(dict.fromkeys(by_key[k] for k in keys if k in by_key))
         if not order:
             self.grid.ResetColPos()
+            self._pin_checkbox_column()
             return
-        order += [i for i in range(len(COLUMNS)) if i not in order]
-        self.grid.SetColumnsOrder(order)
+        order += [i for i in range(len(COLUMNS)) if i not in order and i != SELECT_COL]
+        self.grid.SetColumnsOrder([SELECT_COL] + order)
         self.grid.Refresh()
 
     def save_column_order(self) -> None:
+        self._pin_checkbox_column()
         order = self.column_order()
-        default = [self._col_key(i) for i in range(len(COLUMNS))]
+        default = [self._col_key(i) for i in range(len(COLUMNS)) if i != SELECT_COL]
         self._save_setting("column_order", "" if order == default else "|".join(order))
 
     def reset_column_order(self) -> None:
         self.grid.ResetColPos()
+        self._pin_checkbox_column()
         self.grid.Refresh()
         self._save_setting("column_order", "")
+
+    # --- kućice za označavanje (Prikaz → Kućice za označavanje) ------------------
+    def checkboxes_shown(self) -> bool:
+        return self.grid.IsColShown(SELECT_COL)
+
+    def set_checkboxes(self, shown: bool, save: bool = True) -> None:
+        """Kućice ispred rednog broja; štikliranje je isto što i označavanje reda, pa sve radnje rade kao ranije."""
+        if shown:
+            self.grid.ShowCol(SELECT_COL)
+        else:
+            self.grid.HideCol(SELECT_COL)
+        self.checkbox_item.Check(shown)
+        if save:
+            self._save_setting(CHECKBOX_SETTING, "1" if shown else "")
+
+    def toggle_row_mark(self, row: int) -> None:
+        """Klik na kućicu (ili razmak): menja oznaku samo tog reda, ostali označeni ostaju."""
+        if not 0 <= row < len(self.table.rows):
+            return
+        if row in self.selected_rows():
+            keep = [r for r in self.selected_rows() if r != row]
+            self.grid.ClearSelection()
+            for r in keep:
+                self.grid.SelectRow(r, addToSelected=True)
+        else:
+            self.grid.SelectRow(row, addToSelected=True)
+        self.grid.SetGridCursor(row, self.grid.GetGridCursorCol() if self.grid.GetGridCursorCol() >= 0 else 0)
+        self.grid.ForceRefresh()
+
+    def toggle_all_marks(self) -> None:
+        """Klik na zaglavlje kolone sa kućicama: označi sve vidljive pošiljke, ili poništi ako su sve označene."""
+        count = len(self.table.rows)
+        if count and len(self.selected_rows()) == count:
+            self.grid.ClearSelection()
+        elif count:
+            self.grid.SelectAll()
+        self.grid.ForceRefresh()
 
     def _save_setting(self, key: str, value: str) -> None:
         with self.db.session() as s:
@@ -800,7 +856,9 @@ class MainFrame(wx.Frame):
 
     def _finish_label_click(self) -> None:
         col, self._pressed_col = self._pressed_col, None
-        if col is not None and not self._col_moved:
+        if col == SELECT_COL and not self._col_moved:
+            self.toggle_all_marks()
+        elif col is not None and not self._col_moved:
             self.sort_by_column(col)
 
     def sort_by_column(self, col: int) -> None:
@@ -820,7 +878,7 @@ class MainFrame(wx.Frame):
         menu = wx.Menu()
         for idx in (self.grid.GetColAt(pos) for pos in range(len(COLUMNS))):  # redom kao u tabeli
             col = COLUMNS[idx]
-            if idx == 0:
+            if idx in (0, SELECT_COL):  # redni broj je uvek vidljiv; kućice su u meniju Prikaz
                 continue
             item = menu.AppendCheckItem(wx.ID_ANY, col.label)
             item.Check(self.grid.IsColShown(idx))
@@ -836,10 +894,13 @@ class MainFrame(wx.Frame):
             self.grid.ShowCol(idx)
         else:
             self.grid.HideCol(idx)
-        hidden = [c.label for i, c in enumerate(COLUMNS) if not self.grid.IsColShown(i)]
+        hidden = [c.label for i, c in enumerate(COLUMNS) if not self.grid.IsColShown(i) and i != SELECT_COL]
         self._save_setting("hidden_columns", "|".join(hidden))
 
     def _on_cell_click(self, event: gridlib.GridEvent) -> None:
+        if event.GetCol() == SELECT_COL:
+            self.toggle_row_mark(event.GetRow())
+            return
         if event.GetCol() == PICKED_UP_COL and 0 <= event.GetRow() < len(self.table.rows):
             self.grid.SelectRow(event.GetRow())
             self.toggle_pickup(event.GetRow())
@@ -878,6 +939,8 @@ class MainFrame(wx.Frame):
             self.on_edit(None)
         elif event.CmdDown() and key == ord("C"):
             self.copy_tracking_numbers()
+        elif key == wx.WXK_SPACE and self.checkboxes_shown() and not event.HasAnyModifiers():
+            self.toggle_row_mark(self.grid.GetGridCursorRow())
         else:
             event.Skip()
 
@@ -908,7 +971,7 @@ class MainFrame(wx.Frame):
 
     @staticmethod
     def _index_of(key: str) -> int:
-        return next(i for i, c in enumerate(COLUMNS) if (c.key or "rb") == key)
+        return next(i for i, c in enumerate(COLUMNS) if c.ident == key)
 
     def _export(self, kind: str) -> None:
         if not self.table.rows:

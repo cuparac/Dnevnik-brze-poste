@@ -756,7 +756,7 @@ def test_column_order_is_saved_and_used_in_reports(frame, db):
     from dnevnik.ui.data_io import ColumnsDialog
 
     default = frame.column_order()
-    frame.grid.SetColPos(col("note"), 1)  # kao prevlačenje zaglavlja „Napomena“ na drugo mesto
+    frame.grid.SetColPos(col("note"), 2)  # kao prevlačenje „Napomena“ odmah iza Rb. (mesto 0: kolona sa kućicama)
     frame.save_column_order()
     assert frame.column_order()[:2] == ["rb", "note"]
     assert frame.visible_column_keys()[0] == "note"
@@ -803,7 +803,7 @@ def _settle():
 def test_column_drag_with_mouse_moves_and_saves_order(frame, db):
     """Korak 9 (greška u 0.2.0/0.2.1): prevlačenje zaglavlja mišem premešta kolonu, ne sortira, i redosled se pamti."""
     start = _header_x(frame, "recipient_name")
-    target = frame.grid.GetColLeft(frame.grid.GetColAt(1)) + 5
+    target = frame.grid.GetColLeft(frame.grid.GetColAt(2)) + 5  # iza Rb. (mesto 0: kolona sa kućicama)
     _header_mouse(frame, wx.wxEVT_LEFT_DOWN, start, True)
     for x in range(start, target, -15):
         _header_mouse(frame, wx.wxEVT_MOTION, x, True)
@@ -1279,3 +1279,116 @@ def test_colours_follow_dark_background(app, monkeypatch):
     bg, fg = appearance.tile_colours()
     assert bg.GetLuminance() > 0.5 > fg.GetLuminance()
     assert data_io.action_colours(data_io.ACTION_ERROR)[1] == wx.BLACK
+
+
+# --- kućice za označavanje (Prikaz → Kućice za označavanje) --------------------------------
+class _FakeGridEvent:
+    def __init__(self, row=-1, col=-1, key=None, modifiers=False):
+        self.row, self.col, self.key, self.modifiers, self.skipped = row, col, key, modifiers, False
+
+    def GetRow(self):
+        return self.row
+
+    def GetCol(self):
+        return self.col
+
+    def GetKeyCode(self):
+        return self.key
+
+    def CmdDown(self):
+        return False
+
+    def HasAnyModifiers(self):
+        return self.modifiers
+
+    def Skip(self, skip=True):
+        self.skipped = skip
+
+
+def _three_shipments(frame, db):
+    _add_company(frame, db, "Kućice")
+    for name, number in (("Prvi", "11111111"), ("Drugi", "22222222"), ("Treći", "33333333")):
+        assert _add_shipment(frame, db, name, tracking=number)
+    assert frame.grid.GetNumberRows() == 3
+
+
+def test_checkboxes_hidden_by_default_menu_shows_and_remembers(frame, db):
+    from dnevnik.ui.shipment_table import SELECT_COL
+
+    bar = frame.GetMenuBar()
+    view = bar.GetMenu(bar.FindMenu("Prikaz"))
+    assert [i.GetItemLabelText() for i in view.GetMenuItems()] == ["Kućice za označavanje"]
+    assert not frame.checkboxes_shown() and not frame.checkbox_item.IsChecked()  # podrazumevano kao ranije
+    frame.set_checkboxes(True)
+    assert frame.checkboxes_shown() and frame.checkbox_item.IsChecked()
+    assert frame.grid.GetColAt(0) == SELECT_COL and frame.grid.GetColAt(1) == 0  # ispred rednog broja
+    second = MainFrame(db)  # izbor se pamti
+    assert second.checkboxes_shown() and second.checkbox_item.IsChecked()
+    second.set_checkboxes(False)
+    second.Destroy()
+    third = MainFrame(db)
+    assert not third.checkboxes_shown()
+    third.Destroy()
+
+
+def test_checkbox_marks_row_without_losing_other_marks(frame, db):
+    from dnevnik.ui.shipment_table import SELECT_COL
+
+    _three_shipments(frame, db)
+    frame.set_checkboxes(True)
+    frame.grid.ClearSelection()
+    ids = [r.id for r in frame.table.rows]
+    for row in (0, 2):  # klik na kućicu, bez Ctrl-a
+        frame._on_cell_click(_FakeGridEvent(row, SELECT_COL))
+    assert frame.selected_ids() == [ids[0], ids[2]]
+    assert [frame.table.GetValue(r, SELECT_COL) for r in range(3)] == ["1", "", "1"]  # kućice prate oznake
+    frame._on_cell_click(_FakeGridEvent(0, SELECT_COL))  # ponovni klik skida oznaku samo tog reda
+    assert frame.selected_ids() == [ids[2]]
+    frame.grid.SetGridCursor(1, 1)
+    event = _FakeGridEvent(key=wx.WXK_SPACE)
+    frame._on_grid_key(event)  # razmak štiklira red na kome je kursor
+    assert frame.selected_ids() == [ids[1], ids[2]] and not event.skipped
+    frame.refresh()  # oznake ostaju posle osvežavanja tabele
+    assert frame.selected_ids() == [ids[1], ids[2]]
+
+
+def test_checkbox_header_marks_all_then_none_and_actions_use_marks(frame, db, no_dialogs):
+    from dnevnik.ui.shipment_table import SELECT_COL
+
+    _three_shipments(frame, db)
+    frame.set_checkboxes(True)
+    frame.grid.ClearSelection()
+    frame._pressed_col, frame._col_moved = SELECT_COL, False
+    frame._finish_label_click()  # klik na zaglavlje „Sve“
+    assert len(frame.selected_ids()) == 3
+    assert [frame.table.GetValue(r, SELECT_COL) for r in range(3)] == ["1", "1", "1"]
+    frame._pressed_col, frame._col_moved = SELECT_COL, False
+    frame._finish_label_click()  # ponovni klik poništava sve
+    assert frame.selected_ids() == []
+    frame._on_cell_click(_FakeGridEvent(1, SELECT_COL))
+    marked = frame.selected_ids()
+    frame.set_pickup_selected(True)  # postojeće radnje rade nad štikliranim pošiljkama
+    with db.session() as s:
+        assert [s.get(Shipment, i).picked_up for i in [r.id for r in frame.table.rows]].count(True) == 1
+        assert s.get(Shipment, marked[0]).picked_up
+
+
+def test_space_without_checkboxes_keeps_grid_behaviour(frame):
+    event = _FakeGridEvent(key=wx.WXK_SPACE)
+    frame._on_grid_key(event)
+    assert event.skipped
+
+
+def test_checkbox_column_stays_first_and_out_of_saved_settings(frame, db):
+    from dnevnik.ui.shipment_table import SELECT_COL
+
+    frame.set_checkboxes(True)
+    frame.grid.SetColPos(col("note"), 0)  # druga kolona prevučena skroz levo
+    frame.save_column_order()
+    assert frame.grid.GetColAt(0) == SELECT_COL and frame.column_order()[0] == "note"
+    assert "oznaka" not in frame.column_order() and "oznaka" not in frame.visible_column_keys()
+    frame.set_column_visible(col("city"), False)
+    with db.session() as s:
+        assert get_setting(s, "hidden_columns", "") == "Mesto"  # kućice se ne pamte kao sakrivena kolona
+    frame.reset_column_order()
+    assert frame.grid.GetColAt(0) == SELECT_COL and frame.column_order()[0] == "rb"
