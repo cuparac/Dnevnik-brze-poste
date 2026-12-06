@@ -15,7 +15,6 @@ import os
 import platform
 import re
 import ssl
-import subprocess
 import sys
 import sysconfig
 import urllib.error
@@ -149,7 +148,17 @@ def parse_releases(data) -> list[Release]:
     return releases
 
 
+def _is_certificate_error(err: Exception) -> bool:
+    return isinstance(err, ssl.SSLCertVerificationError) or isinstance(getattr(err, "reason", None),
+                                                                       ssl.SSLCertVerificationError)
+
+
 def _network_message(err: Exception) -> str:
+    if _is_certificate_error(err):
+        return ("Veza sa GitHub-om postoji, ali sertifikat servera nije mogao da se proveri, pa program iz "
+                "bezbednosnih razloga ne nastavlja.\nMoguće je da je na računaru pogrešan datum i vreme ili da "
+                "mrežu nadzire neki program (antivirus, proxy).\n"
+                f"Novu verziju možete preuzeti sa stranice izdanja:\n{RELEASES_PAGE}")
     if isinstance(err, urllib.error.HTTPError):
         if err.code in (403, 429):
             return ("GitHub je privremeno ograničio broj provera sa ove mreže. Pokušajte ponovo za sat vremena "
@@ -159,33 +168,32 @@ def _network_message(err: Exception) -> str:
             f"({getattr(err, 'reason', err)})")
 
 
-MACOS_ROOTS = "/System/Library/Keychains/SystemRootCertificates.keychain"
 _ssl_context: ssl.SSLContext | None = None
 
 
-def _macos_root_certificates() -> str:
-    """Korenski sertifikati macOS-a (ugrađeni alat `security`), u PEM obliku; prazno ako nisu dostupni."""
+def certifi_file() -> str | None:
+    """Lista korenskih sertifikata koja se isporučuje uz program (Mozilla, paket `certifi`)."""
     try:
-        result = subprocess.run(["/usr/bin/security", "find-certificate", "-a", "-p", MACOS_ROOTS],
-                                capture_output=True, text=True, timeout=20, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return result.stdout if result.returncode == 0 else ""
+        import certifi
+    except ImportError:
+        return None
+    path = certifi.where()
+    return path if os.path.isfile(path) else None
 
 
 def ssl_context() -> ssl.SSLContext:
-    """HTTPS sa proverom sertifikata.
+    """HTTPS sa proverom sertifikata: sertifikati sistema + lista koja se isporučuje uz program.
 
-    Windows: sistemski sertifikati Windows-a (Python ih sam čita). macOS: zapakovan program nema sertifikate
-    Python-a sa python.org, pa se učitavaju sistemski korenski sertifikati macOS-a — bez dodatne biblioteke.
+    Windows 10 ne drži sve korenske sertifikate unapred (preuzima ih tek kad zatreba pregledaču), a Python
+    čita samo one koji su već na računaru — zato se dodaje i lista iz `certifi` (provera kod vlasnika na v0.4.0:
+    „CERTIFICATE_VERIFY_FAILED“). Na macOS-u zapakovan program nema sertifikate Python-a, pa i tu pomaže ista lista.
     """
     global _ssl_context
     if _ssl_context is None:
         context = ssl.create_default_context()
-        if sys.platform == "darwin" and not context.get_ca_certs():
-            pem = _macos_root_certificates()
-            if pem:
-                context.load_verify_locations(cadata=pem)
+        bundle = certifi_file()
+        if bundle:
+            context.load_verify_locations(cafile=bundle)
         _ssl_context = context
     return _ssl_context
 
@@ -302,5 +310,7 @@ def launch_command(exe: Path) -> tuple[list[str], dict]:
         env.pop(key)
     kwargs: dict = {"env": env, "cwd": str(Path(exe).parent), "close_fds": True}
     if sys.platform == "win32":
+        import subprocess
+
         kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
     return [str(exe)], kwargs

@@ -101,7 +101,11 @@ def test_check_https_certificates(monkeypatch):
     from dnevnik.services import updates
 
     monkeypatch.setattr(updates, "certificate_count", lambda: 140)
-    assert diagnostics.check_https_certificates() == "korenskih sertifikata: 140"
+    assert diagnostics.check_https_certificates() == "korenskih sertifikata: 140 (sistem + certifi)"
     monkeypatch.setattr(updates, "certificate_count", lambda: 0)
     with pytest.raises(AssertionError, match="sertifikata"):
+        diagnostics.check_https_certificates()
+    monkeypatch.setattr(updates, "certificate_count", lambda: 140)
+    monkeypatch.setattr(updates, "certifi_file", lambda: None)
+    with pytest.raises(AssertionError, match="certifi"):
         diagnostics.check_https_certificates()

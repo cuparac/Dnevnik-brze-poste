@@ -17,6 +17,8 @@ Android i iOS nisu deo projekta.
 
 ## Tehnologije
 
+(Od 0.4.1 i `certifi` — lista korenskih sertifikata za proveru ažuriranja, odluka vlasnika 2026-12-06.)
+
 - Python **3.15**, SQLite, SQLAlchemy **2.1.10**, Alembic **1.20.1**, openpyxl **3.1.5**, ReportLab **5.1.3**, PyInstaller **6.22.3**, pytest **9.2.0** (verzije su fiksirane u `requirements*.txt`).
 - **GUI: wxPython 4.3.2 — ODOBREN** (vlasnik, 2026-12-05, posle testa na Windows 10 32-bit). PySide6 je isključen: nijedna verzija nema Windows 32-bit paket. Detalji: `docs/01-izbor-gui-frameworka.md`.
 - Arhitektura: `docs/02-arhitektura.md`. Delovi su `ui` → `services` → `db`. Novac je `Decimal` u kodu, a u SQLite-u se čuva kao cele pare (`INTEGER`).
@@ -63,6 +65,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **Vlasnik, v0.3.0 na Windows 10 32-bit (VM):** koraci 1, 2 i 4 prošli; korak 3 — greška „OpenClipboard Failed“ u prozoru provere (broj se kopirao dvaput zaredom). Ispravka 0.3.1 lokalno: jedno kopiranje, ponovni pokušaji, bez prozora sa greškom; `pytest` **176 passed**, lokalni build i dijagnostika prošli. Dijagnostika vlasnika prošla (`docs/rezultati/dijagnostika-windows10-32bit-v0.3.0.txt`).
 - GitHub Actions, izdanje `v0.3.1` (run 47582974764): 176/176 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 179 MB, x64 272 MB, macOS Intel 322 MB, arm64 348 MB).
 - GitHub Actions, izdanje `v0.3.0` (run 47580313014): 173/173 na sve 4 platforme; dijagnostika prošla svuda (Windows x86 178 MB, x64 271 MB, macOS Intel 323 MB, arm64 350 MB).
+- **Vlasnik, v0.4.0 na Windows 10 32-bit (VM):** „Proveri ažuriranja“ — greška sertifikata (Windows nije imao koren GitHub-a). Ispravka **0.4.1** lokalno: lista sertifikata `certifi` uz program, jasnija poruka; `pytest` **203 passed**; veza sa GitHub-om samo sa tom listom proverena; lokalni macOS build i dijagnostika prošli.
 - GitHub Actions, izdanje `v0.4.0` (run 47585743415): svih 5 platformi uspešno — macOS 202/202, Windows x86/x64/ARM64 201 prošao + 1 preskočen (test samo za macOS); dijagnostika prošla svuda (Windows x86 182 MB, x64 277 MB, **ARM64 270 MB**, macOS Intel 326 MB, arm64 350 MB); korak HTTPS: 410 sistemskih sertifikata na Windows-u. Provera ažuriranja prepoznaje ARM64 fajl izdanja.
 - FAZA 4b deo (0.4.0, O programu i ažuriranja): `pytest` **202 passed**; stvarna provera prema GitHub API-ju i stvarno preuzimanje fajla iz v0.3.1 sa SHA-256; lokalni macOS build — dijagnostika prošla, i bez Python sertifikata (sistemski sertifikati macOS-a). „Preuzmi i pokreni“ se stvarno proverava tek kad posle v0.4.0 bude objavljena novija verzija.
 - FAZA 4a (0.4.0, ARM64): `pytest` **178 passed**; ARM64 build još nije pokrenut (GitHub).
@@ -91,6 +94,7 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 ## Sledeći koraci
 
 1. ✅ `v0.4.0` objavljena (ARM64 + meni Pomoć), build prošao na svih 5 platformi.
+1a. Uz odobrenje vlasnika: push i tag `v0.4.1` (ispravka sertifikata); vlasnik ponovo proba „Proveri ažuriranja“.
 2. Vlasnik na Windows 10 32-bit: „O programu“ i „Proveri ažuriranja“ (na v0.4.0 treba da javi da je najnovija). Stvarno „Preuzmi i pokreni“ — kad se objavi sledeća verzija.
 3. 4b korisničko uputstvo (i stavka „Korisničko uputstvo“ u meniju Pomoć), zatim 4c–4e.
 
@@ -130,3 +134,4 @@ FAZA 3: stranica za praćenje i provera statusa (ručni upis). FAZA 4: Windows A
 - **2026-12-06 (24):** Vlasnik odobrio FAZU 4 i tražio Windows ARM64. Provereni ARM64 paketi svih biblioteka; ARM64 build skripta, GitHub posao, dijagnostika; 2 testa, 178 prolaze. Plan FAZE 4 (`docs/10-faza-4.md`). Verzija 0.4.0, lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (25):** Vlasnik tražio ažuriranja u 4b i prozor „O programu“ (autor Milan Janković, „Sva prava zadržana“, ikona). Urađeno: meni Pomoć, „O programu“, provera ažuriranja preko javnog GitHub API-ja (samo na klik), preuzimanje sa SHA-256 i pokretanje nove verzije posle zatvaranja stare (Windows), sistemski sertifikati na macOS-u, korak dijagnostike; 24 testa, 202 prolaze; stvarna provera i preuzimanje prema GitHub-u. Lokalni commit; čeka se odobrenje za push.
 - **2026-12-06 (26):** Vlasnik odobrio slanje: `v0.4.0` poslata i tagovana; GitHub build uspešan na 5 platformi (prvi Windows ARM64: testovi i dijagnostika prošli, 270 MB). Vlasnik dodao zahtev za 4c: moderan README. Čeka se provera v0.4.0 kod vlasnika.
+- **2026-12-06 (27):** Vlasnik: na v0.4.0 „Proveri ažuriranja“ — CERTIFICATE_VERIFY_FAILED. Uzrok: Windows 10 nema korene GitHub-a unapred, Python ih ne preuzima. Vlasnik izabrao mogućnost 1: `certifi` uz program; tačna poruka; korak dijagnostike; 203 testa prolaze; verzija 0.4.1, lokalni commit; čeka se odobrenje za push.

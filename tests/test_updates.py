@@ -197,27 +197,34 @@ def test_launch_command_resets_pyinstaller_environment(tmp_path, monkeypatch):
     assert ("creationflags" in kwargs) == (sys.platform == "win32")
 
 
-def test_ssl_context_loads_macos_roots_when_python_has_none(monkeypatch):
+def test_ssl_context_adds_bundled_certificates_when_system_has_none(monkeypatch):
+    """Windows 10 bez korenskog sertifikata GitHub-a (provera vlasnika na v0.4.0): lista iz certifi pomaže."""
     import ssl
 
-    class EmptyContext:
-        loaded = None
-
-        def get_ca_certs(self):
-            return [1] if self.loaded else []
-
-        def load_verify_locations(self, cadata=None):
-            self.loaded = cadata
-
-    ctx = EmptyContext()
+    empty = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # kao sistem bez ijednog sertifikata
+    empty.check_hostname = True
     monkeypatch.setattr(u, "_ssl_context", None)
-    monkeypatch.setattr(ssl, "create_default_context", lambda: ctx)
-    monkeypatch.setattr(u.sys, "platform", "darwin")
-    monkeypatch.setattr(u, "_macos_root_certificates", lambda: "-----BEGIN CERTIFICATE-----")
-    assert u.ssl_context() is ctx and ctx.loaded.startswith("-----BEGIN")
-    assert u.certificate_count() == 1
+    monkeypatch.setattr(ssl, "create_default_context", lambda: empty)
+    ctx = u.ssl_context()
+    assert ctx is empty and ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
+    names = {dict(x[0] for x in c["subject"]).get("commonName") for c in ctx.get_ca_certs()}
+    assert {"USERTrust ECC Certification Authority", "ISRG Root X1"} <= names  # GitHub API i preuzimanje
+    assert u.certificate_count() > 100
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="samo macOS")
-def test_macos_root_certificates_available():
-    assert u._macos_root_certificates().count("BEGIN CERTIFICATE") > 50
+def test_certifi_bundle_present():
+    assert u.certifi_file() and u.certifi_file().endswith("cacert.pem")
+
+
+def test_certificate_error_has_clear_message():
+    import ssl
+
+    err = urllib.error.URLError(ssl.SSLCertVerificationError(1, "certificate verify failed"))
+
+    def failing(request, timeout):
+        raise err
+
+    with pytest.raises(u.UpdateError) as info:
+        u.fetch_releases(opener=failing)
+    text = str(info.value)
+    assert "sertifikat" in text and "internet vezu" not in text and u.RELEASES_PAGE in text

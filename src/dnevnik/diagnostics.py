@@ -107,12 +107,16 @@ def check_no_numpy() -> str:
 
 def check_https_certificates() -> str:
     """Provera ažuriranja ide preko HTTPS-a: program mora imati korenske sertifikate (bez mreže)."""
-    from dnevnik.services.updates import certificate_count
+    from dnevnik.services.updates import certifi_file, certificate_count
 
+    bundle = certifi_file()
+    if bundle is None:
+        raise AssertionError("lista sertifikata (certifi) nije u programu — na Windows-u bez svih korenskih "
+                             "sertifikata „Proveri ažuriranja“ ne bi mogao da se poveže")
     count = certificate_count()
     if count == 0:
         raise AssertionError("nema korenskih sertifikata — „Proveri ažuriranja“ ne bi mogao da se poveže")
-    return f"korenskih sertifikata: {count}"
+    return f"korenskih sertifikata: {count} (sistem + certifi)"
 
 
 def _system_info(report: Report) -> None:

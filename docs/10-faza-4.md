@@ -73,6 +73,29 @@ Napomena: Windows 11 na ARM procesoru pokreće i x86/x64 programe kroz emulaciju
   v0.4.0 je prva verzija sa ovom mogućnošću; proverava se kad se objavi sledeća (npr. 0.4.1): v0.4.0 tada treba da
   ponudi novu verziju, preuzme je i pokrene.
 
+## Ispravka 0.4.1 — sertifikati za proveru ažuriranja (2026-12-06)
+
+- **Provera vlasnika na v0.4.0 (Windows 10 32-bit, virtuelna mašina):** „Proveri ažuriranja“ je javio „Nema veze sa
+  GitHub-om… CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate“.
+- **Uzrok:** GitHub-ov sertifikat vodi do korenskog „USERTrust ECC Certification Authority“, a preuzimanje fajlova do
+  „ISRG Root X1“. Windows 10 ne drži sve korenske sertifikate unapred — preuzima ih tek kad zatreba Windows-ovom
+  povezivanju (npr. Edge). Python čita samo sertifikate koji su već na računaru, pa na novoj mašini veza ne prolazi.
+  Na GitHub-ovim računarima za build ima svih 410 sertifikata, zato tamo nije primećeno. Poruka „proverite internet
+  vezu“ je bila pogrešna.
+- **Ispravka (odluka vlasnika — mogućnost 1):** uz program se isporučuje lista korenskih sertifikata (paket
+  `certifi` 2026.11.20, Mozilla lista, bez prevedenog koda — radi i na Windows 32-bit i ARM64). Program veruje
+  sertifikatima sistema **i** ovoj listi; provera sertifikata i imena servera ostaje uključena. Lista se osvežava sa
+  svakom novom verzijom programa. Zamenjuje i macOS rešenje preko alata `security` iz 0.4.0.
+- Kada sertifikat ne prođe, poruka sada kaže da veza postoji ali sertifikat nije mogao da se proveri (moguć pogrešan
+  datum ili program koji nadzire mrežu) i daje adresu stranice izdanja.
+- Dijagnostika: korak „HTTPS sertifikati“ proverava i da je lista `certifi` u programu.
+- **Provereno:** veza sa GitHub API-jem i preuzimanje fajla samo sa listom `certifi` (bez ijednog sistemskog
+  sertifikata, kao na toj virtuelnoj mašini); lokalni macOS build — lista je u programu, dijagnostika prošla bez
+  sistemskih sertifikata; `pytest` 203 passed (testovi: lista sadrži korene za GitHub i preuzimanje, poruka za grešku
+  sertifikata, dijagnostika bez liste).
+- Napomena za probu ažuriranja: v0.4.0 na toj mašini i dalje nema listu. Ako se pre toga u Edge-u otvori
+  github.com, Windows preuzme koren i v0.4.0 može da proba „Preuzmi i pokreni“ prelaskom na 0.4.1.
+
 ## Predlog ostalih delova
 
 **4b — Meni Pomoć: O programu, ažuriranja, korisničko uputstvo** (dopuna vlasnika 2026-12-06; „O programu“ i ažuriranja urađeni — odeljak iznad, uputstvo sledi).
