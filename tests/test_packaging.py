@@ -193,3 +193,38 @@ def test_installer_script_matches_update_naming_and_workflow():
     assert "/CLOSEAPPLICATIONS" not in u.INSTALLER_ARGS
     assert "instalacija nije sačekala da se otvoren program zatvori" in workflow
     assert "Milan Janković" in iss and "$reg.Publisher -ne 'Milan Janković'" in workflow  # izdavač u Aplikacijama
+
+
+def test_installer_uses_program_folder_portable_stays_one_file():
+    """FAZA 5b: instalacija sadrži program u folderu (bez raspakivanja pri pokretanju), portable ostaje jedan fajl."""
+    spec = (ROOT / "packaging" / "DnevnikBrzePoste.spec").read_text(encoding="utf-8")
+    assert 'os.environ.get("DNEVNIK_PAKOVANJE") == "folder"' in spec and "COLLECT(" in spec
+    iss = (ROOT / "packaging" / "DnevnikBrzePoste.iss").read_text(encoding="utf-8-sig")
+    assert '-instalacija\\DnevnikBrzePoste"' in iss
+    assert 'Source: "{#SourceDir}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs' in iss
+    # stara verzija u folderu se zamenjuje u celini; uklanjanje briše i _internal
+    for section in ("[InstallDelete]", "[UninstallDelete]"):
+        body = iss.split(section, 1)[1].split("\n[", 1)[0]
+        assert 'Type: filesandordirs; Name: "{app}\\_internal"' in body
+    for arch in ("x86", "x64", "arm64"):
+        bat = (ROOT / "packaging" / f"build_windows_{arch}.bat").read_bytes().decode("ascii")
+        assert f"--distpath build\\dist-win-{arch} " in bat  # portable, kao do sada
+        assert "set DNEVNIK_PAKOVANJE=folder" in bat
+        assert f"--distpath build\\dist-win-{arch}-instalacija --workpath build\\work-win-{arch}-instalacija" in bat
+    installer_bat = (ROOT / "packaging" / "build_installer.bat").read_text(encoding="ascii")
+    assert "build\\dist-win-%ARCH%-instalacija\\DnevnikBrzePoste\\DnevnikBrzePoste.exe" in installer_bat
+    workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+    assert 'Copy-Item "build\\dist-win-${{ matrix.arch }}\\DnevnikBrzePoste.exe"' in workflow  # portable u izdanje
+    assert "ponovna instalacija nije obrisala stare fajlove iz _internal" in workflow
+    assert "Ažuriranje sa poslednje verzije od jednog fajla" in workflow
+
+
+def test_startup_measure_unpacks_again(monkeypatch, tmp_path):
+    """Merenje pokretanja: novi proces se ne oslanja na već raspakovan program (pošteno poređenje sa instalacijom)."""
+    from dnevnik.diagnostics import startup_command
+
+    monkeypatch.setenv("_PYI_APPLICATION_HOME_DIR", "C:\\Temp\\_MEI123")
+    monkeypatch.setenv("_MEIPASS2", "C:\\Temp\\_MEI123")
+    _cmd, env = startup_command(tmp_path / "m.json", tmp_path / "t.sqlite3")
+    assert env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert "_PYI_APPLICATION_HOME_DIR" not in env and "_MEIPASS2" not in env

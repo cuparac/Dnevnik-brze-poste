@@ -67,7 +67,7 @@ jobs:
         with:
           python-version: "3.15"
           architecture: ${{ matrix.arch }}
-      - name: Build skriptom packaging\build_windows_${{ matrix.arch }}.bat (testovi + PyInstaller, portable .exe)
+      - name: Build skriptom packaging\build_windows_${{ matrix.arch }}.bat (testovi + PyInstaller, portable .exe i program u folderu)
         shell: cmd
         run: |
           set BASE_PYTHON=%pythonLocation%\python.exe
@@ -115,6 +115,35 @@ jobs:
       - name: Instalacija (packaging\build_installer.bat ${{ matrix.arch }})
         shell: cmd
         run: call packaging\build_installer.bat ${{ matrix.arch }}
+      - name: Ažuriranje sa poslednje verzije od jednog fajla (1.1.1) na instalaciju u folderu
+        shell: pwsh
+        run: |
+          $arch = "${{ matrix.arch }}"
+          $prev = "1.1.1"
+          $setup = "build\installer\DnevnikBrzePoste-$env:VERSION-windows-$arch-setup.exe"
+          $dir = "$env:RUNNER_TEMP\Nadogradnja"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{397EBEA3-928E-4D42-BF0E-1F36890D4634}_is1'
+          function Fail($msg) { Write-Output "::error title=Nadogradnja $arch::$msg"; exit 1 }
+          $old = "$env:RUNNER_TEMP\stara-$prev-setup.exe"
+          Invoke-WebRequest "https://github.com/cuparac/Dnevnik-brze-poste/releases/download/v$prev/DnevnikBrzePoste-$prev-windows-$arch-setup.exe" -OutFile $old
+          $p = Start-Process $old -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"", '/BEZPOKRETANJA=1' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\DnevnikBrzePoste.exe")) { Fail "instalacija $prev nije uspela (exit $($p.ExitCode))" }
+          if (Test-Path "$dir\_internal") { Fail "$prev ne bi trebalo da ima folder _internal" }
+          $oldSize = (Get-Item "$dir\DnevnikBrzePoste.exe").Length
+          # nova instalacija preko stare, sa opcijama kojima program pokreće ažuriranje (INSTALLER_ARGS)
+          $p = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/BEZPOKRETANJA=1' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "ažuriranje $prev -> $env:VERSION nije uspelo (exit $($p.ExitCode))" }
+          if (-not (Test-Path "$dir\_internal")) { Fail "posle ažuriranja nema foldera _internal" }
+          $reg = Get-ItemProperty $key -ErrorAction SilentlyContinue
+          if (-not $reg -or $reg.DisplayVersion -ne $env:VERSION) { Fail "u Aplikacijama posle ažuriranja: $($reg.DisplayVersion)" }
+          if ($reg.InstallLocation.TrimEnd('\') -ne $dir) { Fail "folder posle ažuriranja: $($reg.InstallLocation)" }
+          $newSize = (Get-Item "$dir\DnevnikBrzePoste.exe").Length
+          $p = Start-Process "$dir\DnevnikBrzePoste.exe" -ArgumentList '--dijagnostika', "$PWD\dijagnostika-nadogradnja" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "dijagnostika posle ažuriranja nije prošla" }
+          Write-Output "::notice title=Nadogradnja $arch::$prev (jedan fajl, $([math]::Round($oldSize/1MB)) MB) -> $env:VERSION (program u folderu, .exe $([math]::Round($newSize/1MB,1)) MB + _internal): isti folder, Aplikacije $($reg.DisplayVersion), dijagnostika prošla"
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          for ($i = 0; $i -lt 60 -and ((Test-Path "$dir\DnevnikBrzePoste.exe") -or (Test-Path $key)); $i++) { Start-Sleep 1 }
+          if ((Test-Path "$dir\DnevnikBrzePoste.exe") -or (Test-Path "$dir\_internal")) { Fail "uklanjanje posle ažuriranja nije obrisalo program" }
       - name: Provera instalacije (instaliranje, pokretanje, ponovna instalacija, uklanjanje)
         shell: pwsh
         run: |
@@ -133,13 +162,13 @@ jobs:
           $args1 = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"", '/BEZPOKRETANJA=1', '/LOG=install.log'
           $p = Start-Process $setup -ArgumentList $args1 -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content install.log -ErrorAction SilentlyContinue; Fail "instalacija nije uspela (exit $($p.ExitCode))" }
-          foreach ($f in "$dir\DnevnikBrzePoste.exe", "$dir\unins000.exe", $startMenu, $desktop) { if (-not (Test-Path $f)) { Fail "nema $f" } }
+          foreach ($f in "$dir\DnevnikBrzePoste.exe", "$dir\_internal", "$dir\unins000.exe", $startMenu, $desktop) { if (-not (Test-Path $f)) { Fail "nema $f" } }
           $reg = Get-ItemProperty $key -ErrorAction SilentlyContinue
           if (-not $reg -or $reg.DisplayVersion -ne $env:VERSION) { Fail "nema zapisa u Aplikacijama (verzija $($reg.DisplayVersion))" }
           if ($reg.Publisher -ne 'Milan Janković') { Fail "izdavač u Aplikacijama: '$($reg.Publisher)'" }
           Note "instalirano: $dir; prečice u meniju Start i na radnoj površini; u Aplikacijama: $($reg.DisplayName) $($reg.DisplayVersion), izdavač $($reg.Publisher)"
           $p = Start-Process "$dir\DnevnikBrzePoste.exe" -ArgumentList '--dijagnostika', "$PWD\dijagnostika-instalirano" -Wait -PassThru
-          $sel = Select-String -Path dijagnostika-instalirano\dijagnostika.txt -Pattern '^(Način rada|REZULTAT)'
+          $sel = Select-String -Path dijagnostika-instalirano\dijagnostika.txt -Pattern '^(Način rada|REZULTAT|\[OK\] +Pokretanje)'
           foreach ($l in $sel) { Note "instaliran program: $($l.Line)" }
           if ($p.ExitCode -ne 0) { Fail "dijagnostika instaliranog programa nije prošla" }
           if (-not (Select-String -Path dijagnostika-instalirano\dijagnostika.txt -Pattern '^Način rada: instaliran' -Quiet)) { Fail "program ne prepoznaje da je instaliran" }
@@ -159,14 +188,19 @@ jobs:
           $inst.WaitForExit()
           if ($inst.ExitCode -ne 0) { Fail "posle zatvaranja programa instalacija nije završena (exit $($inst.ExitCode))" }
           Note "otvoren program: instalacija je sačekala da se zatvori, pa se završila"
-          # ponovna instalacija preko postojeće, sa opcijama kojima 0.5.0 pokreće ažuriranje (/CLOSEAPPLICATIONS je tada bez dejstva)
+          # ponovna instalacija preko postojeće, sa opcijama kojima 0.5.0 pokreće ažuriranje (/CLOSEAPPLICATIONS je tada bez dejstva);
+          # fajl koji nova verzija nema (kao biblioteka stare verzije) mora da nestane iz _internal
+          Set-Content "$dir\_internal\stari-fajl.dll" 'stara verzija'
           $p = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/BEZPOKRETANJA=1' -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\DnevnikBrzePoste.exe")) { Fail "ponovna instalacija nije uspela (exit $($p.ExitCode))" }
-          Note "ponovna instalacija preko postojeće: u redu (isti folder)"
+          if (Test-Path "$dir\_internal\stari-fajl.dll") { Fail "ponovna instalacija nije obrisala stare fajlove iz _internal" }
+          $p = Start-Process "$dir\DnevnikBrzePoste.exe" -ArgumentList '--dijagnostika', "$PWD\dijagnostika-ponovo" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Fail "dijagnostika posle ponovne instalacije nije prošla" }
+          Note "ponovna instalacija preko postojeće: u redu (isti folder, stari fajlovi iz _internal obrisani, program radi)"
           # uklanjanje (program za uklanjanje se kopira u privremeni folder i nastavlja tamo, pa se čeka rezultat)
           Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
           for ($i = 0; $i -lt 60 -and ((Test-Path "$dir\DnevnikBrzePoste.exe") -or (Test-Path $key)); $i++) { Start-Sleep 1 }
-          foreach ($f in "$dir\DnevnikBrzePoste.exe", $startMenu, $desktop, $key) { if (Test-Path $f) { Fail "posle uklanjanja ostalo je: $f" } }
+          foreach ($f in "$dir\DnevnikBrzePoste.exe", "$dir\_internal", $startMenu, $desktop, $key) { if (Test-Path $f) { Fail "posle uklanjanja ostalo je: $f" } }
           if (-not (Test-Path (Join-Path $data 'provera-uklanjanja.txt'))) { Fail "uklanjanje je obrisalo podatke korisnika" }
           Note "uklanjanje: program, prečice i zapis u Aplikacijama uklonjeni; podaci u %APPDATA%\DnevnikBrzePoste ostali"
       - name: Pakovanje

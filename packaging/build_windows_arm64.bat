@@ -7,6 +7,7 @@ REM    - Python 3.15 za Windows, ARM64 verzija (python.org, "Windows installer (
 REM      sa "py launcher"-om (podrazumevano se instalira).
 REM  Rezultat:
 REM    build\dist-win-arm64\DnevnikBrzePoste.exe   (jedan portable fajl, bez instalacije)
+REM    build\dist-win-arm64-instalacija\DnevnikBrzePoste\   (program u folderu, za packaging\build_installer.bat)
 REM ============================================================================
 setlocal
 cd /d "%~dp0\.."
@@ -43,5 +44,14 @@ echo === PyInstaller build ===
 if errorlevel 1 exit /b 1
 
 echo.
+echo === PyInstaller build: program u folderu (za instalaciju) ===
+set DNEVNIK_PAKOVANJE=folder
+%PY% -m PyInstaller --noconfirm --clean --distpath build\dist-win-arm64-instalacija --workpath build\work-win-arm64-instalacija packaging\DnevnikBrzePoste.spec
+set RC=%ERRORLEVEL%
+set DNEVNIK_PAKOVANJE=
+if not "%RC%"=="0" exit /b 1
+
+echo.
 echo GOTOVO. Portable program: build\dist-win-arm64\DnevnikBrzePoste.exe
+echo        Program za instalaciju: build\dist-win-arm64-instalacija\DnevnikBrzePoste\
 endlocal

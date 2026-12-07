@@ -1,7 +1,10 @@
 # PyInstaller specifikacija.
-#   Windows (x86 i x64): JEDAN portable .exe (bez instalacije).
+#   Windows (x86, x64, arm64): JEDAN portable .exe (bez instalacije).
+#   Windows sa DNEVNIK_PAKOVANJE=folder: program u folderu (DnevnikBrzePoste\DnevnikBrzePoste.exe + _internal) —
+#     od njega se pravi instalacija (FAZA 5b): nema raspakivanja pri svakom pokretanju i radi kao jedan proces.
 #   macOS (arm64 i x86_64): DnevnikBrzePoste.app.
 # Pokretanje iz korena projekta:  pyinstaller --noconfirm --clean packaging/DnevnikBrzePoste.spec
+import os
 # Arhitektura build-a = arhitektura Python-a kojim se pokreće (32-bitni Python -> 32-bitni program).
 import sys
 from pathlib import Path
@@ -26,8 +29,23 @@ a = Analysis(
 pyz = PYZ(a.pure)
 ICONS = ROOT / "packaging" / "icons"  # pravi ih packaging/make_icons.py iz izvor-ikone.png
 
-if sys.platform == "win32":
-    # Jedan fajl: pri pokretanju se raspakuje u privremeni folder i po izlasku briše.
+FOLDER = os.environ.get("DNEVNIK_PAKOVANJE") == "folder"
+
+if sys.platform == "win32" and FOLDER:
+    # Program u folderu, za instalaciju (preporuka održavaoca PyInstaller-a: onedir upakovan u instalaciju).
+    exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        name="DnevnikBrzePoste",
+        console=False,
+        upx=False,
+        icon=str(ICONS / "DnevnikBrzePoste.ico"),
+    )
+    coll = COLLECT(exe, a.binaries, a.datas, name="DnevnikBrzePoste", upx=False)
+elif sys.platform == "win32":
+    # Jedan fajl (portable): pri pokretanju se raspakuje u privremeni folder i po izlasku briše.
     exe = EXE(
         pyz,
         a.scripts,

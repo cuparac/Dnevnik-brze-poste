@@ -107,8 +107,9 @@ Preuzmite jedan fajl — onaj za vaš računar:
 
 **Windows — instalacija** (`…-setup.exe`): pokrenite je dvoklikom i pratite korake. Ne traži administratorska prava
 (instalira se za vaš korisnički nalog), pravi prečice u meniju Start i na radnoj površini, a program se uklanja
-kroz *Podešavanja → Aplikacije*. **Windows — portable** (`.exe` bez „setup“): jedan fajl bez instalacije —
-sačuvajte ga u neki folder i pokrenite dvoklikom. Obe vrste koriste istu bazu, pa se podaci vide u obe.
+kroz *Podešavanja → Aplikacije*; instaliran program je raspakovan u svom folderu, pa se brže pokreće.
+**Windows — portable** (`.exe` bez „setup“): jedan fajl bez instalacije — sačuvajte ga u neki folder i pokrenite
+dvoklikom (pri svakom pokretanju se prvo raspakuje). Obe vrste koriste istu bazu, pa se podaci vide u obe.
 Na Mac-u raspakujte zip i pokrenite `DnevnikBrzePoste`.
 
 ## Podržani operativni sistemi

@@ -13,8 +13,8 @@ cd /d "%~dp0\.."
 
 set ARCH=%~1
 if "%ARCH%"=="" set ARCH=x86
-if not exist "build\dist-win-%ARCH%\DnevnikBrzePoste.exe" (
-  echo GRESKA: Nema build\dist-win-%ARCH%\DnevnikBrzePoste.exe - prvo pokrenite packaging\build_windows_%ARCH%.bat
+if not exist "build\dist-win-%ARCH%-instalacija\DnevnikBrzePoste\DnevnikBrzePoste.exe" (
+  echo GRESKA: Nema build\dist-win-%ARCH%-instalacija\DnevnikBrzePoste\DnevnikBrzePoste.exe - prvo pokrenite packaging\build_windows_%ARCH%.bat
   exit /b 1
 )
 

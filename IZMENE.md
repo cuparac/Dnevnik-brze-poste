@@ -4,6 +4,11 @@ Ovaj spisak se prikazuje u programu (*Pomoć → Proveri ažuriranja…* → „
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.1.2 — 07.12.2026.
+- Windows instalacija: program se instalira raspakovan u svoj folder, pa se više ne raspakuje pri svakom
+  pokretanju — brže se pokreće, antivirus ga ne proverava svaki put iznova i radi kao jedan proces. Ažuriranje
+  radi kao i do sada. Portable program ostaje jedan fajl.
+
 ## 1.1.1 — 07.12.2026.
 - Brže pokretanje: Excel i PDF biblioteke učitavaju se tek pri izvozu, uvozu ili izveštaju, a provera nadogradnje
   baze se preskače kada je baza već na najnovijoj verziji.

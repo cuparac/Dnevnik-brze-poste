@@ -281,6 +281,11 @@ STARTUP_PHASES = (("wx", "wxPython"), ("kod", "kod programa"), ("baza", "baza"),
 def startup_command(measure_file: Path, db_path: Path) -> tuple[list[str], dict]:
     """Komanda koja pokreće ovaj isti program (zapakovan .exe/.app ili izvorni kod) u režimu merenja."""
     env = dict(os.environ)
+    # Kao novo pokretanje kod korisnika: program od jednog fajla se raspakuje iznova (bez ovoga bi novi proces
+    # koristio već raspakovan folder ovog procesa, pa merenje ne bi uključilo raspakivanje).
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    for key in [k for k in env if k.startswith("_PYI_") or k == "_MEIPASS2"]:
+        env.pop(key)
     if getattr(sys, "frozen", False):
         cmd = [sys.executable]
     else:

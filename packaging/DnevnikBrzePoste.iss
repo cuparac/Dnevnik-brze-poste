@@ -1,7 +1,9 @@
 ﻿; ============================================================================
 ;  Dnevnik brze pošte — instalacija za Windows (Inno Setup 6.7)
 ;
-;  Pravi instalacioni program od već napravljenog portable .exe (packaging\build_windows_*.bat):
+;  Pravi instalacioni program od programa u folderu (onedir: DnevnikBrzePoste.exe + _internal), koji pravi
+;  packaging\build_windows_*.bat u build\dist-win-<arch>-instalacija\DnevnikBrzePoste (FAZA 5b, od 1.1.2; ranije
+;  je instalacija sadržala portable .exe od jednog fajla, koji se raspakivao pri svakom pokretanju):
 ;    iscc /DAppVersion=1.0.0 /DArch=x86 packaging\DnevnikBrzePoste.iss
 ;  Arch: x86 (radi i na 64-bitnom Windows-u), x64, arm64.
 ;  Rezultat: build\installer\DnevnikBrzePoste-<verzija>-windows-<arch>-setup.exe
@@ -13,7 +15,8 @@
 ;  - Ažuriranje iz programa pokreće novu instalaciju sa /SILENT; posle nje se program sam pokreće.
 ;  - Ako je program otvoren, instalacija i uklanjanje čekaju da se zatvori (program se ne zatvara nasilno:
 ;    pri zatvaranju čuva podatke i pravi rezervnu kopiju). Automatsko zatvaranje (Restart Manager) nije
-;    radilo: zapakovan program ima dva procesa, a pomoćni nema prozor (provera vlasnika na v0.5.0).
+;    radilo: program od jednog fajla ima dva procesa, a pomoćni nema prozor (provera vlasnika na v0.5.0).
+;  - Pre kopiranja se briše stari folder _internal: biblioteke koje nova verzija više nema ne smeju da ostanu.
 ; ============================================================================
 
 #ifndef AppVersion
@@ -23,8 +26,8 @@
   #define Arch "x86"
 #endif
 #define Root AddBackslash(SourcePath) + ".."
-#ifndef SourceExe
-  #define SourceExe Root + "\build\dist-win-" + Arch + "\DnevnikBrzePoste.exe"
+#ifndef SourceDir
+  #define SourceDir Root + "\build\dist-win-" + Arch + "-instalacija\DnevnikBrzePoste"
 #endif
 #define AppName "Dnevnik brze pošte"
 #define AppExe "DnevnikBrzePoste.exe"
@@ -52,7 +55,7 @@ UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#AppExe}
 SetupIconFile={#Root}\packaging\icons\DnevnikBrzePoste.ico
 WizardStyle=modern
-; Program je već sažet (PyInstaller), dodatno sažimanje malo smanjuje veličinu.
+; Fajlovi programa u folderu nisu sažeti; instalacija ih sažima (veličina za preuzimanje ostaje slična).
 Compression=lzma2
 SolidCompression=yes
 ; Otvoren program se ne zatvara automatski (Restart Manager), već instalacija čeka da ga korisnik zatvori —
@@ -78,8 +81,15 @@ Name: "sr"; MessagesFile: "inno\SerbianLatin.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
+[InstallDelete]
+; Stara verzija programa u folderu: biblioteke se zamenjuju u celini (posle PrepareToInstall, kad program ne radi).
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
-Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -98,7 +108,7 @@ begin
   Result := ExpandConstant('{param:BEZPOKRETANJA|0}') <> '1';
 end;
 
-{ Da li radi program sa ove putanje (oba procesa zapakovanog programa imaju istu putanju). Preko WMI-ja; ako
+{ Da li radi program sa ove putanje (i oba procesa starije verzije od jednog fajla imaju istu putanju). Preko WMI-ja; ako
   provera ne uspe, smatra se da program ne radi (tada Windows sam javlja da je fajl u upotrebi). }
 function IsProgramRunning(const ExePath: String): Boolean;
 var

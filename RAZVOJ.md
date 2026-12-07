@@ -71,9 +71,9 @@ Svaka build skripta prvo pokreće sve testove; ako neki ne prođe, build se prek
 
 | Platforma | Komanda | Rezultat |
 |---|---|---|
-| Windows 32-bit | `packaging\build_windows_x86.bat` | `build\dist-win-x86\DnevnikBrzePoste.exe` |
-| Windows 64-bit | `packaging\build_windows_x64.bat` | `build\dist-win-x64\DnevnikBrzePoste.exe` |
-| Windows ARM64 (na ARM Windows-u) | `packaging\build_windows_arm64.bat` | `build\dist-win-arm64\DnevnikBrzePoste.exe` |
+| Windows 32-bit | `packaging\build_windows_x86.bat` | `build\dist-win-x86\DnevnikBrzePoste.exe` (portable) i `build\dist-win-x86-instalacija\DnevnikBrzePoste\` |
+| Windows 64-bit | `packaging\build_windows_x64.bat` | `build\dist-win-x64\DnevnikBrzePoste.exe` (portable) i `build\dist-win-x64-instalacija\DnevnikBrzePoste\` |
+| Windows ARM64 (na ARM Windows-u) | `packaging\build_windows_arm64.bat` | `build\dist-win-arm64\DnevnikBrzePoste.exe` (portable) i `build\dist-win-arm64-instalacija\DnevnikBrzePoste\` |
 | macOS (procesor računara) | `.venv/bin/pyinstaller --noconfirm --clean --distpath build/dist-macos-arm64 --workpath build/work-macos-arm64 packaging/DnevnikBrzePoste.spec` | `build/dist-macos-arm64/DnevnikBrzePoste.app` |
 | macOS Intel na Apple Silicon-u | isto, ali iz x86_64 okruženja: `arch -x86_64 python3.15 -m venv build/venv-x86_64` | `.app` za Intel |
 
@@ -83,8 +83,10 @@ Svaka build skripta prvo pokreće sve testove; ako neki ne prođe, build se prek
 packaging\build_installer.bat x86
 ```
 
-Rezultat: `build\installer\DnevnikBrzePoste-<verzija>-windows-x86-setup.exe` (isto za `x64` i `arm64`). Skripta
-instalacije je `packaging/DnevnikBrzePoste.iss`: instalacija za trenutnog korisnika bez administratorskih prava,
+Rezultat: `build\installer\DnevnikBrzePoste-<verzija>-windows-x86-setup.exe` (isto za `x64` i `arm64`). Build
+skripta pravi program dva puta iz iste specifikacije: portable kao jedan fajl, a za instalaciju kao program u folderu
+(`DNEVNIK_PAKOVANJE=folder`: `DnevnikBrzePoste.exe` + `_internal`), koji se ne raspakuje pri pokretanju. Instalacija
+pre kopiranja briše stari `_internal`. Skripta instalacije je `packaging/DnevnikBrzePoste.iss`: instalacija za trenutnog korisnika bez administratorskih prava,
 prečice u meniju Start i na radnoj površini, uklanjanje kroz *Aplikacije*; baza u `%APPDATA%` se ne briše. `AppId`
 u skripti se nikad ne menja. Putanja do kompajlera se može zadati sa `set ISCC=C:\…\ISCC.exe`.
 
@@ -101,7 +103,8 @@ nema.
 
 - **Push na `main`** — testovi, build i dijagnostika za Windows x86, x64 i ARM64 i macOS arm64 i Intel; za
   Windows i instalacija, koja se na GitHub mašini stvarno instalira, pokreće (dijagnostika instaliranog programa),
-  instalira ponovo preko postojeće i uklanja (proverava se da podaci u `%APPDATA%` ostaju).
+  instalira ponovo preko postojeće (stari fajlovi iz `_internal` se brišu) i uklanja (proverava se da podaci u
+  `%APPDATA%` ostaju); proverava se i ažuriranje sa objavljene 1.1.1 (jedan fajl) na novu instalaciju.
   Programi su u *Actions → build → Artifacts*.
 - **Tag `vX.Y.Z`** — isto, pa pravi izdanje na stranici *Releases*, samo sa programima i instalacijama.
   `v0.x.y` je razvojna verzija (pre-release), od `v1.0.0` obično izdanje.
