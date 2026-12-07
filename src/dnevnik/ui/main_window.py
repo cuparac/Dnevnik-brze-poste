@@ -12,7 +12,7 @@ import wx.grid as gridlib
 
 from dnevnik import APP_NAME, __version__
 from dnevnik.dates import DateError, format_date
-from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PickupStatus, PostagePayer
+from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PickupStatus, PostagePayer, Shipment
 from dnevnik.db.session import Database
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError
@@ -947,8 +947,13 @@ class MainFrame(wx.Frame):
         r = self.table.rows[row]
         with self.db.session() as s:
             set_picked_up(s, [r.id], not r.picked_up)
-        if self.current_filter().picked_up is None:
+            sent_date = s.get(Shipment, r.id).sent_date  # „Kurir preuzeo“ upisuje datum slanja, poništavanje ga briše
+        flt = self.current_filter()
+        # Red se menja na mestu (bez ponovnog učitavanja tabele), osim ako zbog promene više ne odgovara filteru:
+        # filter preuzimanja, ili datum/godina (pošiljka bez datuma slanja se filtrira po datumu unosa).
+        if flt.picked_up is None and flt.year is None and flt.date_from is None and flt.date_to is None:
             r.picked_up = not r.picked_up
+            r.sent_date = sent_date
             self.grid.ForceRefresh()
         else:
             self.refresh()

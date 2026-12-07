@@ -4,6 +4,10 @@ Ovaj spisak se prikazuje u programu (*Pomoć → Proveri ažuriranja…* → „
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.0.2 — 07.12.2026.
+- Klik na kvačicu „Preuzeto“ u tabeli odmah prikazuje datum slanja (ranije tek posle osvežavanja ili ponovnog
+  pokretanja).
+
 ## 1.0.1 — 07.12.2026.
 - Datum slanja je datum kada je kurir preuzeo pošiljku: pri unosu je prazan, a upisuje se današnji kada se označi
   *Kurir preuzeo* (može se ispraviti ručno). Vraćanje na *Čeka kurira* briše datum slanja. Postojeći datumi ostaju.

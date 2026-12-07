@@ -349,15 +349,21 @@ def test_pickup_checkbox_and_group_status(frame, db, no_dialogs):
     frame.refresh([])
     row_a = [r.id for r in frame.table.rows].index(a)
     assert frame.grid.GetCellValue(row_a, col("picked_up")) == ""
+    assert frame.grid.GetCellValue(row_a, col("sent_date")) == ""
     frame.toggle_pickup(row_a)
     assert frame.grid.GetCellValue(row_a, col("picked_up")) == "1"
+    # datum slanja se odmah vidi u tabeli (prijava vlasnika za 1.0.1: tek posle osvežavanja)
+    assert frame.grid.GetCellValue(row_a, col("sent_date")) == date.today().strftime("%d.%m.%Y.")
+    frame.toggle_pickup(row_a)
+    assert frame.grid.GetCellValue(row_a, col("sent_date")) == ""
+    frame.toggle_pickup(row_a)
     frame.change_status([a, b], None, DeliveryStatus.PROBLEM)
     assert {frame.grid.GetCellValue(r, col("delivery_status")) for r in range(2)} == {"Problem sa isporukom"}
     with db.session() as s:
-        assert len(status_history(s, a)) == 2
+        assert len(status_history(s, a)) == 4  # tri klika na kvačicu i isporuka
         assert len(status_history(s, b)) == 1
     dlg = ShipmentFinanceDialog(frame, db, a, "Prvi")
-    assert dlg.count == 2 and dlg.status_list.GetItemText(0, 1) == "Isporuka"
+    assert dlg.count == 4 and dlg.status_list.GetItemText(0, 1) == "Isporuka"
     dlg.Destroy()
 
     frame.pickup_choice.SetSelection(1)  # Čeka kurira
