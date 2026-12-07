@@ -313,6 +313,7 @@ def test_startup_measure_only_with_test_database(monkeypatch, tmp_path):
 
 def test_startup_does_not_load_excel_and_pdf_libraries():
     """openpyxl i ReportLab se učitavaju tek pri izveštaju ili uvozu (brže pokretanje, FAZA 5)."""
+    import os  # ceo env: na Windows-u Python bez SYSTEMROOT ne radi
     import subprocess
     import sys
     from pathlib import Path
@@ -320,7 +321,7 @@ def test_startup_does_not_load_excel_and_pdf_libraries():
     src = Path(__file__).resolve().parent.parent / "src"
     code = ("import sys, dnevnik.__main__, dnevnik.ui.main_window; "
             "print(sorted(m for m in ('openpyxl', 'reportlab') if m in sys.modules))")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={"PYTHONPATH": str(src)})
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(src)})
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "[]"
 
