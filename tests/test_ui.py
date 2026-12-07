@@ -154,10 +154,34 @@ def test_app_configuration_used_at_startup(app):
 
 
 # --- datum ---------------------------------------------------------------------
+def test_picked_up_checkbox_fills_sent_date(frame, db):
+    _add_company(frame, db, "Firma K")
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    assert dlg.sent.GetValue() == ""
+    dlg.picked_up.SetValue(True)
+    dlg._on_picked_up()  # isto što i klik na „Kurir preuzeo“
+    assert dlg.sent.get_date() == date.today()
+    dlg.sent.SetValue("01.12.2026.")  # zaboravljeno: datum se ispravi ručno
+    dlg.recipient.SetValue("Primalac K")
+    dlg.postage.SetValue("100")
+    assert dlg.save()
+    dlg.Destroy()
+    with db.session() as s:
+        from dnevnik.db.models import Shipment
+        assert s.get(Shipment, dlg.saved_id).sent_date == date(2026, 12, 1)
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    dlg.picked_up.SetValue(True)
+    dlg._on_picked_up()
+    dlg.picked_up.SetValue(False)
+    dlg._on_picked_up()  # poništeno: datum se briše
+    assert dlg.sent.GetValue() == ""
+    dlg.Destroy()
+
+
 def test_date_field_is_day_month_year(frame, db):
     _add_company(frame, db, "Firma D")
     dlg = ShipmentDialog(frame, db, frame.current_company_id())
-    assert dlg.sent.GetValue() == date.today().strftime("%d.%m.%Y.")
+    assert dlg.sent.GetValue() == ""  # nova pošiljka nema datum slanja (upisuje se kad kurir preuzme)
     dlg.sent.SetValue("3.4.2026")
     dlg.recipient.SetValue("Primalac D")
     dlg.postage.SetValue("100")

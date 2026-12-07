@@ -201,8 +201,11 @@
   <p>Dugme <em>Nova pošiljka</em>, meni <span class="meni">Pošiljke → Nova pošiljka</span> ili
      <kbd>Ctrl</kbd>+<kbd>N</kbd>. Polja sa zvezdicom (*) su obavezna.</p>
   <ul>
-    <li><strong>Firma pošiljalac, kurirska služba, datum slanja.</strong> Datum se kuca kao cifre — tačke se dodaju
-        same (<code>05122026</code> → <code>05.12.2026.</code>); dugme <em>Kalendar…</em> otvara kalendar.</li>
+    <li><strong>Firma pošiljalac i kurirska služba.</strong></li>
+    <li><strong>Datum slanja</strong> je datum kada je kurir preuzeo pošiljku, pa je pri unosu prazan (datum unosa
+        program pamti sam — kolona „Kreirano“). Kada označite <em>Kurir preuzeo</em>, upisuje se današnji datum; ako
+        ste zaboravili da ga označite na vreme, datum ispravite ručno. Datum se kuca kao cifre — tačke se dodaju same
+        (<code>05122026</code> → <code>05.12.2026.</code>); dugme <em>Kalendar…</em> otvara kalendar.</li>
     <li><strong>Primalac.</strong> Dok kucate ime, telefon ili PIB, program nudi ranije primaoce; izbor iz liste
         popunjava telefon, adresu i mesto. Ako primalac ima više adresa iz ranijih pošiljaka, birate ih u polju
         <em>Adresa</em>. Novi primalac se sam upisuje u bazu primalaca pri čuvanju pošiljke.</li>
@@ -222,7 +225,8 @@
     <li><strong>Izmena:</strong> označite pošiljku i kliknite <em>Izmeni</em>, pritisnite <kbd>Enter</kbd> ili
         dvokliknite red.</li>
     <li><strong>Kopija</strong> (<em>Kopiraj pošiljku</em>, <kbd>Ctrl</kbd>+<kbd>D</kbd>): nova pošiljka sa podacima
-        označene — zgodno kad istom primaocu ili sa istim podacima šaljete ponovo.</li>
+        označene — zgodno kad istom primaocu ili sa istim podacima šaljete ponovo. Kopija nema datum slanja ni broj
+        pošiljke.</li>
   </ul>
 </section>
 
@@ -250,6 +254,9 @@
     <li><strong>Kvačica u koloni „Preuzeto“:</strong> jedan klik menja status preuzimanja te pošiljke.</li>
     <li><span class="meni">Pošiljke → Kurir preuzeo</span> / <span class="meni">Čeka kurira</span> — za sve označene
         pošiljke.</li>
+    <li>Kad se pošiljka označi kao <em>Kurir preuzeo</em> (kvačicom, iz menija, preko <em>Promeni status…</em> ili u
+        proveri statusa kod kurira), datum slanja postaje današnji; vraćanje na <em>Čeka kurira</em> briše datum
+        slanja. Datum se uvek može ispraviti u prozoru pošiljke.</li>
     <li><em>Promeni status…</em> — preuzimanje i/ili isporuka za jednu ili više označenih pošiljaka
         („— ne menjaj —“ ostavlja postojeću vrednost).</li>
     <li><em>Istorija</em> (<span class="meni">Pošiljke → Istorija pošiljke</span>) — sve promene statusa sa datumom i
@@ -297,7 +304,8 @@
         Broj se nalazi bez obzira na razmake i kose crte (<code>688001/123…</code> = <code>688 001 123…</code>);
         telefon bez obzira na razmake i crtice. Velika i mala slova i kvačice se ne razlikuju: „sabac“ nalazi
         „Šabac“, „cacak“ nalazi „Čačak“, a „djordje“ i „dorde“ nalaze „Đorđe“.</li>
-    <li><strong>Firma</strong> i <strong>Godina</strong> (po datumu slanja), <strong>Od / Do</strong> datum —
+    <li><strong>Firma</strong> i <strong>Godina</strong>, <strong>Od / Do</strong> datum (po datumu slanja; pošiljka
+        koju kurir još nije preuzeo računa se po datumu unosa — isto važi za statistiku po mesecima) —
         kuca se ciframa ili bira klikom na sličicu kalendara pored polja (neispravan datum je obojen crveno i ne
         primenjuje se dok se ne ispravi).</li>
     <li><strong>Kurir, Preuzimanje, Isporuka, Plaća, Otkup, Fakturisanje, Isplata otkupa.</strong> Kod
@@ -405,8 +413,8 @@
   <ol>
     <li><span class="meni">Izveštaji → Šablon za uvoz pošiljaka…</span> čuva Excel šablon sa svim kolonama i
         objašnjenjima (list sa uputstvom).</li>
-    <li>Popunite fajl. Obavezne kolone: <strong>Datum slanja, Kurir, Primalac</strong>. Ostale: Firma, Vrsta
-        primaoca, Telefon, Adresa, Mesto, Artikal, Plaća poštarinu, Poštarina, Otkup, Broj pošiljke, Napomena,
+    <li>Popunite fajl. Obavezne kolone: <strong>Kurir, Primalac</strong>. Ostale: Datum slanja (prazno = kurir još
+        nije preuzeo), Firma, Vrsta primaoca, Telefon, Adresa, Mesto, Artikal, Plaća poštarinu, Poštarina, Otkup, Broj pošiljke, Napomena,
         Preuzeto, Isporuka. Program prepoznaje i uobičajene drugačije nazive kolona.</li>
     <li><span class="meni">Datoteka → Uvoz pošiljaka iz Excel-a…</span> → <em>Izaberi fajl…</em>. Ako firma nije u
         fajlu, bira se firma za sve redove.</li>

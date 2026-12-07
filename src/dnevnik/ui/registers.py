@@ -5,6 +5,7 @@ from __future__ import annotations
 import wx
 
 from dnevnik.db.models import DeliveryStatus, RecipientKind
+from dnevnik.dates import format_date
 from dnevnik.db.session import Database
 from dnevnik.services.companies import list_companies, set_company_archived
 from dnevnik.services.couriers import list_couriers
@@ -257,7 +258,7 @@ class RecipientShipmentsDialog(wx.Dialog):
         with db.session() as s:
             rows = list_rows(s, ShipmentFilter(recipient_id=recipient_id), "sent_date", True)
         for r in rows:
-            idx = self.list.InsertItem(self.list.GetItemCount(), r.sent_date.strftime("%d.%m.%Y."))
+            idx = self.list.InsertItem(self.list.GetItemCount(), format_date(r.sent_date))
             for col, value in enumerate([r.company_name, r.courier_name,
                                          ", ".join(x for x in (r.address, r.city) if x), r.article or "",
                                          r.tracking_number or "", DeliveryStatus(r.delivery_status).label], start=1):

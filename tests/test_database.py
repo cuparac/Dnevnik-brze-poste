@@ -19,7 +19,7 @@ def test_database_is_created_on_first_start(tmp_path):
             tables = {r[0] for r in con.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
             version = con.execute(text("SELECT version_num FROM alembic_version")).scalar()
         assert {"company", "courier", "shipment", "alembic_version"} <= tables
-        assert version == "0007"
+        assert version == "0008"
     finally:
         db.close()
 
@@ -129,3 +129,64 @@ def test_upgrade_from_0001_keeps_data_and_adds_prefixes(tmp_path):
             assert s.execute(text("SELECT recipient_name FROM shipment")).scalar() == "Stari primalac"
     finally:
         db.close()
+
+
+def test_upgrade_0008_keeps_data_and_allows_empty_sent_date(tmp_path):
+    """Postojeća baza (0007) sa pošiljkama, istorijom i fakturom: datum slanja postaje neobavezan, podaci ostaju.
+
+    Nadogradnja pravi tabelu pošiljaka iznova, a program radi sa uključenim stranim ključevima — zato se proverava
+    baza u kojoj druge tabele (istorija, stavke fakture) pokazuju na pošiljke."""
+    from datetime import date
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+
+    from dnevnik.db.models import Shipment
+    from dnevnik.db.session import migrations_dir
+    from dnevnik.services.finance import DocumentInput, create_invoice
+    from dnevnik.services.shipments import set_picked_up, status_history
+
+    path = tmp_path / "dnevnik.sqlite3"
+    db = open_database(path)
+    with db.session() as s:
+        company = create_company(s, CompanyInput(name="Firma"))
+        courier = list_couriers(s)[1]
+        sh = create_shipment(s, ShipmentInput(company.id, courier.id, date(2026, 11, 2), "Ana", postage="300"))
+        set_picked_up(s, [sh.id], True)
+        sh.sent_date = date(2026, 11, 2)
+        s.commit()
+        create_invoice(s, DocumentInput(company.id, courier.id, "F1", date(2026, 11, 30), "", [(sh.id, "300")]))
+        sid = sh.id
+    db.close()
+    engine = create_engine(f"sqlite:///{path}")  # vraćanje na 0007 (datum slanja ponovo obavezan)
+    cfg = Config()
+    cfg.set_main_option("script_location", str(migrations_dir()))
+    with engine.begin() as connection:
+        cfg.attributes["connection"] = connection
+        command.downgrade(cfg, "0007")
+    engine.dispose()
+    con = sqlite3.connect(path)
+    assert "sent_date DATE NOT NULL" in con.execute("SELECT sql FROM sqlite_master WHERE name='shipment'").fetchone()[0]
+    con.close()
+
+    db = open_database(path)  # program otvara staru bazu i nadograđuje je
+    try:
+        with db.session() as s:
+            old = s.get(Shipment, sid)
+            assert old.sent_date == date(2026, 11, 2) and old.invoice_status is not None
+            assert len(status_history(s, sid)) == 2  # preuzimanje i fakturisanje
+            new = create_shipment(s, ShipmentInput(old.company_id, old.courier_id, None, "Bojan", postage="200"))
+            assert new.sent_date is None
+        with db.engine.connect() as con2:
+            assert con2.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0008"
+            assert con2.execute(text("PRAGMA foreign_key_check")).fetchall() == []
+            indexes = {r[1] for r in con2.execute(text("PRAGMA index_list('shipment')"))}
+            assert {"ix_shipment_sent", "ix_shipment_company_sent", "ix_shipment_tracking"} <= indexes
+    finally:
+        db.close()
+
+
+def test_foreign_keys_on_after_upgrade(db):
+    with db.engine.connect() as con:
+        assert con.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1

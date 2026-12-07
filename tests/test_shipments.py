@@ -33,7 +33,7 @@ def test_create_shipment_requires_company_and_fields(session, city_express, toda
     msgs = err.value.errors
     assert "Firma pošiljalac je obavezna." in msgs
     assert "Kurirska služba je obavezna." in msgs
-    assert "Datum slanja je obavezan." in msgs
+    assert not any("Datum slanja" in m for m in msgs)  # datum slanja nije obavezan (upisuje se kad kurir preuzme)
     assert "Primalac je obavezan." in msgs
 
 
@@ -203,3 +203,52 @@ def test_search_ignores_serbian_diacritics(session, two_companies, city_express,
     assert len(list_rows(session, ShipmentFilter(search="s"))) == 2  # „s“ nalazi i „š“
     assert [r.name for r in search_recipients(session, "djordje")] == ["Đorđe Šćekić"]
     assert [r.name for r in search_recipients(session, "sava")] == ["Sava Savić"]
+
+
+# --- datum slanja = datum kada je kurir preuzeo (odluka vlasnika 2026-12-07) ------------
+def test_sent_date_empty_until_courier_picks_up(session, two_companies, city_express):
+    from dnevnik.services.shipments import set_picked_up, shipment_to_input, update_shipment
+    from dnevnik.services.status_check import apply_check
+    from dnevnik.db.models import DeliveryStatus
+
+    a, _ = two_companies
+    s = _new(session, a, city_express, None)
+    assert s.sent_date is None and s.created_at is not None  # datum unosa postoji
+    set_picked_up(session, [s.id], True)  # Promeni status / desni klik
+    assert s.sent_date == date.today()
+    set_picked_up(session, [s.id], False)  # poništeno: datum se briše
+    assert s.sent_date is None
+    apply_check(session, s.id, True, DeliveryStatus.IN_TRANSIT)  # provera statusa kod kurira
+    assert s.sent_date == date.today()
+
+    data = shipment_to_input(session, s.id)  # ručna izmena datuma u prozoru pošiljke ostaje
+    data.sent_date = date(2026, 12, 1)
+    update_shipment(session, s.id, data)
+    assert s.sent_date == date(2026, 12, 1)
+    set_picked_up(session, [s.id], True)  # već preuzeta: datum se ne menja
+    assert s.sent_date == date(2026, 12, 1)
+
+    s2 = create_shipment(session, ShipmentInput(a.id, city_express.id, None, "P", postage="100", picked_up=True))
+    assert s2.sent_date == date.today()  # „Kurir preuzeo“ pri unosu, bez datuma: današnji
+
+
+def test_old_dates_kept_and_filters_use_entry_date_when_empty(session, two_companies, city_express):
+    from dnevnik.services.stats import breakdown
+
+    a, _ = two_companies
+    old = _new(session, a, city_express, date(2025, 3, 1))  # stara pošiljka, nije preuzeta: datum ostaje
+    new = _new(session, a, city_express, None)
+    new.created_at = datetime(2026, 11, 20, 9, 30)
+    session.commit()
+    assert old.sent_date == date(2025, 3, 1)
+
+    def ids(**kw):
+        return sorted(r.id for r in list_rows(session, ShipmentFilter(**kw)))
+
+    assert ids(date_from=date(2026, 11, 1), date_to=date(2026, 11, 30)) == [new.id]  # po datumu unosa
+    assert ids(year=2025) == [old.id]
+    assert years_with_data(session) == [2025, 2026]
+    labels = [r.label for r in breakdown(session, ShipmentFilter(), "month")]
+    assert labels == ["mart 2025.", "novembar 2026."]
+    rows = list_rows(session, ShipmentFilter(), "sent_date", False)
+    assert [r.id for r in rows] == [old.id, new.id] and rows[1].sent_date is None

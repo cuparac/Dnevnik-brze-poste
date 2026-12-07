@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Integer, Select, extract, func, or_, select
+from sqlalchemy import Date, Integer, Select, extract, func, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import (
@@ -25,6 +25,7 @@ from dnevnik.db.models import (
     StatusChange,
     StatusKind,
 )
+from dnevnik.dates import format_date
 from dnevnik.money import ZERO, MoneyError, format_amount, from_para, parse_amount
 from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.services import ValidationError
@@ -53,6 +54,10 @@ class ShipmentInput:
     picked_up: bool = False
     delivery_status: DeliveryStatus = DeliveryStatus.IN_TRANSIT
 
+
+# Datum slanja je datum kada je kurir preuzeo pošiljku (prazan dok ne preuzme). Filteri po datumu i godini,
+# statistika i redosled koriste datum slanja, a dok ga nema — datum unosa (odluka vlasnika 2026-12-07).
+SENT_OR_CREATED = type_coerce(func.coalesce(Shipment.sent_date, func.date(Shipment.created_at)), Date)
 
 # Posebne vrednosti filtera (pored pojedinačnih statusa).
 NOT_DELIVERED = "neisporucene"
@@ -94,7 +99,7 @@ PRESET_VIEWS: list[tuple[str, dict]] = [
 class ShipmentRow:
     id: int
     created_at: datetime
-    sent_date: date
+    sent_date: date | None
     company_name: str
     courier_name: str
     recipient_name: str
@@ -146,7 +151,7 @@ class HistoryEntry:
 SORT_COLUMNS = {
     "id": Shipment.id,
     "created_at": Shipment.created_at,
-    "sent_date": Shipment.sent_date,
+    "sent_date": SENT_OR_CREATED,
     "company_name": Company.name,
     "courier_name": Courier.name,
     "recipient_name": Shipment.recipient_name,
@@ -196,8 +201,6 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     courier = session.get(Courier, data.courier_id) if data.courier_id else None
     if courier is None:
         errors.append("Kurirska služba je obavezna.")
-    if data.sent_date is None:
-        errors.append("Datum slanja je obavezan.")
     if not (data.recipient_name or "").strip():
         errors.append("Primalac je obavezan.")
     postage = _optional_amount(data.postage, "Poštarina", errors)
@@ -214,7 +217,8 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     return dict(
         company_id=company.id,
         courier_id=courier.id,
-        sent_date=data.sent_date,
+        # Označeno „Kurir preuzeo“ bez datuma: datum slanja je današnji.
+        sent_date=data.sent_date or (date.today() if data.picked_up else None),
         recipient_name=data.recipient_name.strip(),
         recipient_phone=_clean(data.recipient_phone),
         recipient_kind=RecipientKind(data.recipient_kind).value,
@@ -284,7 +288,7 @@ def update_shipment(session: Session, shipment_id: int, data: ShipmentInput, com
         setattr(shipment, key, value)
     shipment.updated_at = datetime.now()
     finance.recompute_statuses(session, shipment, finance.SOURCE_SHIPMENT)
-    _change_pickup(session, shipment, bool(data.picked_up), source)
+    _change_pickup(session, shipment, bool(data.picked_up), source, set_date=False)  # datum je iz unosa
     _change_delivery(session, shipment, DeliveryStatus(data.delivery_status), source)
     if commit:
         session.commit()
@@ -308,10 +312,10 @@ def shipment_to_input(session: Session, shipment_id: int) -> ShipmentInput:
     )
 
 
-def copy_input(session: Session, shipment_id: int, today: date | None = None) -> ShipmentInput:
-    """Podaci za novu pošiljku napravljenu kopiranjem: novi datum, bez broja pošiljke, početni statusi."""
+def copy_input(session: Session, shipment_id: int) -> ShipmentInput:
+    """Podaci za novu pošiljku napravljenu kopiranjem: bez datuma slanja i broja pošiljke, početni statusi."""
     data = shipment_to_input(session, shipment_id)
-    data.sent_date = today or date.today()
+    data.sent_date = None
     data.tracking_number = ""
     data.picked_up = False
     data.delivery_status = DeliveryStatus.IN_TRANSIT
@@ -327,7 +331,8 @@ def delete_shipments(session: Session, shipment_ids: list[int]) -> int:
     for sid in shipment_ids:
         shipment = session.get(Shipment, sid)
         if shipment is not None and not shipment.is_deleted and finance.has_finance_items(session, sid):
-            blocked.append(f"{shipment.recipient_name} ({shipment.sent_date.strftime('%d.%m.%Y.')})")
+            when = shipment.sent_date or shipment.created_at.date()
+            blocked.append(f"{shipment.recipient_name} ({format_date(when)})")
     if blocked:
         raise ValidationError(
             ["Ove pošiljke su na fakturi ili isplati otkupa i ne mogu se obrisati: " + ", ".join(blocked) + ".",
@@ -348,7 +353,7 @@ def delete_shipments(session: Session, shipment_ids: list[int]) -> int:
 class DeletedRow:
     id: int
     deleted_at: datetime | None  # None za pošiljke obrisane u verziji pre 0.2.0
-    sent_date: date
+    sent_date: date | None
     company_name: str
     courier_name: str
     recipient_name: str
@@ -394,11 +399,16 @@ def _record(session: Session, shipment: Shipment, kind: StatusKind, old: str, ne
     ))
 
 
-def _change_pickup(session: Session, shipment: Shipment, picked_up: bool, source: str = "rucno") -> bool:
+def _change_pickup(session: Session, shipment: Shipment, picked_up: bool, source: str = "rucno",
+                   set_date: bool = True) -> bool:
+    """Promena preuzimanja sa istorijom. `set_date`: „Kurir preuzeo“ upisuje današnji datum slanja, a poništavanje
+    ga briše (pri izmeni pošiljke datum dolazi iz prozora, pa se ne dira)."""
     if bool(shipment.picked_up) == picked_up:
         return False
     old = PickupStatus.from_bool(bool(shipment.picked_up)).value
     shipment.picked_up = picked_up
+    if set_date:
+        shipment.sent_date = date.today() if picked_up else None
     _record(session, shipment, StatusKind.PICKUP, old, PickupStatus.from_bool(picked_up).value, source)
     return True
 
@@ -472,13 +482,11 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
     if flt.company_id is not None:
         stmt = stmt.where(Shipment.company_id == flt.company_id)
     if flt.year is not None:
-        stmt = stmt.where(
-            Shipment.sent_date >= date(flt.year, 1, 1), Shipment.sent_date <= date(flt.year, 12, 31)
-        )
+        stmt = stmt.where(SENT_OR_CREATED >= date(flt.year, 1, 1), SENT_OR_CREATED <= date(flt.year, 12, 31))
     if flt.date_from is not None:
-        stmt = stmt.where(Shipment.sent_date >= flt.date_from)
+        stmt = stmt.where(SENT_OR_CREATED >= flt.date_from)
     if flt.date_to is not None:
-        stmt = stmt.where(Shipment.sent_date <= flt.date_to)
+        stmt = stmt.where(SENT_OR_CREATED <= flt.date_to)
     if flt.courier_id is not None:
         stmt = stmt.where(Shipment.courier_id == flt.courier_id)
     if flt.picked_up is not None:
@@ -589,7 +597,7 @@ def totals(session: Session, flt: ShipmentFilter) -> Totals:
 
 def years_with_data(session: Session) -> list[int]:
     stmt = (
-        select(extract("year", Shipment.sent_date).label("y"))
+        select(extract("year", SENT_OR_CREATED).label("y"))
         .where(Shipment.is_deleted.is_(False))
         .distinct()
         .order_by("y")

@@ -27,7 +27,7 @@ PREFIX_FROM_MENU = {"City Express"}
 @dataclass
 class CheckItem:
     id: int
-    sent_date: date
+    sent_date: date | None
     recipient_name: str
     courier_name: str
     tracking_number: str | None

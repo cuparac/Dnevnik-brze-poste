@@ -63,11 +63,24 @@ def migrations_dir() -> Path:
 
 
 def upgrade_to_head(engine: Engine) -> None:
+    """Nadogradnja baze. Migracija koja menja kolonu u SQLite-u pravi tabelu iznova (npr. 0008 za pošiljke), a
+    brisanje stare tabele ne prolazi dok druge tabele (istorija, fakture) pokazuju na nju — zato se strani ključevi
+    tokom nadogradnje isključuju (kako preporučuje SQLite), a pre potvrde se proverava da su sve veze ispravne."""
     cfg = Config()
     cfg.set_main_option("script_location", str(migrations_dir()))
-    with engine.begin() as connection:
-        cfg.attributes["connection"] = connection
-        command.upgrade(cfg, "head")
+    with engine.connect() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")  # radi samo van transakcije
+        connection.commit()
+        try:
+            with connection.begin():
+                cfg.attributes["connection"] = connection
+                command.upgrade(cfg, "head")
+                broken = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+                if broken:
+                    raise RuntimeError(f"Nadogradnja baze nije uspela: neispravne veze u tabelama ({broken[:3]}).")
+        finally:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            connection.commit()
 
 
 def open_database(path: Path) -> Database:

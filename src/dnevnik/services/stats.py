@@ -26,7 +26,8 @@ from dnevnik.db.models import (
     Shipment,
 )
 from dnevnik.money import ZERO, from_para
-from dnevnik.services.shipments import NOT_DELIVERED, NOT_INVOICED_ANY, NOT_PAID_ANY, ShipmentFilter, _apply_filter
+from dnevnik.services.shipments import (NOT_DELIVERED, NOT_INVOICED_ANY, NOT_PAID_ANY, SENT_OR_CREATED, ShipmentFilter,
+                                        _apply_filter)
 
 MONTHS = ["januar", "februar", "mart", "april", "maj", "jun", "jul", "avgust", "septembar", "oktobar",
           "novembar", "decembar"]
@@ -166,7 +167,7 @@ def breakdown(session: Session, flt: ShipmentFilter, grouping: str) -> list[Stat
             rows.append(StatRow(r[1], _figures(r[2:]), {"company_id": r[0]}))
     elif grouping in ("year", "month"):
         fmt = "%Y" if grouping == "year" else "%Y-%m"
-        key = func.strftime(fmt, Shipment.sent_date)
+        key = func.strftime(fmt, SENT_OR_CREATED)  # datum slanja, a dok ga nema — datum unosa
         stmt = _query(flt, [key]).group_by(key).order_by(key)
         for r in session.execute(stmt):
             if grouping == "year":

@@ -17,8 +17,9 @@ class DateError(ValueError):
     pass
 
 
-def format_date(value: date) -> str:
-    return value.strftime(DATE_FORMAT)
+def format_date(value: date | None) -> str:
+    """dd.mm.gggg.; prazno za None (npr. pošiljka koju kurir još nije preuzeo nema datum slanja)."""
+    return value.strftime(DATE_FORMAT) if value else ""
 
 
 def parse_date(text: str, today: date | None = None) -> date:

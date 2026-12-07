@@ -14,7 +14,6 @@ from dnevnik.services.shipments import (
     create_shipment,
     list_rows,
     set_delivery_status,
-    set_picked_up,
     totals,
 )
 from dnevnik.services.stats import apply, breakdown, summary, tiles
@@ -26,16 +25,15 @@ def data(session, two_companies):
     couriers = {c.name: c for c in list_couriers(session)}
     bex, aks = couriers["BEX"], couriers["AKS"]
 
-    def ship(company, courier, day, postage="300", cod="", payer=PostagePayer.SENDER):
+    def ship(company, courier, day, postage="300", cod="", payer=PostagePayer.SENDER, picked=True):
         return create_shipment(session, ShipmentInput(company.id, courier.id, day, "P", postage=postage,
-                                                      cod_amount=cod, postage_payer=payer))
+                                                      cod_amount=cod, postage_payer=payer, picked_up=picked))
 
     s1 = ship(a, bex, date(2026, 11, 3), "300", "1000")
     s2 = ship(a, bex, date(2026, 12, 1), "200")
-    s3 = ship(a, aks, date(2026, 12, 15), "150", "500", PostagePayer.RECIPIENT)
+    s3 = ship(a, aks, date(2026, 12, 15), "150", "500", PostagePayer.RECIPIENT, picked=False)
     s4 = ship(b, bex, date(2025, 6, 1), "100", "700")
     set_delivery_status(session, [s1.id, s4.id], DeliveryStatus.DELIVERED)
-    set_picked_up(session, [s1.id, s2.id, s4.id], True)
     create_invoice(session, DocumentInput(a.id, bex.id, "F1", date(2026, 12, 20), "", [(s1.id, "300"), (s2.id, "50")]))
     create_payout(session, DocumentInput(a.id, bex.id, "", date(2026, 12, 20), "", [(s1.id, "400")]))
     return a, b, bex, aks

@@ -46,7 +46,9 @@ class ImportColumn:
 
 
 IMPORT_COLUMNS: list[ImportColumn] = [
-    ImportColumn("sent_date", "Datum slanja", ("datum slanja", "datum"), True, "dan.mesec.godina ili Excel datum"),
+    ImportColumn("sent_date", "Datum slanja", ("datum slanja", "datum"), False,
+                 "datum kada je kurir preuzeo (dan.mesec.godina ili Excel datum); prazno = još nije preuzeta, "
+                 "a uz Preuzeto = Da upisuje se današnji datum"),
     ImportColumn("company", "Firma", ("firma", "firma posiljalac", "posiljalac"), False,
                  "naziv firme iz programa; ako kolone nema ili je prazna, koristi se firma izabrana pri uvozu"),
     ImportColumn("courier", "Kurir", ("kurir", "kurirska sluzba"), True, "naziv kurirske službe iz programa"),

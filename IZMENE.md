@@ -4,6 +4,12 @@ Ovaj spisak se prikazuje u programu (*Pomoć → Proveri ažuriranja…* → „
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.0.1 — 07.12.2026.
+- Datum slanja je datum kada je kurir preuzeo pošiljku: pri unosu je prazan, a upisuje se današnji kada se označi
+  *Kurir preuzeo* (može se ispraviti ručno). Vraćanje na *Čeka kurira* briše datum slanja. Postojeći datumi ostaju.
+- Filteri po datumu i godini, statistika po mesecima i redosled: pošiljka bez datuma slanja računa se po datumu unosa.
+- Uvoz iz Excel-a: kolona *Datum slanja* više nije obavezna.
+
 ## 1.0.0 — 06.12.2026.
 - Verzija 1.0: završno testiranje svih delova programa i Windows instalacije na Windows 10 32-bit.
 - „Šta je novo“ pri proveri ažuriranja prikazuje spisak izmena — i za sve preskočene verzije.

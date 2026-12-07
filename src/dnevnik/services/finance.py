@@ -167,7 +167,7 @@ class OpenItem:
     """Pošiljka ponuđena za fakturu ili isplatu: ukupan iznos, ranije pokriveno, preostalo."""
 
     shipment_id: int
-    sent_date: date
+    sent_date: date | None
     recipient_name: str
     tracking_number: str | None
     total: Decimal
@@ -247,7 +247,7 @@ def _open_items(session: Session, kind: _Kind, shipment_ids: list[int],
         if s is None:
             continue
         reason = kind.eligible(s)
-        name = f"{s.recipient_name} ({format_date(s.sent_date)})"
+        name = f"{s.recipient_name} ({format_date(s.sent_date or s.created_at.date())})"
         if reason:
             errors.append(f"{name}: {reason}.")
             continue
@@ -305,7 +305,7 @@ def _validate_document(session: Session, kind: _Kind, data: DocumentInput, doc_i
         if s is None:
             errors.append("Pošiljka ne postoji.")
             continue
-        name = f"{s.recipient_name} ({format_date(s.sent_date)})"
+        name = f"{s.recipient_name} ({format_date(s.sent_date or s.created_at.date())})"
         reason = kind.eligible(s)
         if reason:
             errors.append(f"{name}: {reason}.")
@@ -500,7 +500,7 @@ def shipment_documents(session: Session, shipment_id: int) -> list[ShipmentDocum
 # --- dokument za štampu (PDF) -----------------------------------------------------------
 @dataclass
 class DocumentLine:
-    sent_date: date
+    sent_date: date | None
     recipient_name: str
     city: str
     tracking_number: str
@@ -550,7 +550,7 @@ def document_detail(session: Session, invoice: bool, doc_id: int) -> DocumentDet
                      i.shipment.tracking_number or "", kind.total(i.shipment), i.amount)
         for i in doc.items
     ]
-    lines.sort(key=lambda line: (line.sent_date, line.recipient_name.lower()))
+    lines.sort(key=lambda line: (line.sent_date or date.max, line.recipient_name.lower()))
     return DocumentDetail(
         invoice=invoice,
         number=(doc.number if invoice else doc.reference) or "",

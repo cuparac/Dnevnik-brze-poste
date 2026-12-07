@@ -253,8 +253,10 @@ class ShipmentDialog(_FormDialog):
         self.company.SetSelection(ids.index(wanted) if wanted in ids else 0)
         self.courier = self.add_field("Kurirska služba *", wx.Choice(p, choices=[c[1] for c in self.couriers]))
         self.courier.SetSelection(0)
-        self.sent = DateField(p, initial.sent_date if initial else date.today())
-        self.add_field("Datum slanja *", self.sent, date_row(p, self.sent))
+        # Datum slanja = kada je kurir preuzeo: prazan pri unosu, upisuje se uz „Kurir preuzeo“ (može i ručno).
+        self.sent = DateField(p, initial.sent_date if initial else None, allow_empty=True)
+        self.sent.SetHint("upisuje se kad kurir preuzme")
+        self.add_field("Datum slanja", self.sent, date_row(p, self.sent))
         self.recipient = self.add_field("Primalac *", wx.TextCtrl(p))
         self.recipient.SetHint("kucajte ime, telefon ili PIB — program nudi ranije primaoce")
         self.kind = self.add_field(
@@ -289,6 +291,7 @@ class ShipmentDialog(_FormDialog):
         self._fields.append(self.delivery)
 
         self.payer.Bind(wx.EVT_RADIOBOX, self._on_payer)
+        self.picked_up.Bind(wx.EVT_CHECKBOX, self._on_picked_up)
         self.courier.Bind(wx.EVT_CHOICE, lambda _e: self._update_prefixes())
         self.address.Bind(wx.EVT_COMBOBOX, self._on_address_chosen)
         self.recipient.Bind(wx.EVT_TEXT, self._on_recipient_text)
@@ -307,6 +310,10 @@ class ShipmentDialog(_FormDialog):
         if event.GetEventObject() is self:
             self.suggestions.destroy()
         event.Skip()
+
+    def _on_picked_up(self, _event=None) -> None:
+        """„Kurir preuzeo“ upisuje današnji datum slanja (može se izmeniti); poništavanje ga briše."""
+        self.sent.set_date(date.today() if self.picked_up.GetValue() else None)
 
     # --- popunjavanje ----------------------------------------------------------
     def _fill(self, d: ShipmentInput) -> None:

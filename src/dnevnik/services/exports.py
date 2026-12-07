@@ -36,7 +36,7 @@ from dnevnik.db.models import (
 from dnevnik.dates import format_date
 from dnevnik.money import format_amount
 from dnevnik.services.finance import DocumentDetail
-from dnevnik.services.shipments import ShipmentRow, Totals
+from dnevnik.services.shipments import SENT_OR_CREATED, ShipmentRow, Totals
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,7 @@ def _label(enum_cls, value) -> str:
 REPORT_COLUMNS: list[ReportColumn] = [
     ReportColumn("rb", "Rb.", 12, lambda r: "", "index"),
     ReportColumn("created_at", "Kreirano", 20, lambda r: r.created_at.strftime("%d.%m.%Y."), "date"),
-    ReportColumn("sent_date", "Datum slanja", 20, lambda r: r.sent_date.strftime("%d.%m.%Y."), "date"),
+    ReportColumn("sent_date", "Datum slanja", 20, lambda r: format_date(r.sent_date), "date"),
     ReportColumn("company_name", "Firma", 34, lambda r: r.company_name),
     ReportColumn("courier_name", "Kurir", 24, lambda r: r.courier_name),
     ReportColumn("recipient_name", "Primalac", 40, lambda r: r.recipient_name),
@@ -379,7 +379,7 @@ def export_recipients_xlsx(session: Session, path: Path) -> int:
     """Svi primaoci (zajednički za sve firme) sa brojem pošiljaka; vraća broj primalaca."""
     path = Path(path)
     stats = (select(Shipment.recipient_id, func.count(Shipment.id).label("n"),
-                    func.max(Shipment.sent_date).label("last"))
+                    func.max(SENT_OR_CREATED).label("last"))
              .where(Shipment.is_deleted.is_(False)).group_by(Shipment.recipient_id).subquery())
     stmt = (select(Recipient, stats.c.n, stats.c.last).outerjoin(stats, stats.c.recipient_id == Recipient.id)
             .order_by(Recipient.name, Recipient.id))

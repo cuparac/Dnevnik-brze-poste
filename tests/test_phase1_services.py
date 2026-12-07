@@ -181,9 +181,9 @@ def test_edit_copy_delete(session, two_companies, city_express, bex):
     assert (s.company_id, s.courier_id, s.tracking_number, s.article) == (b.id, bex.id, "BX99", "Novi artikal")
     assert s.updated_at is not None
 
-    copy = copy_input(session, s.id, today=date(2026, 12, 10))
+    copy = copy_input(session, s.id)  # kopija nema datum slanja (upisuje se kad kurir preuzme)
     assert (copy.sent_date, copy.tracking_number, copy.recipient_name, copy.address) == (
-        date(2026, 12, 10), "", "Petar Petrović", "Ulica 1")
+        None, "", "Petar Petrović", "Ulica 1")
     s2 = create_shipment(session, copy)
     assert s2.id != s.id and s2.recipient_id == s.recipient_id
 
@@ -218,12 +218,12 @@ def test_status_changes_are_recorded(session, two_companies, city_express):
 # --- filteri -----------------------------------------------------------------
 def test_combined_filters(session, two_companies, city_express, bex):
     a, b = two_companies
-    s1 = create_shipment(session, _input(a, city_express, sent_date=date(2026, 1, 10), cod_amount="1000"))
+    s1 = create_shipment(session, _input(a, city_express, sent_date=date(2026, 1, 10), cod_amount="1000",
+                                         picked_up=True))
     s2 = create_shipment(session, _input(a, bex, sent_date=date(2026, 2, 10)))
     s3 = create_shipment(session, _input(b, bex, sent_date=date(2026, 3, 10), postage_payer=PostagePayer.RECIPIENT,
                                          postage="", recipient_name="Jovan", recipient_phone="063 000 000",
-                                         address="Bulevar 7", city="Niš"))
-    set_picked_up(session, [s1.id, s3.id], True)
+                                         address="Bulevar 7", city="Niš", picked_up=True))
     set_delivery_status(session, [s1.id], DeliveryStatus.DELIVERED)
     set_delivery_status(session, [s3.id], DeliveryStatus.PROBLEM)
 

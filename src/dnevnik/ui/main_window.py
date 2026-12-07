@@ -888,7 +888,8 @@ class MainFrame(wx.Frame):
             return
         if len(ids) == 1:
             row = self.table.rows[self.selected_rows()[0]]
-            text = f"Obrisati pošiljku za „{row.recipient_name}“ od {format_date(row.sent_date)}?"
+            text = (f"Obrisati pošiljku za „{row.recipient_name}“ od "
+                    f"{format_date(row.sent_date or row.created_at.date())}?")
         else:
             text = f"Obrisati {len(ids)} označenih pošiljaka?"
         if not confirm(self, text, "Brisanje pošiljke"):
@@ -958,7 +959,7 @@ class MainFrame(wx.Frame):
             return
         row = self.table.rows[self.selected_rows()[0]]
         with ShipmentFinanceDialog(self, self.db, row.id,
-                                   f"{row.recipient_name}, {format_date(row.sent_date)}") as dlg:
+                                   f"{row.recipient_name}, {format_date(row.sent_date or row.created_at.date())}") as dlg:
             dlg.ShowModal()
 
     # --- finansije -------------------------------------------------------------

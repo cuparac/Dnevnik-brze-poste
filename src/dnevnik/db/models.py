@@ -184,7 +184,8 @@ class Shipment(Base):
     company_id: Mapped[int] = mapped_column(ForeignKey("company.id"))
     courier_id: Mapped[int] = mapped_column(ForeignKey("courier.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    sent_date: Mapped[date] = mapped_column(Date)
+    # Datum kada je kurir preuzeo pošiljku (prazno dok ne preuzme; od migracije 0008).
+    sent_date: Mapped[date | None] = mapped_column(Date)
     recipient_name: Mapped[str] = mapped_column(String(200))
     recipient_phone: Mapped[str | None] = mapped_column(String(50))
     article: Mapped[str | None] = mapped_column(String(200))

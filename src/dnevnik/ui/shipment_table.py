@@ -32,7 +32,8 @@ class Column:
 COLUMNS: list[Column] = [
     Column("", "Rb.", 50, lambda i, r: str(i + 1), right=True),
     Column("created_at", "Kreirano", 90, lambda i, r: r.created_at.strftime("%d.%m.%Y.")),
-    Column("sent_date", "Datum slanja", 95, lambda i, r: r.sent_date.strftime("%d.%m.%Y.")),
+    # Datum slanja = kada je kurir preuzeo; prazno dok ne preuzme.
+    Column("sent_date", "Datum slanja", 95, lambda i, r: r.sent_date.strftime("%d.%m.%Y.") if r.sent_date else ""),
     Column("company_name", "Firma", 140, lambda i, r: r.company_name),
     Column("courier_name", "Kurir", 100, lambda i, r: r.courier_name),
     Column("recipient_name", "Primalac", 170, lambda i, r: r.recipient_name),

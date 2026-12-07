@@ -152,7 +152,7 @@ def test_template(tmp_path, session, two_companies):
     path = export_import_template(session, tmp_path / "sablon.xlsx")
     wb = load_workbook(path)
     ws = wb["Pošiljke"]
-    assert ws["A1"].value == "Datum slanja *" and ws.max_row == 1  # bez primera podataka
+    assert ws["A1"].value == "Datum slanja" and ws.max_row == 1  # bez primera podataka
     text = " ".join(str(c.value) for row in wb["Uputstvo"].iter_rows() for c in row if c.value)
     assert "Firma A" in text and "City Express" in text
     preview = preview_import(session, path, None)  # prazan šablon: nema redova, nema greške
