@@ -41,3 +41,6 @@ DnevnikBrzePoste-dijagnostika/
 
 # Test podaci za ručnu proveru (izmišljeni, npr. Excel za uvoz) — samo lokalno
 /test-podaci/
+
+# Rezultati tehničke provere (test baza, izveštaji) — ne idu u repozitorijum
+/DnevnikBrzePoste-dijagnostika*/
