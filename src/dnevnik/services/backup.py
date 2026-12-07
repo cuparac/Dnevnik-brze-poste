@@ -23,15 +23,20 @@ KIND_MANUAL = "rucna"
 KIND_AUTO = "automatska"
 KIND_BEFORE_RESTORE = "pre_vracanja"
 KIND_RESTORE = "vracanje"
+KIND_BEFORE_COMPACT = "pre_sazimanja"
+KIND_COMPACT = "sazimanje"
 KIND_LABELS = {
     KIND_MANUAL: "Ručna kopija",
     KIND_AUTO: "Automatska kopija",
     KIND_BEFORE_RESTORE: "Kopija pre vraćanja",
     KIND_RESTORE: "Vraćanje baze",
+    KIND_BEFORE_COMPACT: "Kopija pre sažimanja",
+    KIND_COMPACT: "Sažimanje i provera",
 }
 
 AUTO_PREFIX = "dnevnik_auto_"
 MANUAL_PREFIX = "dnevnik_backup_"
+COMPACT_PREFIX = "dnevnik_pre_sazimanja_"
 DEFAULT_KEEP = 7
 
 # Podešavanja (tabela `setting`).
@@ -96,7 +101,7 @@ def list_records(session: Session, limit: int = 500) -> list[BackupRecord]:
 
 def backup_with_record(db, target_dir: Path, kind: str = KIND_MANUAL) -> Path:
     """Kopija + upis u evidenciju (i neuspeh se upisuje)."""
-    prefix = AUTO_PREFIX if kind == KIND_AUTO else MANUAL_PREFIX
+    prefix = {KIND_AUTO: AUTO_PREFIX, KIND_BEFORE_COMPACT: COMPACT_PREFIX}.get(kind, MANUAL_PREFIX)
     try:
         path = create_backup(db.path, target_dir, prefix)
     except (BackupError, OSError, sqlite3.Error) as err:
@@ -165,6 +170,54 @@ def auto_backup(db) -> Path | None:
     path = backup_with_record(db, settings.folder, KIND_AUTO)
     prune_auto_backups(settings.folder, settings.keep)
     return path
+
+
+# --- sažimanje i provera ----------------------------------------------------------------
+@dataclass
+class CompactResult:
+    size_before: int
+    size_after: int
+    safety_copy: Path
+
+
+def compact_database(db, safety_dir: Path | None = None) -> CompactResult:
+    """„Sažmi i proveri bazu“: provera ispravnosti → kopija baze → VACUUM (posle brisanja mnogo pošiljaka fajl se
+    smanjuje) → ponovna provera. Ako baza nije ispravna, ništa se ne menja i javlja se greška."""
+    path = Path(db.path)
+    if not integrity_ok(path):
+        with db.session() as s:
+            record(s, KIND_COMPACT, path, ok=False, message="provera ispravnosti nije prošla, baza nije menjana")
+        raise BackupError("Provera ispravnosti baze nije prošla — baza nije menjana. Vratite bazu iz poslednje "
+                          "ispravne rezervne kopije (Vrati bazu iz kopije…).")
+    if safety_dir is None:  # folder automatskih kopija iz podešavanja
+        with db.session() as s:
+            safety_dir = auto_settings(s, path).folder
+    safety_dir = Path(safety_dir)
+    try:
+        safety_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as err:
+        raise BackupError(f"Folder za kopiju pre sažimanja nije dostupan: {safety_dir}\n{err}") from err
+    safety = backup_with_record(db, safety_dir, KIND_BEFORE_COMPACT)
+    before = path.stat().st_size
+    db.engine.dispose()  # VACUUM traži da nijedna druga veza nema otvorenu transakciju
+    con = sqlite3.connect(str(path), isolation_level=None)
+    try:
+        con.execute("VACUUM")
+        con.execute("PRAGMA optimize")
+    except sqlite3.Error as err:
+        with db.session() as s:
+            record(s, KIND_COMPACT, path, ok=False, message=str(err))
+        raise BackupError(f"Sažimanje baze nije uspelo (baza nije menjana): {err}") from err
+    finally:
+        con.close()
+    if not integrity_ok(path):  # ne bi trebalo da se desi; kopija od malopre ostaje za vraćanje
+        with db.session() as s:
+            record(s, KIND_COMPACT, path, ok=False, message="provera posle sažimanja nije prošla")
+        raise BackupError(f"Provera posle sažimanja nije prošla. Vratite bazu iz kopije:\n{safety}")
+    after = path.stat().st_size
+    with db.session() as s:
+        record(s, KIND_COMPACT, path, message=f"baza je ispravna; veličina pre {before} B, posle {after} B")
+    return CompactResult(before, after, safety)
 
 
 # --- vraćanje baze ----------------------------------------------------------------------

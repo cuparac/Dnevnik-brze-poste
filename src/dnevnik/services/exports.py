@@ -9,17 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from openpyxl import Workbook
-from openpyxl.cell import WriteOnlyCell
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.units import mm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+# openpyxl i ReportLab se učitavaju u funkcijama, tek pri izveštaju (brže pokretanje programa, FAZA 5).
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -120,6 +111,8 @@ class ReportInfo:
 
 def register_fonts() -> tuple[str, str]:
     """Registruje font sa srpskim slovima i vraća (obični, podebljani)."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
     if "DnevnikSans" in pdfmetrics.getRegisteredFontNames():
         return "DnevnikSans", "DnevnikSans-Bold"
     platform_key = "win32" if sys.platform == "win32" else sys.platform
@@ -155,6 +148,11 @@ def finance_summary(totals: Totals) -> list[tuple[str, str]]:
 
 def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: Path,
                columns: list[str] | None = None) -> Path:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     regular, bold = register_fonts()
     path = Path(path)
     cols = resolve_columns(columns, DEFAULT_PDF_COLUMNS)
@@ -235,6 +233,11 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
 
 def export_document_pdf(detail: DocumentDetail, path: Path) -> Path:
     """Faktura kurira ili isplata otkupa kao poseban dokument (A4 uspravno): zaglavlje, stavke, ukupno."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     regular, bold = register_fonts()
     path = Path(path)
     generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
@@ -311,6 +314,8 @@ def _escape(text: str) -> str:
 
 
 def _xlsx_cell(ws, value, bold=False, fmt=None, header=False, size=None):
+    from openpyxl.cell import WriteOnlyCell
+    from openpyxl.styles import Alignment, Font, PatternFill
     c = WriteOnlyCell(ws, value=value)
     if header:
         c.font = Font(bold=True, color="FFFFFF")
@@ -329,6 +334,8 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
 
     Datumi su Excel datumi, iznosi su brojevi (sa formatom), pa se mogu sabirati u Excel-u.
     """
+    from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
     path = Path(path)
     cols = resolve_columns(columns, [c.key for c in REPORT_COLUMNS])
     wb = Workbook(write_only=True)
@@ -377,6 +384,8 @@ RECIPIENT_COLUMNS = [("Ime i prezime / naziv", 34), ("Vrsta lica", 14), ("PIB", 
 
 def export_recipients_xlsx(session: Session, path: Path) -> int:
     """Svi primaoci (zajednički za sve firme) sa brojem pošiljaka; vraća broj primalaca."""
+    from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
     path = Path(path)
     stats = (select(Shipment.recipient_id, func.count(Shipment.id).label("n"),
                     func.max(SENT_OR_CREATED).label("last"))

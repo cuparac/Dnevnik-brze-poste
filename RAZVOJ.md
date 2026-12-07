@@ -61,8 +61,9 @@ PYTHONPATH=src .venv/bin/python -m dnevnik --dijagnostika <folder>
 
 Isto radi i zapakovan program: `DnevnikBrzePoste.exe --dijagnostika <folder>`, a za korisnike
 `packaging/pokreni-dijagnostiku.bat` (stavlja se pored `.exe`). Provera pravi posebnu test bazu u zadatom
-folderu, meri rad sa 50.000 pošiljaka, PDF, Excel, rezervnu kopiju i glavni prozor, i upisuje `dijagnostika.txt`.
-Korisnička baza se ne dira.
+folderu, meri rad sa 50.000 pošiljaka, PDF, Excel, rezervnu kopiju, glavni prozor i pokretanje programa do
+prikazanog glavnog prozora (3 puta, sa vremenom po fazama), i upisuje `dijagnostika.txt`. Korisnička baza se ne
+dira. Drugi broj test pošiljaka: `--zapisa 200000` (GitHub build tako proverava i veliku bazu na Windows-u).
 
 ## Build
 
@@ -129,14 +130,17 @@ Workflow prekida izdanje ako se tag i verzija u kodu ne slažu ili ako u `IZMENE
 Šema je u `src/dnevnik/db/models.py`. Svaka izmena šeme ide kroz Alembic migraciju u
 `src/dnevnik/migrations/versions/`: novi fajl sa sledećim brojem (`0008_…py`), `revision = "0008"` i
 `down_revision` = prethodna migracija. Program pri svakom otvaranju baze primenjuje migracije koje nedostaju, pa
-se stare baze i rezervne kopije same nadograđuju. Za svaku migraciju dodajte test nadogradnje (vidi
-`tests/test_database.py`).
+se stare baze i rezervne kopije same nadograđuju. Uz novu migraciju upišite njenu oznaku u `HEAD_REVISION`
+(`src/dnevnik/db/session.py`): kada je baza već na toj verziji, Alembic se pri pokretanju ne učitava (test
+proverava da se `HEAD_REVISION` slaže sa poslednjom migracijom). Za svaku migraciju dodajte test nadogradnje
+(vidi `tests/test_database.py`).
 
 ## Struktura
 
 ```
 src/dnevnik/
   __main__.py      pokretanje (python -m dnevnik), --dijagnostika
+  errorlog.py      dnevnik grešaka (greske.log pored baze)
   db/              modeli i otvaranje baze
   migrations/      Alembic migracije
   services/        poslovna logika (bez interfejsa): pošiljke, finansije, izveštaji, uvoz, kopije, ažuriranja…

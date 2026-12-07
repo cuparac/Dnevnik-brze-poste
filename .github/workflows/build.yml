@@ -27,7 +27,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: v
         name: Verzija iz src/dnevnik/__init__.py
         run: |
@@ -62,8 +62,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
           architecture: ${{ matrix.arch }}
@@ -92,9 +92,18 @@ jobs:
           $exe = "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste.exe"
           $p = Start-Process -FilePath $exe -ArgumentList '--dijagnostika', "$PWD\dijagnostika" -Wait -PassThru
           Get-Content dijagnostika\dijagnostika.txt
-          $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Procesor|Python:|REZULTAT|Najve|\[GREŠKA\]|\[OK\] +(Glavni prozor|HTTPS|Korisni))'
+          $sel = Select-String -Path dijagnostika\dijagnostika.txt -Pattern '^(Windows arhitektura|Procesor|Python:|REZULTAT|Najve|\[GREŠKA\]|\[OK\] +(Glavni prozor|Pokretanje|HTTPS|Korisni))'
           foreach ($l in $sel) { Write-Output "::notice title=Dijagnostika ${{ matrix.arch }}::$($l.Line)" }
           if ($p.ExitCode -ne 0) { Write-Output "::error::Dijagnostika nije prošla (exit $($p.ExitCode))"; exit 1 }
+      - name: Dijagnostika sa velikom bazom (200.000 pošiljaka)
+        shell: pwsh
+        run: |
+          $exe = "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList '--dijagnostika', "$PWD\dijagnostika-200k", '--zapisa', '200000' -Wait -PassThru
+          Get-Content dijagnostika-200k\dijagnostika.txt
+          $sel = Select-String -Path dijagnostika-200k\dijagnostika.txt -Pattern '^(REZULTAT|Najve|\[GREŠKA\]|\[OK\] +(Učitavanje|Filter|Excel|Glavni prozor|Pokretanje))'
+          foreach ($l in $sel) { Write-Output "::notice title=Velika baza ${{ matrix.arch }}::$($l.Line)" }
+          if ($p.ExitCode -ne 0) { Write-Output "::error::Dijagnostika sa 200.000 pošiljaka nije prošla (exit $($p.ExitCode))"; exit 1 }
       - name: Inno Setup 6.7.4 (samo za pravljenje instalacije, nije deo programa)
         shell: pwsh
         run: |
@@ -167,8 +176,9 @@ jobs:
           Copy-Item "build\dist-win-${{ matrix.arch }}\DnevnikBrzePoste.exe" "out\DnevnikBrzePoste-$env:VERSION-windows-${{ matrix.arch }}.exe"
           Copy-Item "build\installer\DnevnikBrzePoste-$env:VERSION-windows-${{ matrix.arch }}-setup.exe" out\
           Copy-Item dijagnostika\dijagnostika.txt "out\dijagnostika-windows-${{ matrix.arch }}.txt"
+          Copy-Item dijagnostika-200k\dijagnostika.txt "out\dijagnostika-200k-windows-${{ matrix.arch }}.txt"
           if ("${{ matrix.arch }}" -eq "x86") { Copy-Item packaging\pokreni-dijagnostiku.bat out\ }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.arch }}
           path: out/*
@@ -187,8 +197,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
       - name: Zavisnosti
@@ -208,14 +218,14 @@ jobs:
           build/dist/DnevnikBrzePoste.app/Contents/MacOS/DnevnikBrzePoste --dijagnostika "$PWD/dijagnostika"
           RC=$?
           cat dijagnostika/dijagnostika.txt
-          grep -E '^(Procesor|Python:|REZULTAT|Najve|\[GREŠKA\]|\[OK\] +(Glavni prozor|HTTPS|Korisni))' dijagnostika/dijagnostika.txt | while read -r l; do echo "::notice title=Dijagnostika macos-${{ matrix.arch }}::$l"; done
+          grep -E '^(Procesor|Python:|REZULTAT|Najve|\[GREŠKA\]|\[OK\] +(Glavni prozor|Pokretanje|HTTPS|Korisni))' dijagnostika/dijagnostika.txt | while read -r l; do echo "::notice title=Dijagnostika macos-${{ matrix.arch }}::$l"; done
           exit $RC
       - name: Pakovanje
         run: |
           mkdir -p out
           ditto -c -k --keepParent build/dist/DnevnikBrzePoste.app "out/DnevnikBrzePoste-$VERSION-macos-${{ matrix.arch }}.zip"
           cp dijagnostika/dijagnostika.txt "out/dijagnostika-macos-${{ matrix.arch }}.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
           path: out/*
@@ -227,8 +237,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

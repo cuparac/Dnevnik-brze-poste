@@ -16,9 +16,8 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
+# openpyxl se učitava u funkcijama, tek pri uvozu ili šablonu (brže pokretanje programa, FAZA 5).
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -218,6 +217,7 @@ def _find_header(ws) -> tuple[int, dict[str, int], list[str]]:
 def preview_import(session: Session, path: Path, default_company_id: int | None,
                    update_existing: bool = False) -> ImportPreview:
     """Čita fajl i proverava svaki red; ništa ne upisuje u bazu."""
+    from openpyxl import load_workbook
     path = Path(path)
     try:
         wb = load_workbook(path, read_only=True, data_only=True)
@@ -382,6 +382,9 @@ def run_import(session: Session, preview: ImportPreview) -> ImportResult:
 # --- šablon -----------------------------------------------------------------------------
 def export_import_template(session: Session, path: Path) -> Path:
     """Prazan šablon za uvoz (bez primera podataka) i list „Uputstvo“ sa dozvoljenim vrednostima."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
     path = Path(path)
     wb = Workbook()
     ws = wb.active

@@ -751,6 +751,13 @@ def test_backup_dialog_restore_and_settings(frame, db, no_dialogs, tmp_path):
     dlg.folder.SetPath(str(tmp_path / "auto"))
     dlg.keep.SetValue(3)
     assert dlg.save_settings()
+    # Sažmi i proveri: kopija pre sažimanja ide u folder automatskih kopija, podaci ostaju.
+    assert dlg.on_compact()
+    assert dlg.list.GetItemText(0, 1) == "Sažimanje i provera" and dlg.list.GetItemText(0, 2) == "U redu"
+    assert dlg.list.GetItemText(1, 1) == "Kopija pre sažimanja"
+    assert len(list((tmp_path / "auto").glob("dnevnik_pre_sazimanja_*.sqlite3"))) == 1
+    frame.refresh([])
+    assert [r.recipient_name for r in frame.table.rows] == ["Pre kopije"]
     dlg.Destroy()
     assert frame.close_with_backup()
     assert len(list((tmp_path / "auto").glob("dnevnik_auto_*.sqlite3"))) == 1

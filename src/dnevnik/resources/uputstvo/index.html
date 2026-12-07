@@ -127,7 +127,7 @@
     Privatnost i bezbednost</em> i kliknite <em>Ipak otvori</em> (Open Anyway).</div>
   <p>Pri prvom pokretanju program sam pravi bazu podataka. Na Windows-u pokretanje može potrajati nekoliko
      sekundi, jer se program pri svakom pokretanju prvo raspakuje.</p>
-  <h3>Gde su podaci</h3>
+  <h3 id="podaci">Gde su podaci</h3>
   <ul>
     <li><strong>Windows:</strong> <code>%APPDATA%\DnevnikBrzePoste\dnevnik.sqlite3</code>
         (obično <code>C:\Users\<em>korisnik</em>\AppData\Roaming\DnevnikBrzePoste</code>)</li>
@@ -451,6 +451,10 @@
     <li><em>Vrati bazu iz kopije…</em> — zamenjuje sve trenutne podatke podacima iz kopije. Pre zamene program sam
         pravi kopiju trenutne baze, pa se i vraćanje može poništiti. Starija kopija se sama nadogradi na novu
         verziju programa.</li>
+    <li><em>Sažmi i proveri bazu…</em> — proverava da je baza ispravna i smanjuje fajl baze (korisno posle brisanja
+        mnogo pošiljaka). Pre toga program pravi kopiju baze u folderu automatskih kopija
+        (<code>dnevnik_pre_sazimanja_…</code>). Ako provera pokaže da baza nije ispravna, baza se ne menja, a program
+        predlaže vraćanje iz poslednje ispravne kopije.</li>
     <li>Evidencija prikazuje sve kopije i vraćanja sa rezultatom. Vraćanje baze iz kopije ne menja evidenciju:
         ranije kopije ostaju upisane, a dodaju se kopija pre vraćanja i samo vraćanje.</li>
     <li>Vraćaju se samo podaci (pošiljke, firme, primaoci, fakture…). Podešavanja programa ostaju kakva su bila:
@@ -545,9 +549,15 @@
   <p>Proverite internet vezu i pokušajte ponovo. GitHub dozvoljava ograničen broj provera na sat sa jedne mreže —
      ako to javi, pokušajte kasnije. Novu verziju uvek možete preuzeti i sa stranice izdanja
      (<a href="https://github.com/cuparac/Dnevnik-brze-poste/releases">github.com/cuparac/Dnevnik-brze-poste/releases</a>).</p>
+  <h3>Program je javio „Desila se neočekivana greška“.</h3>
+  <p>Program je opis greške upisao u dnevnik grešaka — fajl <code>greske.log</code> u folderu podataka, pored baze
+     (vidi <a href="#podaci">Gde su podaci</a>). Dugme <em>Otvori folder</em> u poruci otvara taj folder. Dnevnik
+     sadrži samo tehnički opis (vreme, verziju programa, sistem i mesto u programu gde je greška nastala), ne
+     vrednosti iz pošiljaka, i ograničene je veličine. Program ga nikome ne šalje; ako se greška ponavlja,
+     pošaljite ga autoru.</p>
   <h3>Kako da prijavim problem?</h3>
   <p>Pišite autoru na <a href="mailto:crazy.cuparac@gmail.com">crazy.cuparac@gmail.com</a> (adresa je i u
-     <span class="meni">Pomoć → O programu…</span>). Opišite šta ste radili i šta se desilo; ako je moguće priložite snimak ekrana i rezultat tehničke provere
+     <span class="meni">Pomoć → O programu…</span>). Opišite šta ste radili i šta se desilo; ako je moguće priložite snimak ekrana, fajl <code>greske.log</code> (ako postoji) i rezultat tehničke provere
      (<a href="https://github.com/cuparac/Dnevnik-brze-poste/raw/main/packaging/pokreni-dijagnostiku.bat">pokreni-dijagnostiku.bat</a>
      staviti u isti folder kao program i pokrenuti dvoklikom; proverava se posebna test baza, vaši podaci se ne
      diraju).</p>

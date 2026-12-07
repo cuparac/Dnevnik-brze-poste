@@ -5,9 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import Engine, create_engine, event, func
+from sqlalchemy import Engine, create_engine, event, func, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from dnevnik.paths import resource_dir
@@ -23,6 +21,13 @@ class Database:
         return self.session_factory()
 
     def close(self) -> None:
+        # SQLite preporučuje `PRAGMA optimize` pri zatvaranju: sam osveži statistiku koju koristi za brže pretrage
+        # (obično ne radi ništa i traje delić sekunde). Greška tu ne sme da spreči zatvaranje.
+        try:
+            with self.engine.connect() as connection:
+                connection.exec_driver_sql("PRAGMA optimize")
+        except Exception:  # noqa: BLE001
+            pass
         self.engine.dispose()
 
 
@@ -62,10 +67,32 @@ def migrations_dir() -> Path:
     return resource_dir() / "migrations"
 
 
+# Poslednja migracija (test proverava da je ista kao u Alembic-u). Kad je baza već na njoj, Alembic se pri
+# pokretanju ni ne učitava (FAZA 5: brže pokretanje). Uz svaku novu migraciju ovde se upisuje njena oznaka.
+HEAD_REVISION = "0008"
+
+
+def current_revision(engine: Engine) -> str | None:
+    """Verzija šeme upisana u bazi (tabela alembic_version) ili None za novu/praznu bazu."""
+    with engine.connect() as connection:
+        exists = connection.execute(
+            text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='alembic_version'")).first()
+        if not exists:
+            return None
+        row = connection.execute(text("SELECT version_num FROM alembic_version")).first()
+        return row[0] if row else None
+
+
 def upgrade_to_head(engine: Engine) -> None:
     """Nadogradnja baze. Migracija koja menja kolonu u SQLite-u pravi tabelu iznova (npr. 0008 za pošiljke), a
     brisanje stare tabele ne prolazi dok druge tabele (istorija, fakture) pokazuju na nju — zato se strani ključevi
-    tokom nadogradnje isključuju (kako preporučuje SQLite), a pre potvrde se proverava da su sve veze ispravne."""
+    tokom nadogradnje isključuju (kako preporučuje SQLite), a pre potvrde se proverava da su sve veze ispravne.
+    Ako je baza već na poslednjoj verziji šeme, ništa se ne radi."""
+    if current_revision(engine) == HEAD_REVISION:
+        return
+    from alembic import command  # učitava se samo kad baza zaista treba nadogradnju
+    from alembic.config import Config
+
     cfg = Config()
     cfg.set_main_option("script_location", str(migrations_dir()))
     with engine.connect() as connection:
@@ -87,7 +114,8 @@ def open_database(path: Path) -> Database:
     """Otvara bazu na putanji; ako ne postoji, pravi je. Uvek primenjuje migracije."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    engine = create_engine(f"sqlite:///{path}")
+    # hide_parameters: poruke grešaka baze ne sadrže vrednosti (podatke iz pošiljaka) — važi i za dnevnik grešaka.
+    engine = create_engine(f"sqlite:///{path}", hide_parameters=True)
     event.listen(engine, "connect", _enable_foreign_keys)
     upgrade_to_head(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)

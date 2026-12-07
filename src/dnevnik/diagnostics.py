@@ -166,7 +166,8 @@ def _system_info(report: Report) -> None:
     report.info("")
 
 
-def run_diagnostics(folder: Path) -> int:
+def run_diagnostics(folder: Path, n_shipments: int = N_SHIPMENTS) -> int:
+    """Tehnička provera; `n_shipments` test pošiljaka (podrazumevano 50.000, za veliku bazu npr. 200.000)."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     report = Report(folder)
@@ -208,25 +209,25 @@ def run_diagnostics(folder: Path) -> int:
                         "tracking_number": f"688 00{1 + i % 5}/{i:08d}", "picked_up": bool(i % 2),
                         "delivery_status": "u_transportu", "is_deleted": False}
 
-            for start in range(0, N_SHIPMENTS, 5_000):  # u delovima, da memorija ostane mala
-                s.execute(Shipment.__table__.insert(), [make(i) for i in range(start, min(start + 5_000, N_SHIPMENTS))])
+            for start in range(0, n_shipments, 5_000):  # u delovima, da memorija ostane mala
+                s.execute(Shipment.__table__.insert(), [make(i) for i in range(start, min(start + 5_000, n_shipments))])
             s.commit()
             state["company_a"] = a.id
-        return f"{N_SHIPMENTS} test zapisa"
+        return f"{n_shipments} test zapisa"
 
     def load_all():
         with state["db"].session() as s:
             state["rows"] = list_rows(s, ShipmentFilter())
             state["totals"] = totals(s, ShipmentFilter())
         t = state["totals"]
-        assert len(state["rows"]) == N_SHIPMENTS
+        assert len(state["rows"]) == n_shipments
         return f"{len(state['rows'])} redova, poštarina pošiljaoca {t.postage_sender}, otkup {t.cod_total}"
 
     def filter_search():
         with state["db"].session() as s:
             f = list_rows(s, ShipmentFilter(company_id=state["company_a"], year=2025))
             found = list_rows(s, ShipmentFilter(search="00012345"))
-        assert 0 < len(f) < N_SHIPMENTS and len(found) == 1
+        assert 0 < len(f) < n_shipments and len(found) == 1
         return f"filter firma+godina: {len(f)} redova; pretraga po broju: {len(found)}"
 
     info = ReportInfo(title="Pregled pošiljaka — dijagnostika", company_label="Sve firme", period_label="Sve godine")
@@ -237,7 +238,7 @@ def run_diagnostics(folder: Path) -> int:
 
     def xlsx():
         path = export_xlsx(state["rows"], state["totals"], info, folder / "dijagnostika.xlsx")
-        return f"{N_SHIPMENTS} redova, {path.stat().st_size // 1024} KB -> {path.name}"
+        return f"{n_shipments} redova, {path.stat().st_size // 1024} KB -> {path.name}"
 
     def backup():
         state["db"].engine.dispose()
@@ -247,6 +248,9 @@ def run_diagnostics(folder: Path) -> int:
 
     def gui():
         return _gui_check(state["db"], folder)
+
+    def startup():
+        return check_startup(db_path, folder)
 
     report.step("Paket bez numpy (stariji procesori)", check_no_numpy)
     report.step("HTTPS sertifikati (provera ažuriranja)", check_https_certificates)
@@ -262,10 +266,53 @@ def run_diagnostics(folder: Path) -> int:
         report.step("Rezervna kopija i provera integriteta", backup)
         report.step("Glavni prozor (wxPython) sa svim zapisima", gui)
         state["db"].close()
+        report.step("Pokretanje programa do glavnog prozora (3 puta)", startup)
     report.info("")
     report.info(f"Najveća upotreba memorije: {_peak_memory_mb()}")
     path = report.write()
     return 0 if report.failed == 0 and path.is_file() else 1
+
+
+STARTUP_RUNS = 3
+STARTUP_PHASES = (("wx", "wxPython"), ("kod", "kod programa"), ("baza", "baza"), ("prozor", "glavni prozor"),
+                  ("prikazan", "prikazan"))
+
+
+def startup_command(measure_file: Path, db_path: Path) -> tuple[list[str], dict]:
+    """Komanda koja pokreće ovaj isti program (zapakovan .exe/.app ili izvorni kod) u režimu merenja."""
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable]
+    else:
+        cmd = [sys.executable, "-m", "dnevnik"]
+        src = str(Path(__file__).resolve().parent.parent)
+        env["PYTHONPATH"] = src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    return cmd + ["--meri-pokretanje", str(measure_file), "--baza", str(db_path)], env
+
+
+def check_startup(db_path: Path, folder: Path, runs: int = STARTUP_RUNS) -> str:
+    """Stvarno pokretanje programa kao kod korisnika (zapakovan program: uključujući raspakivanje) do prikazanog
+    glavnog prozora, nad test bazom sa svim zapisima. Prvo pokretanje je obično sporije (prazan keš diska)."""
+    import json
+    import subprocess
+
+    measure_file = folder / "pokretanje.json"
+    cmd, env = startup_command(measure_file, db_path)
+    totals, phases = [], {}
+    for _ in range(runs):
+        measure_file.unlink(missing_ok=True)
+        start = time.time()
+        proc = subprocess.run(cmd, env=env, timeout=300, capture_output=True)
+        if not measure_file.is_file():
+            raise RuntimeError(f"Program nije prijavio otvoren prozor (izlazni kod {proc.returncode}).\n"
+                               + proc.stderr.decode("utf-8", "replace")[-2000:])
+        data = json.loads(measure_file.read_text(encoding="utf-8"))
+        totals.append(data["ready_wall"] - start)
+        phases = data["faze"]
+    measure_file.unlink(missing_ok=True)
+    runs_text = ", ".join(f"{i}. {t:.2f} s" for i, t in enumerate(totals, start=1))
+    phase_text = ", ".join(f"{label} {phases[key]:.2f} s" for key, label in STARTUP_PHASES if key in phases)
+    return f"{runs_text}; u Python delu (poslednje, od početka): {phase_text}"
 
 
 def _gui_check(db, folder: Path) -> str:

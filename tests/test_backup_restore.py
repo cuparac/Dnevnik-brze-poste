@@ -17,8 +17,11 @@ from dnevnik.services.backup import (
     BackupError,
     auto_backup,
     auto_settings,
+    KIND_BEFORE_COMPACT,
+    KIND_COMPACT,
     backup_with_record,
     check_backup_file,
+    compact_database,
     list_records,
     prune_auto_backups,
     restore_backup,
@@ -199,3 +202,48 @@ def test_restore_keeps_program_settings(db, two_companies, tmp_path):
             assert get_setting(s, "column_widths") == ""
     finally:
         result.db.close()
+
+
+def test_compact_shrinks_file_keeps_data_and_makes_copy(db, two_companies, tmp_path):
+    from sqlalchemy import text
+
+    _ship(db, two_companies[0].id, "Ostaje")
+    with db.session() as s:  # mnogo podataka, pa brisanje: fajl ostaje velik dok se ne sažme
+        s.execute(text("CREATE TABLE privremena (x BLOB)"))
+        s.execute(text("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 2000) "
+                       "INSERT INTO privremena SELECT randomblob(2000) FROM n"))
+        s.commit()
+        s.execute(text("DROP TABLE privremena"))
+        s.commit()
+    result = compact_database(db, tmp_path / "kopije")
+    assert result.size_after < result.size_before / 2
+    assert result.safety_copy.parent == tmp_path / "kopije" and result.safety_copy.name.startswith(
+        "dnevnik_pre_sazimanja_")
+    assert _count(db) == 1  # baza radi i posle sažimanja (iste veze se ponovo otvaraju)
+    with db.session() as s:
+        kinds = [(r.kind, r.ok) for r in list_records(s)]
+    assert kinds[:2] == [(KIND_COMPACT, True), (KIND_BEFORE_COMPACT, True)]
+
+
+def test_compact_refuses_damaged_database(db, tmp_path, monkeypatch):
+    import dnevnik.services.backup as backup
+
+    monkeypatch.setattr(backup, "integrity_ok", lambda path: False)
+    with pytest.raises(BackupError, match="nije menjana"):
+        compact_database(db, tmp_path / "kopije")
+    assert not (tmp_path / "kopije").exists()  # bez kopije i bez izmena
+    with db.session() as s:
+        rec = list_records(s)[0]
+    assert rec.kind == KIND_COMPACT and not rec.ok
+
+
+def test_close_runs_optimize(tmp_path):
+    """Pri zatvaranju baze izvršava se PRAGMA optimize (statistika za brže pretrage)."""
+    from sqlalchemy import event
+
+    database = open_database(tmp_path / "b.sqlite3")
+    seen = []
+    event.listen(database.engine, "before_cursor_execute",
+                 lambda conn, cursor, statement, *a: seen.append(statement))
+    database.close()
+    assert "PRAGMA optimize" in seen

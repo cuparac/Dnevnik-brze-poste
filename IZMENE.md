@@ -4,6 +4,15 @@ Ovaj spisak se prikazuje u programu (*Pomoć → Proveri ažuriranja…* → „
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.1.0 — 07.12.2026.
+- Brže pokretanje: Excel i PDF biblioteke učitavaju se tek pri izvozu, uvozu ili izveštaju, a provera nadogradnje
+  baze se preskače kada je baza već na najnovijoj verziji.
+- *Rezervne kopije*: novo dugme *Sažmi i proveri bazu…* — provera ispravnosti baze i smanjenje fajla posle brisanja
+  mnogo pošiljaka (pre toga se pravi kopija baze).
+- Pri zatvaranju program osvežava statistiku baze za brže pretrage.
+- Ako se desi neočekivana greška, program je upiše u dnevnik grešaka (`greske.log` pored baze) i ponudi da otvori
+  njegov folder. Dnevnik je ograničene veličine i sadrži samo tehnički opis greške.
+
 ## 1.0.2 — 07.12.2026.
 - Klik na kvačicu „Preuzeto“ u tabeli odmah prikazuje datum slanja (ranije tek posle osvežavanja ili ponovnog
   pokretanja).

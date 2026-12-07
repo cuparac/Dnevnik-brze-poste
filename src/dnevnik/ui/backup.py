@@ -15,6 +15,7 @@ from dnevnik.services.backup import (
     auto_settings,
     backup_with_record,
     check_backup_file,
+    compact_database,
     list_records,
     restore_backup,
     save_auto_settings,
@@ -66,8 +67,13 @@ class BackupDialog(wx.Dialog):
         restore = wx.Button(self, label="Vrati bazu iz kopije…")
         restore.Bind(wx.EVT_BUTTON, lambda e: self.on_restore())
         actions = wx.BoxSizer(wx.HORIZONTAL)
+        compact = wx.Button(self, label="Sažmi i proveri bazu…")
+        compact.SetToolTip("Provera ispravnosti baze i smanjenje fajla posle brisanja mnogo pošiljaka "
+                           "(pre toga se pravi kopija baze).")
+        compact.Bind(wx.EVT_BUTTON, lambda e: self.on_compact())
         actions.Add(make, 0, wx.RIGHT, 8)
-        actions.Add(restore, 0)
+        actions.Add(restore, 0, wx.RIGHT, 8)
+        actions.Add(compact, 0)
 
         box = wx.StaticBoxSizer(wx.VERTICAL, self, "Automatska kopija")
         sb = box.GetStaticBox()
@@ -165,6 +171,28 @@ class BackupDialog(wx.Dialog):
         if path:
             wx.MessageBox(f"Rezervna kopija je napravljena i proverena:\n{path}", "Rezervne kopije",
                           wx.OK | wx.ICON_INFORMATION, self)
+
+    def on_compact(self, ask: bool = True) -> bool:
+        if ask and not dialogs.confirm(
+            self,
+            "Proveriti ispravnost baze i sažeti je?\n\nPre toga program pravi kopiju baze u folderu automatskih "
+            "kopija. Sa velikom bazom ovo može potrajati nekoliko sekundi.",
+            "Sažmi i proveri bazu",
+        ):
+            return False
+        try:
+            with wx.BusyCursor():
+                result = compact_database(self.db)
+        except BackupError as err:
+            self.reload()
+            wx.MessageBox(str(err), "Sažmi i proveri bazu", wx.OK | wx.ICON_ERROR, self)
+            return False
+        self.reload()
+        if ask:
+            wx.MessageBox(f"Baza je ispravna i sažeta: {_size(result.size_before)} → {_size(result.size_after)}."
+                          f"\n\nKopija baze od pre sažimanja:\n{result.safety_copy}",
+                          "Sažmi i proveri bazu", wx.OK | wx.ICON_INFORMATION, self)
+        return True
 
     def on_restore(self) -> None:
         with wx.FileDialog(self, "Izaberite rezervnu kopiju", wildcard="Baza (*.sqlite3)|*.sqlite3|Svi fajlovi|*",

@@ -285,10 +285,44 @@ def test_main_passes_old_program_to_new_version(monkeypatch, tmp_path):
     import dnevnik.__main__ as entry
 
     seen = []
-    monkeypatch.setattr(entry, "run_app", lambda remove_old=None: seen.append(remove_old) or 0)
+    monkeypatch.setattr(entry, "run_app",
+                        lambda remove_old=None, measure=None, db_path=None: seen.append(remove_old) or 0)
     assert entry.main(["--obrisi-staru", str(tmp_path / "stara.exe")]) == 0
     assert entry.main([]) == 0
     assert seen == [tmp_path / "stara.exe", None]
+
+
+def test_startup_measure_only_with_test_database(monkeypatch, tmp_path):
+    """Merenje pokretanja (dijagnostika) nikad ne radi nad korisničkom bazom: --baza je obavezna."""
+    import pytest
+
+    import dnevnik.__main__ as entry
+    from dnevnik.diagnostics import startup_command
+
+    seen = []
+    monkeypatch.setattr(entry, "run_app", lambda remove_old=None, measure=None, db_path=None:
+                        seen.append((measure, db_path)) or 0)
+    with pytest.raises(SystemExit):
+        entry.main(["--meri-pokretanje", str(tmp_path / "m.json")])
+    assert entry.main(["--meri-pokretanje", str(tmp_path / "m.json"), "--baza", str(tmp_path / "t.sqlite3")]) == 0
+    assert seen == [(tmp_path / "m.json", tmp_path / "t.sqlite3")]
+    cmd, env = startup_command(tmp_path / "m.json", tmp_path / "t.sqlite3")
+    assert cmd[-4:] == ["--meri-pokretanje", str(tmp_path / "m.json"), "--baza", str(tmp_path / "t.sqlite3")]
+    assert "PYTHONPATH" in env  # iz izvornog koda: dete nalazi paket dnevnik
+
+
+def test_startup_does_not_load_excel_and_pdf_libraries():
+    """openpyxl i ReportLab se učitavaju tek pri izveštaju ili uvozu (brže pokretanje, FAZA 5)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parent.parent / "src"
+    code = ("import sys, dnevnik.__main__, dnevnik.ui.main_window; "
+            "print(sorted(m for m in ('openpyxl', 'reportlab') if m in sys.modules))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={"PYTHONPATH": str(src)})
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "[]"
 
 
 # --- instalirana verzija (Windows instalacija, FAZA 4e) ---------------------------------------
