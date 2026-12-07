@@ -178,6 +178,19 @@ def test_picked_up_checkbox_fills_sent_date(frame, db):
     dlg.Destroy()
 
 
+def test_city_field_suggests_postal_codes(frame, db):
+    _add_company(frame, db, "Firma M")
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    dlg.city.SetFocus()
+    dlg.city.SetValue("160")  # kao kucanje: otvara listu predloga
+    popup = dlg.place_suggestions
+    assert popup.is_shown() and popup.listbox.GetString(0) == "16000 Leskovac"
+    assert dlg.handle_special_key(wx.WXK_DOWN, dlg.city)
+    assert dlg.handle_special_key(wx.WXK_RETURN, dlg.city)  # Enter bira predlog
+    assert dlg.city.GetValue() == "16000 Leskovac" and not popup.is_shown()
+    dlg.Destroy()
+
+
 def test_date_field_is_day_month_year(frame, db):
     _add_company(frame, db, "Firma D")
     dlg = ShipmentDialog(frame, db, frame.current_company_id())

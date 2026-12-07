@@ -17,6 +17,7 @@ from dnevnik.services.backup import auto_settings
 
 AUTHOR = "Milan Janković"
 CONTACT_EMAIL = "crazy.cuparac@gmail.com"  # kontakt autora (zahtev vlasnika 2026-12-06)
+POSTAL_SOURCE = "Poštanski brojevi u predlozima za mesto: spisak pošta Pošte Srbije (jun 2026)."
 COPYRIGHT_YEAR = 2026
 ICON_SIZE = 96
 
@@ -75,6 +76,7 @@ class AboutDialog(wx.Dialog):
             self.folder_links[key] = link
             details.Add(link, 0, wx.ALIGN_CENTER_VERTICAL)
         details.AddGrowableCol(1)
+        self.sources = wx.StaticText(self, label=POSTAL_SOURCE)
 
         text_col = wx.BoxSizer(wx.VERTICAL)
         text_col.Add(name, 0, wx.BOTTOM, 4)
@@ -82,7 +84,8 @@ class AboutDialog(wx.Dialog):
         text_col.Add(self.author, 0, wx.BOTTOM, 4)
         text_col.Add(self.copyright, 0, wx.BOTTOM, 4)
         text_col.Add(contact, 0, wx.BOTTOM, 12)
-        text_col.Add(details, 0, wx.EXPAND)
+        text_col.Add(details, 0, wx.EXPAND | wx.BOTTOM, 12)
+        text_col.Add(self.sources, 0)
 
         top = wx.BoxSizer(wx.HORIZONTAL)
         top.Add(self.icon, 0, wx.ALIGN_TOP | wx.RIGHT, 16)

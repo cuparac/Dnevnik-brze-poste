@@ -1,0 +1,1337 @@
+# Poštanski brojevi pošta u Srbiji — izvor: Pošta Srbije, „Spisak pošta za akcije“ (12.06.2026).
+# Napravljeno skriptom packaging/postanski_brojevi.py; ne menjati ručno.
+postanski_broj;mesto
+11000;Beograd
+11010;Beograd
+11011;Beograd
+11012;Beograd
+11030;Beograd
+11031;Beograd
+11032;Beograd
+11040;Beograd
+11041;Beograd
+11042;Beograd
+11043;Beograd
+11044;Beograd
+11050;Beograd
+11051;Beograd
+11052;Beograd
+11053;Kaluđerica
+11054;Beograd
+11055;Beograd
+11056;Beograd
+11060;Beograd
+11061;Beograd
+11062;Beograd
+11063;Beograd
+11070;Beograd
+11071;Beograd
+11072;Beograd
+11073;Beograd
+11074;Beograd
+11075;Beograd
+11076;Beograd
+11077;Beograd
+11079;Beograd
+11080;Beograd
+11081;Beograd
+11083;Beograd
+11084;Beograd
+11090;Beograd
+11091;Beograd
+11092;Beograd
+11101;Beograd
+11102;Beograd
+11103;Beograd
+11104;Beograd
+11105;Beograd
+11106;Beograd
+11107;Beograd
+11108;Beograd
+11109;Beograd
+11110;Beograd
+11111;Beograd
+11112;Beograd
+11113;Beograd
+11114;Beograd
+11115;Beograd
+11116;Beograd
+11117;Beograd
+11118;Beograd
+11119;Beograd
+11120;Beograd
+11121;Beograd
+11122;Beograd
+11123;Beograd
+11124;Beograd
+11125;Beograd
+11126;Beograd
+11127;Beograd
+11128;Beograd
+11129;Beograd
+11130;Kaluđerica
+11131;Beograd
+11133;Beograd
+11135;Beograd
+11136;Beograd
+11137;Beograd
+11138;Beograd
+11139;Beograd
+11140;Beograd
+11141;Beograd
+11142;Beograd
+11143;Beograd
+11144;Beograd
+11145;Beograd
+11146;Beograd
+11147;Beograd
+11148;Beograd
+11149;Beograd
+11150;Beograd
+11151;Beograd
+11152;Beograd
+11154;Beograd
+11156;Beograd
+11158;Beograd
+11159;Beograd
+11160;Beograd
+11162;Beograd
+11163;Beograd
+11164;Beograd
+11165;Beograd
+11166;Beograd
+11167;Beograd
+11168;Beograd
+11169;Beograd
+11172;Beograd
+11173;Beograd
+11174;Beograd
+11175;Beograd
+11176;Beograd
+11177;Beograd
+11178;Beograd
+11179;Beograd
+11180;Beograd
+11182;Beograd
+11183;Beograd
+11184;Beograd
+11185;Beograd
+11186;Beograd
+11187;Beograd
+11188;Beograd
+11189;Beograd
+11190;Beograd
+11191;Beograd
+11192;Beograd
+11193;Beograd
+11194;Rušanj
+11196;Beograd
+11197;Beograd
+11198;Beograd
+11199;Beograd
+11210;Beograd
+11211;Borča
+11212;Ovča
+11213;Padinska Skela
+11214;Borča
+11215;Slanci
+11216;Borča
+11217;Beograd
+11221;Beograd
+11222;Beograd
+11224;Vrčin
+11231;Beograd
+11232;Ripanj
+11233;Ralja
+11234;Ripanj
+11235;Mali Požarevac
+11250;Beograd
+11251;Ostružnica
+11252;Beograd
+11253;Sremčica
+11254;Beograd
+11255;Sremčica
+11260;Umka
+11261;Mala Moštanica
+11262;Velika Moštanica
+11271;Surčin
+11272;Dobanovci
+11273;Beograd
+11275;Boljevci
+11276;Jakovo
+11277;Ugrinovci
+11278;Beograd
+11279;Bečmen
+11280;Progar
+11281;Beograd
+11282;Petrovčić
+11283;Beograd
+11284;Busije
+11300;Smederevo
+11303;Smederevo
+11304;Smederevo
+11305;Smederevo
+11306;Grocka
+11307;Boleč
+11308;Begaljica
+11309;Leštane
+11310;Lipe
+11311;Radinac
+11312;Mihajlovac
+11313;Mala Krsna
+11314;Osipaonica
+11315;Saraorci
+11316;Golobok
+11317;Lozovik
+11318;Miloševac
+11319;Krnjevo
+11320;Velika Plana
+11321;Lugavčina
+11322;Skobalj
+11323;Veliko Orašje
+11324;Staro Selo
+11325;Markovac
+11328;Vodanj
+11329;Vranovo
+11332;Udovice
+11350;Beograd
+11351;Vinča
+11352;Zaklopača
+11353;Ritopek
+11400;Mladenovac
+11401;Mladenovac
+11406;Vlaška
+11407;Selevac
+11408;Velika Krsna
+11409;Kovačevac
+11410;Mladenovac
+11411;Ratari
+11412;Jagnjilo
+11413;Pružatovac
+11414;Velika Ivanča
+11415;Koraćica
+11420;Smederevska Palanka
+11421;Smederevska Palanka
+11422;Smederevska Palanka
+11423;Azanja
+11424;Baničina
+11425;Kusadak
+11426;Meljak
+11427;Vranić
+11430;Umčari
+11431;Kolari
+11432;Drugovac
+11433;Šepšin
+11450;Sopot
+11453;Rogača
+11454;Sibnica
+11460;Barajevo
+11461;Beljina
+11462;Veliki Borak
+11500;Obrenovac
+11503;Obrenovac
+11504;Barič
+11506;Draževac
+11507;Stubline
+11508;Grabovac
+11509;Skela
+11511;Zvečka
+11550;Lazarevac
+11554;Lazarevac
+11555;Lazarevac
+11560;Vreoci
+11561;Dudovica
+11562;Junkovac
+11563;Veliki Crljeni
+11564;Stepojevac
+11565;Baroševac
+11566;Rudovci
+11568;Brajkovac
+12000;Požarevac
+12102;Požarevac
+12103;Požarevac
+12104;Požarevac
+12112;Lučica
+12206;Bradarac
+12208;Kostolac
+12209;Kličevac
+12220;Veliko Gradište
+12221;Majilovac
+12222;Braničevo
+12223;Golubac
+12224;Dobra
+12226;Topolovnik
+12227;Bare
+12240;Kučevo
+12242;Neresnica
+12253;Srednjevo
+12254;Rabrovo
+12255;Duboka
+12256;Voluja
+12257;Turija
+12300;Petrovac
+12304;Ranovac
+12306;Veliko Laole
+12308;Oreškovica
+12309;Šetonje
+12310;Veliki Popovac
+12311;Malo Crniće
+12312;Smoljinac
+12313;Boževac
+12315;Rašanac
+12316;Krepoljin
+12320;Žagubica
+12321;Laznica
+12370;Aleksandrovac
+12372;Poljana
+12374;Žabari
+12375;Porodin
+14000;Valjevo
+14103;Valjevo
+14104;Valjevo
+14105;Valjevo
+14106;Valjevo
+14109;Valjevo
+14201;Brankovina
+14202;Rajković
+14203;Dračić
+14204;Divčibare
+14205;Lelić
+14206;Poćuta
+14207;Pecka
+14210;Ub
+14212;Brgule
+14213;Pambukovica
+14214;Banjani
+14221;Popučke
+14222;Divci
+14223;Slovac
+14224;Lajkovac
+14225;Bogovađa
+14226;Jabučje
+14240;Ljig
+14242;Mionica
+14243;Gornja Toplica
+14244;Brežđe
+14245;Slavkovica
+14246;Belanovica
+14252;Kamenica
+14253;Osečina
+14254;Komirić
+14255;Stave
+15000;Šabac
+15103;Šabac
+15104;Šabac
+15105;Šabac
+15211;Mačvanski Pričinović
+15214;Debrc
+15216;Mišar
+15220;Koceljeva
+15221;Svileuva
+15224;Cerovac
+15225;Vladimirci
+15226;Draginje
+15227;Donje Crniljevo
+15231;Gornja Vranjska
+15232;Varna
+15233;Metlić
+15234;Tekeriš
+15235;Dobrić
+15300;Loznica
+15301;Loznica
+15305;Lipolist
+15306;Prnjavor
+15307;Lešnica
+15308;Jadranska Lešnica
+15309;Brezjak
+15310;Ribari
+15311;Draginac
+15312;Zavlaka
+15313;Bela Crkva
+15314;Krupanj
+15315;Zajača
+15316;Banja Koviljača
+15317;Donja Borina
+15318;Mali Zvornik
+15319;Uzovnica
+15320;Ljubovija
+15321;Radalj
+15323;Donja Orovica
+15324;Vrhpolje
+15325;Banja Koviljača
+15341;Lipnički Šor
+15350;Bogatić
+15353;Majur
+15355;Crna Bara
+15356;Glušci
+15357;Klenje
+15358;Badovinci
+15359;Dublje
+16000;Leskovac
+16103;Leskovac
+16104;Leskovac
+16105;Leskovac
+16106;Leskovac
+16107;Leskovac
+16201;Manojlovce
+16202;Bunuški Čifluk
+16203;Vučje
+16204;Miroševce
+16205;Bojnik
+16206;Kosančić
+16210;Vlasotince
+16212;Svođe
+16213;Sastav Reka
+16214;Stajkovce
+16215;Crna Trava
+16220;Grdelica
+16221;Velika Grabovnica
+16222;Predejane
+16230;Lebane
+16231;Turekovac
+16232;Bošnjace
+16234;Šumane
+16240;Medveđa
+16246;Sijarinska Banja
+16248;Lece
+16251;Pečenjevce
+16252;Razgojna
+16253;Brestovac
+16254;Bogojevce
+17501;Vranje
+17503;Vranje
+17504;Vranje
+17505;Vranje
+17506;Vranje
+17507;Vlase
+17510;Vladičin Han
+17512;Stubal
+17514;Džep
+17517;Žitorađe
+17520;Bujanovac
+17521;Ristovac
+17522;Biljača
+17523;Preševo
+17524;Klenike
+17525;Trgovište
+17527;Preševo
+17528;Veliki Trnovac
+17529;Muhovac
+17530;Surdulica
+17532;Vlasina Okruglica
+17535;Klisura
+17537;Božica
+17538;Gornja Lisina
+17540;Bosilegrad
+17542;Vranjska Banja
+17543;Kriva Feja
+17544;Donja Ljubata
+17545;Korbevac
+17546;Bistar
+18101;Niš
+18103;Niš
+18104;Niš
+18105;Niš
+18106;Niš
+18107;Niš
+18108;Niš
+18109;Niš
+18110;Niš
+18111;Niš
+18112;Niš
+18113;Niš
+18114;Niš
+18115;Niš
+18116;Niš
+18117;Niš
+18118;Hum
+18202;Gornja Toponica
+18204;Gornji Matejevac
+18205;Niška Banja
+18206;Jelašnica
+18207;Malča
+18208;Guševac
+18210;Žitkovac
+18211;Trupale
+18212;Tešica
+18213;Trnjane
+18214;Kulina
+18215;Veliko Bonjince
+18216;Korman
+18217;Ljuberađa
+18220;Aleksinac
+18223;Draževac
+18224;Rutevac
+18226;Aleksinački Rudnik
+18229;Mozgovo
+18230;Sokobanja
+18234;Jošanica
+18240;Gadžin Han
+18241;Gornji Barbeš
+18242;Donji Dušnik
+18244;Zaplanjska Toponica
+18245;Lički Hanovi
+18246;Ravna Dubrava
+18250;Novo Selo
+18251;Mramor
+18252;Merošina
+18253;Jug Bogdanovac
+18254;Donje Međurovo
+18255;Pukovac
+18300;Pirot
+18303;Pirot
+18304;Crnoklište
+18305;Pirot
+18306;Visočka Ržana
+18307;Krupac
+18308;Pirot
+18310;Bela Palanka
+18311;Sićevo
+18313;Crvena Reka
+18314;Dolac
+18320;Dimitrovgrad
+18322;Sukovo
+18323;Smilovci
+18324;Kamenica
+18325;Željuša
+18326;Poganovo
+18328;Poljska Ržana
+18330;Babušnica
+18332;Strelac
+18333;Zvonce
+18355;Temska
+18360;Svrljig
+18400;Prokuplje
+18402;Prokuplje
+18403;Velika Plana
+18404;Donja Rečica
+18405;Džigolj
+18406;Dubovo
+18407;Žitni Potok
+18408;Dobri Do
+18409;Kruševica
+18410;Doljevac
+18411;Belotinac
+18412;Žitorađa
+18413;Pejkovac
+18414;Donje Crnatovo
+18415;Malošište
+18417;Čečina
+18420;Blace
+18421;Donja Trnava
+18423;Mala Plana
+18424;Beloljin
+18425;Gornja Draguša
+18426;Barbatovac
+18430;Kuršumlija
+18432;Barlovo
+18433;Prolom Banja
+18435;Kuršumlijska Banja
+18436;Merćez
+18437;Lukovska Banja
+18438;Žuč
+18440;Rača
+18445;Merdare
+19000;Zaječar
+19103;Zaječar
+19104;Zaječar
+19206;Veliki Izvor
+19208;Lubnica
+19209;Mali Jasenovac
+19210;Bor
+19211;Bor
+19212;Bor
+19214;Rgotina
+19215;Zlot
+19216;Brestovačka Banja
+19218;Bor
+19219;Krivelj
+19220;Donji Milanovac
+19221;Slatina
+19222;Klokočevac
+19224;Salaš
+19227;Zvezdan
+19228;Gamzigradska Banja
+19250;Majdanpek
+19256;Jasikovo
+19257;Rudna Glava
+19300;Negotin
+19304;Jabukovac
+19305;Urovica
+19306;Trnjane
+19312;Vražogrnac
+19313;Brusnik
+19314;Rajac
+19315;Braćevac
+19316;Kobišnica
+19317;Mokranje
+19318;Rogljevo
+19320;Kladovo
+19324;Velika Vrbica
+19325;Tekija
+19329;Korbovo
+19330;Prahovo
+19335;Dušanovac
+19340;Minićevo
+19343;Lenovac
+19345;Donje Zuniče
+19347;Mali Izvor
+19350;Knjaževac
+19353;Kalna
+19367;Vasilj
+19369;Bučje
+19370;Boljevac
+21101;Novi Sad
+21102;Novi Sad
+21103;Novi Sad
+21104;Novi Sad
+21105;Novi Sad
+21106;Novi Sad
+21107;Novi Sad
+21108;Novi Sad
+21109;Novi Sad
+21110;Novi Sad
+21111;Novi Sad
+21112;Novi Sad
+21113;Novi Sad
+21114;Novi Sad
+21115;Novi Sad
+21117;Novi Sad
+21118;Novi Sad
+21120;Novi Sad
+21121;Novi Sad
+21122;Novi Sad
+21123;Novi Sad
+21124;Novi Sad
+21125;Novi Sad
+21126;Novi Sad
+21127;Novi Sad
+21128;Novi Sad
+21131;Petrovaradin
+21132;Petrovaradin
+21137;Novi Sad
+21138;Novi Sad
+21141;Novi Sad
+21201;Rumenka
+21203;Veternik
+21204;Sremska Kamenica
+21205;Sremski Karlovci
+21207;Ledinci
+21208;Sremska Kamenica
+21209;Bukovac
+21211;Kisač
+21212;Stepanovićevo
+21213;Zmajevo
+21214;Sirig
+21215;Turija
+21216;Nadalj
+21217;Bačko Gradište
+21220;Bečej
+21225;Radičević
+21226;Bačko Petrovo Selo
+21227;Mileševo
+21230;Žabalj
+21233;Čenej
+21234;Bački Jarak
+21235;Temerin
+21237;Gospođinci
+21238;Čurug
+21239;Đurđevo
+21240;Titel
+21241;Kać
+21242;Budisava
+21243;Kovilj
+21244;Šajkaš
+21245;Mošorin
+21246;Vilovo
+21247;Gardinovci
+21248;Lok
+21299;Rakovac
+21300;Beočin
+21311;Čerević
+21312;Banoštor
+21313;Susek
+21314;Neštin
+21315;Lug
+21400;Bačka Palanka
+21402;Bačka Palanka
+21409;Futog
+21410;Futog
+21411;Begeč
+21412;Gložan
+21413;Čelarevo
+21420;Bač
+21421;Karađorđevo
+21422;Mladenovo
+21423;Obrovac
+21424;Tovariševo
+21425;Selenča
+21426;Vajska
+21427;Bođani
+21428;Plavna
+21429;Bačko Novo Selo
+21431;Nova Gajdobra
+21432;Gajdobra
+21433;Silbaš
+21434;Parage
+21460;Vrbas
+21464;Vrbas
+21465;Bačko Dobro Polje
+21466;Kucura
+21467;Savino Selo
+21468;Despotovo
+21469;Pivnice
+21470;Bački Petrovac
+21471;Ravno Selo
+21472;Kulpin
+21473;Maglić
+21480;Srbobran
+22000;Sremska Mitrovica
+22101;Sremska Mitrovica
+22102;Sremska Mitrovica
+22103;Sremska Mitrovica
+22111;Sremska Mitrovica
+22112;Sremska Mitrovica
+22113;Sremska Mitrovica
+22201;Zasavica
+22202;Mačvanska
+22203;Noćaj
+22204;Salaš Noćajski
+22205;Ravnje
+22207;Ležimir
+22208;Manđelos
+22209;Zasavica
+22211;Veliki Radinci
+22212;Bešenovo
+22214;Šuljam
+22217;Bosut
+22221;Laćarak
+22222;Martinci
+22223;Kuzmin
+22224;Kukujevci
+22225;Bačinci
+22230;Erdevik
+22231;Čalma
+22232;Divoš
+22239;Šid
+22240;Šid
+22241;Vašica
+22242;Berkasovo
+22244;Adaševci
+22245;Morović
+22246;Višnjićevo
+22247;Sremska Rača
+22248;Jamena
+22300;Stara Pazova
+22303;Banovci-Dunav
+22304;Novi Banovci
+22305;Stari Banovci
+22306;Belegiš
+22307;Surduk
+22308;Golubinci
+22310;Šimanovci
+22313;Vojka
+22314;Krnješevci
+22319;Inđija
+22320;Inđija
+22321;Ljukovo
+22322;Novi Karlovci
+22323;Novi Slankamen
+22324;Beška
+22325;Krčedin
+22326;Čortanovci
+22327;Maradik
+22328;Krušedol
+22329;Stari Slankamen
+22330;Nova Pazova
+22400;Ruma
+22401;Ruma
+22402;Ruma
+22403;Ruma
+22404;Putinci
+22405;Stejanovci
+22406;Irig
+22408;Vrdnik
+22410;Pećinci
+22411;Kraljevci
+22412;Dobrinci
+22413;Sremski
+22414;Subotište
+22415;Brestač
+22416;Ogar
+22417;Obrež
+22418;Ašanja
+22419;Kupinovo
+22420;Platičevo
+22421;Buđanovci
+22422;Nikinci
+22423;Grabovci
+22424;Klenak
+22425;Šašinci
+22426;Jarak
+22427;Hrtkovci
+22428;Popinci
+22429;Voganj
+22433;Donji Petrovci
+22434;Žarkovac
+22441;Deč
+22442;Prhovo
+22443;Karlovčić
+22444;Donji Tovarnik
+23101;Zrenjanin
+23103;Zrenjanin
+23104;Zrenjanin
+23105;Zrenjanin
+23106;Zrenjanin
+23108;Zrenjanin
+23109;Zrenjanin
+23110;Zrenjanin
+23112;Zrenjanin
+23113;Zrenjanin
+23114;Zrenjanin
+23115;Zrenjanin
+23202;Mihajlovo
+23203;Ečka
+23204;Stajićevo
+23205;Belo Blato
+23206;Mužlja
+23207;Aradac
+23208;Elemir
+23209;Taraš
+23210;Žitište
+23211;Klek
+23212;Ravni Topolovac
+23213;Banatski Dvor
+23214;Torda
+23215;Čestereg
+23216;Banatsko Karađorđevo
+23217;Aleksandrovo
+23218;Nova Crnja
+23219;Vojvoda Stepa
+23220;Srpska Crnja
+23221;Radojevo
+23224;Lukino Selo
+23230;Jaša Tomić
+23231;Krajišnik
+23232;Torak
+23233;Srpski Itebej
+23234;Međa
+23235;Hetin
+23236;Novi Itebej
+23240;Sečanj
+23241;Lazarevo
+23242;Banatski
+23243;Botoš
+23244;Sutjeska
+23245;Neuzina
+23250;Jarkovac
+23251;Banatska Dubica
+23252;Boka
+23253;Konak
+23260;Perlez
+23261;Lukićevo
+23262;Tomaševac
+23263;Orlovat
+23265;Knićanin
+23266;Čenta
+23270;Melenci
+23271;Kumane
+23272;Novi Bečej
+23273;Novo Miloševo
+23274;Bočar
+23300;Kikinda
+23301;Kikinda
+23302;Kikinda
+23304;Kikinda
+23305;Mokrin
+23306;Kikinda
+23307;Kikinda
+23311;Nakovo
+23312;Banatsko Veliko Selo
+23313;Novi Kozarci
+23314;Rusko Selo
+23315;Banatska Topola
+23316;Bašaid
+23320;Čoka
+23323;Iđoš
+23324;Sajan
+23325;Padej
+23326;Ostojićevo
+23328;Crna Bara
+23329;Vrbica
+23330;Novi Kneževac
+23332;Banatsko Aranđelovo
+23334;Srpski Krstur
+24000;Subotica
+24101;Subotica
+24103;Subotica
+24104;Kelebija
+24105;Subotica
+24106;Subotica
+24107;Subotica
+24108;Subotica
+24109;Subotica
+24110;Subotica
+24111;Subotica
+24112;Subotica
+24113;Subotica
+24114;Subotica
+24115;Subotica
+24117;Subotica
+24207;Orom
+24210;Bajmok
+24213;Đurđin
+24214;Tavankut
+24220;Čantavir
+24223;Novi Žednik
+24224;Stari
+24300;Bačka Topola
+24302;Bačka Topola
+24312;Gunaroš
+24321;Mali Iđoš
+24322;Lovćenac
+24323;Feketić
+24331;Bajša
+24340;Stara Moravica
+24342;Pačir
+24351;Novo Orahovo
+24352;Tornjoš
+24400;Senta
+24401;Senta
+24406;Gornji Breg
+24410;Horgoš
+24411;GP Horgoš
+24413;Palić
+24414;Hajdukovo
+24415;Bački Vinogradi
+24417;Martonoš
+24420;Kanjiža
+24426;Trešnjevac
+24430;Ada
+24435;Mol
+25101;Sombor
+25103;Sombor
+25104;Sombor
+25106;Sombor
+25107;Sombor
+25210;Čonoplja
+25211;Svetozar Miletić
+25212;Aleksa Šantić
+25220;Crvenka
+25221;Kljajićevo
+25222;Telečka
+25223;Sivac
+25225;Kruščić
+25230;Kula
+25231;Kula
+25232;Lipar
+25233;Ruski Krstur
+25234;Lalić
+25240;Stapar
+25242;Bački Brestovac
+25243;Doroslovo
+25244;Srpski Miletić
+25245;Bogojevo
+25250;Odžaci
+25252;Bački Gračac
+25253;Ratkovo
+25254;Deronje
+25255;Karavukovo
+25260;Apatin
+25262;Kupusina
+25263;Prigrevica
+25264;Sonta
+25265;Svilojevo
+25270;Bezdan
+25272;Bački Monoštor
+25274;Kolut
+25275;Bački Breg
+25280;Riđica
+25282;Gakovo
+25284;Stanišić
+26101;Pančevo
+26103;Pančevo
+26104;Pančevo
+26105;Pančevo
+26106;Pančevo
+26107;Pančevo
+26108;Pančevo
+26109;Pančevo
+26110;Pančevo
+26112;Pančevo
+26114;Pančevo
+26201;Jabuka
+26202;Glogonj
+26203;Sefkerin
+26204;Opovo
+26205;Baranda
+26206;Sakule
+26207;Idvor
+26210;Kovačica
+26212;Kačarevo
+26213;Crepaja
+26214;Debeljača
+26215;Padina
+26216;Uzdin
+26220;Kovin
+26222;Bavanište
+26223;Gaj
+26224;Dubovac
+26225;Deliblato
+26226;Mramorak
+26227;Dolovo
+26228;Skorenovac
+26229;Pločica
+26230;Omoljica
+26232;Starčevo
+26233;Ivanovo
+26234;Banatski Brestovac
+26300;Vršac
+26302;Vršac
+26303;Vršac
+26304;Vršac
+26305;Vršac
+26310;Alibunar
+26314;Banatsko Novo Selo
+26315;Vladimirovac
+26320;Banatski Karlovac
+26322;Nikolinci
+26330;Uljma
+26332;Vlajkovac
+26333;Pavliš
+26334;Veliko Središte
+26335;Gudurica
+26340;Bela Crkva
+26343;Izbište
+26344;Zagajica
+26345;Straža
+26346;Jasenovo
+26347;Grebenac
+26350;Samoš
+26351;Seleuš
+26352;Ilandža
+26353;Novi Kozjak
+26354;Dobrica
+26360;Plandište
+26361;Lokve
+26362;Janošik
+26363;Jermenovci
+26364;Margita
+26365;Veliki Gaj
+26366;Velika Greda
+26370;Hajdučica
+26371;Stari Lec
+26373;Miletićevo
+31000;Užice
+31102;Užice
+31103;Užice
+31104;Užice
+31106;Užice
+31107;Užice
+31108;Užice
+31109;Užice
+31203;Lunovo Selo
+31205;Sevojno
+31207;Sirogojno
+31208;Rožanstvo
+31209;Ljubiš
+31210;Požega
+31212;Požega
+31215;Jelen Do
+31230;Arilje
+31234;Brekovo
+31236;Divljaka
+31241;Bioska
+31242;Kremna
+31243;Mokra Gora
+31244;Šljivovica
+31250;Bajina Bašta
+31251;Mitrovac
+31255;Rogačica
+31256;Perućac
+31258;Bačevci
+31260;Kosjerić
+31262;Seča Reka
+31263;Varda
+31265;Ražana
+31300;Prijepolje
+31303;Prijepolje
+31305;Brodarevo
+31307;Aljinovići
+31310;Čajetina
+31311;Bela Zemlja
+31312;Mačkat
+31315;Zlatibor
+31318;Kokin Brod
+31320;Nova Varoš
+31322;Božetići
+31325;Bistrica
+31330;Priboj
+31333;Priboj
+31335;Sastavci
+31337;Banja kod Priboja
+32101;Čačak
+32102;Čačak
+32103;Čačak
+32104;Čačak
+32105;Čačak
+32106;Čačak
+32107;Čačak
+32108;Čačak
+32205;Trbušani
+32210;Mrčajevci
+32212;Preljina
+32213;Bresnica
+32214;Prislonica
+32215;Gornja Trepča
+32222;Ježevica
+32223;Zablaće
+32224;Mršinci
+32230;Guča
+32232;Goračići
+32233;Viča
+32234;Kaona
+32235;Kotraža
+32240;Lučani
+32242;Ovčar Banja
+32250;Ivanjica
+32252;Prilički Kiseljak
+32253;Brezova
+32254;Vionica
+32255;Međurečje
+32256;Bratljevo
+32258;Kušići
+32300;Gornji Milanovac
+32301;Gornji Milanovac
+32304;Takovo
+32307;Brezna
+32308;Pranjani
+32312;Boljkovci
+32313;Rudnik
+32314;Ugrinovci
+32315;Vraćevšnica
+34000;Kragujevac
+34101;Kragujevac
+34102;Kragujevac
+34103;Kragujevac
+34104;Kragujevac
+34105;Kragujevac
+34106;Kragujevac
+34107;Kragujevac
+34108;Kragujevac
+34109;Kragujevac
+34110;Kragujevac
+34111;Kragujevac
+34112;Kragujevac
+34113;Kragujevac
+34114;Kragujevac
+34115;Kragujevac
+34116;Kragujevac
+34117;Kragujevac
+34203;Ilićevo
+34204;Divostin
+34205;Bare
+34210;Rača
+34211;Jovanovac
+34216;Kragujevac
+34220;Lapovo
+34221;Lapovo
+34226;Badnjevac
+34227;Batočina
+34228;Brzan
+34230;Gruža
+34231;Dragobraća
+34232;Guberevac
+34240;Knić
+34242;Bumbarevo Brdo
+34243;Toponica
+34300;Aranđelovac
+34302;Ranilović
+34303;Aranđelovac
+34305;Darosava
+34306;Venčane
+34307;Stojnik
+34308;Orašac
+34309;Jelovik
+34310;Topola
+34313;Natalinci
+34314;Donja Šatornja
+34321;Desimirovac
+34323;Stragari
+34325;Lužnice
+35000;Jagodina
+35102;Jagodina
+35103;Jagodina
+35104;Jagodina
+35105;Jagodina
+35204;Bagrdan
+35205;Jovac
+35210;Svilajnac
+35211;Sedlare
+35212;Plažane
+35213;Despotovac
+35215;Stenjevac
+35219;Končarevo
+35220;Ribare
+35221;Rakitovo
+35222;Glogovac
+35223;Veliki Popović
+35224;Medveđa
+35226;Kušiljevo
+35227;Krušar
+35230;Ćuprija
+35233;Senje
+35236;Mijatovac
+35237;Resavica
+35248;Trešnjevica
+35250;Paraćin
+35253;Paraćin
+35254;Popovac
+35255;Donja Mutnica
+35257;Drenovac
+35258;Donje Vidovo
+35259;Svojnovo
+35260;Rekovac
+35264;Belušić
+35265;Dragovo
+35267;Oparić
+35268;Miloševo
+35270;Majur
+35272;Dragocvet
+35273;Bunar
+36000;Kraljevo
+36101;Kraljevo
+36102;Kraljevo
+36103;Kraljevo
+36104;Kraljevo
+36105;Kraljevo
+36106;Kraljevo
+36107;Kraljevo
+36108;Kraljevo
+36109;Kraljevo
+36201;Mataruška Banja
+36203;Adrani
+36204;Lađevci
+36205;Roćevići
+36206;Vitanovac
+36207;Vitkovac
+36208;Sirča
+36210;Vrnjačka Banja
+36212;Ratina
+36214;Vrba
+36215;Podunavci
+36216;Novo Selo
+36217;Vrnjci
+36220;Čukojevac
+36221;Žiča
+36222;Rudno
+36300;Novi Pazar
+36302;Novi Pazar
+36303;Novi Pazar
+36305;Deževa
+36306;Lukare
+36307;Delimeđe
+36309;Ribariće
+36310;Sjenica
+36311;Štavalj
+36312;Duga Poljana
+36313;Karajukića Bunari
+36314;Štitare
+36315;Bare
+36316;Novi Pazar
+36320;Tutin
+36323;Leskova
+36340;Konarevo
+36341;Bogutovac
+36342;Ušće
+36343;Studenica
+36344;Baljevac
+36345;Jošanička Banja
+36346;Brvenik
+36350;Raška
+36352;Raška
+36354;Kopaonik
+37000;Kruševac
+37102;Kruševac
+37103;Kruševac
+37104;Kruševac
+37105;Kruševac
+37106;Kruševac
+37107;Kruševac
+37108;Kruševac
+37201;Parunovac
+37202;Đunis
+37203;Zdravinje
+37204;Veliki Šiljegovac
+37205;Ribarska Banja
+37206;Dvorane
+37208;Čitluk
+37209;Velika Lomnica
+37210;Ćićevac
+37212;Stalać
+37213;Vitoševac
+37215;Ražanj
+37216;Novi Bračin
+37218;Skorica
+37220;Brus
+37221;Gornji Stepoš
+37222;Kupci
+37223;Razbojna
+37224;Lepenac
+37225;Brzeće
+37226;Blaževo
+37227;Milentija
+37230;Aleksandrovac
+37233;Velika Vrbnica
+37234;Gornji Stupanj
+37236;Rataje
+37240;Trstenik
+37241;Trstenik
+37242;Stopanja
+37243;Počekovina
+37244;Medveđa
+37245;Velika Drenova
+37246;Milutovac
+37247;Jasikovica
+37251;Globoder
+37252;Jasika
+37253;Bela Voda
+37254;Konjuh
+37255;Kukljin
+37257;Padež
+37260;Varvarin
+37265;Bačina
+37266;Obrež
+37272;Subotica
+38157;Brezovica
+38204;Laplje Selo
+38205;Gračanica
+38207;Donja Gušterica
+38208;Lepina
+38210;Kosovo Polje
+38211;Plemetina
+38213;Prilužje
+38216;Banjska
+38217;Sočanica
+38218;Leposavić
+38219;Lešak
+38220;Kosovska Mitrovica
+38221;Jarinje
+38223;Kosovska Mitrovica
+38224;Kosovska Mitrovica
+38226;Brnjak
+38227;Zvečan
+38228;Zubin Potok
+38236;Štrpce
+38239;Drajkovce
+38251;Parteš
+38252;Šilovo
+38255;Novo Brdo
+38260;Kosovska Kamenica
+38263;Vrbovac
+38266;Pasjane
+38267;Ranilug
+38310;Goraždevac
+38334;Osojane
+38420;Dragaš
+38430;Orahovac

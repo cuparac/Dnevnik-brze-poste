@@ -27,6 +27,7 @@ from dnevnik.services.recipients import (
     search_recipients,
     update_recipient,
 )
+from dnevnik.services.places import suggest_places
 from dnevnik.services.shipments import ShipmentInput, create_shipment, update_shipment
 from dnevnik.services.tracking import compact, format_digit_count
 from dnevnik.ui.widgets import DateField, SuggestionPopup, date_row, screen_area
@@ -79,6 +80,7 @@ class _FormDialog(wx.Dialog):
         self.form.AddGrowableCol(1, 1)
         self._fields: list[wx.Window] = []
         self._snapshot: list = []
+        self.place_suggestions: SuggestionPopup | None = None
         self.Bind(wx.EVT_CHAR_HOOK, self._on_char_hook)
         self.Bind(wx.EVT_CLOSE, self._on_close)
 
@@ -146,8 +148,31 @@ class _FormDialog(wx.Dialog):
         else:
             event.Skip()
 
+    def add_place_suggestions(self, field: wx.TextCtrl, db: Database) -> None:
+        """Predlozi za „Mesto“ dok se kuca: ranije upisana mesta i poštanski brojevi („160“ → „16000 Leskovac“).
+        Poziva se posle popunjavanja polja (programsko popunjavanje ne sme da otvori listu)."""
+
+        def fetch(text: str) -> list[tuple[str, str]]:
+            with db.session() as s:
+                return [(place, place) for place in suggest_places(s, text)]
+
+        def pick(place: str) -> None:
+            field.ChangeValue(place)
+            field.SetInsertionPointEnd()
+
+        self.place_suggestions = SuggestionPopup(field, fetch, pick)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy_places)
+
+    def _on_destroy_places(self, event) -> None:
+        if event.GetEventObject() is self and self.place_suggestions is not None:
+            self.place_suggestions.destroy()
+        event.Skip()
+
     def handle_special_key(self, key: int, focused: wx.Window) -> bool:
         """Forme mogu da presretnu taster pre opšte obrade (npr. lista predloga)."""
+        popup = self.place_suggestions
+        if popup is not None and (focused is popup.field or focused is popup.listbox):
+            return popup.handle_key(key)
         return False
 
     def _on_char_hook(self, event: wx.KeyEvent) -> None:
@@ -302,6 +327,7 @@ class ShipmentDialog(_FormDialog):
             self._fill(initial)
         self._update_prefixes(keep_tracking=initial.tracking_number if initial else "")
         self._on_payer(None)
+        self.add_place_suggestions(self.city, db)
         self.finish_layout("Sačuvaj izmene" if shipment_id is not None else "Sačuvaj pošiljku", width=580)
         if initial is not None and shipment_id is None:
             self.recipient.SetFocus()
@@ -428,7 +454,7 @@ class ShipmentDialog(_FormDialog):
         self._load_addresses(recipient_id)
         first = self._addresses[0] if self._addresses else ("", "")
         self.address.SetValue(address or first[0])
-        self.city.SetValue(city or first[1])
+        self.city.ChangeValue(city or first[1])  # bez otvaranja liste predloga za mesto
         self.phone.SetFocus()
 
     _pick_recipient = pick_recipient
@@ -441,12 +467,12 @@ class ShipmentDialog(_FormDialog):
     def _on_address_chosen(self, _event) -> None:
         idx = self.address.GetSelection()
         if 0 <= idx < len(self._addresses):
-            self.city.SetValue(self._addresses[idx][1])
+            self.city.ChangeValue(self._addresses[idx][1])
 
     def handle_special_key(self, key: int, focused: wx.Window) -> bool:
         if focused is self.recipient or focused is self.suggestions.listbox:
             return self.suggestions.handle_key(key)
-        return False
+        return super().handle_special_key(key, focused)
 
     # --- čuvanje ---------------------------------------------------------------
     def build_input(self) -> ShipmentInput:
@@ -580,6 +606,7 @@ class RecipientDialog(_FormDialog):
                                 (self.phone2, d.phone2), (self.address, d.address), (self.city, d.city),
                                 (self.note, d.note)):
                 ctrl.SetValue(value)
+        self.add_place_suggestions(self.city, db)
         self.finish_layout("Sačuvaj primaoca")
 
     def save(self) -> bool:

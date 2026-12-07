@@ -9,6 +9,8 @@ Izdanje se ne pravi ako za verziju nema odeljka.
   *Kurir preuzeo* (može se ispraviti ručno). Vraćanje na *Čeka kurira* briše datum slanja. Postojeći datumi ostaju.
 - Filteri po datumu i godini, statistika po mesecima i redosled: pošiljka bez datuma slanja računa se po datumu unosa.
 - Uvoz iz Excel-a: kolona *Datum slanja* više nije obavezna.
+- Polje *Mesto* nudi mesta dok kucate poštanski broj ili naziv („160“ → „16000 Leskovac“): prvo mesta koja ste već
+  upisivali, pa poštanske brojeve iz spiska pošta Pošte Srbije.
 
 ## 1.0.0 — 06.12.2026.
 - Verzija 1.0: završno testiranje svih delova programa i Windows instalacije na Windows 10 32-bit.

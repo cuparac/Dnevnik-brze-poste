@@ -153,6 +153,10 @@ packaging/         PyInstaller spec, Windows build skripte, Inno Setup instalaci
   macOS); `--samo-readme` pravi i dodatne snimke za README u `.github/slike/`.
 - `packaging/make_icons.py` — pravi `.ico`, `.icns` i ikonu prozora iz `packaging/icons/izvor-ikone.png` (samo kad
   se ikona promeni).
+- `packaging/postanski_brojevi.py` — pravi `src/dnevnik/resources/postanski_brojevi.csv` (predlozi za „Mesto“) iz
+  PDF spiska pošta Pošte Srbije; traži `pip install pypdf` (nije zavisnost programa). Pokreće se samo kad Pošta
+  objavi novi spisak.
+- `packaging/izmene.py` — opis izmena za GitHub izdanje iz `IZMENE.md`.
 
 ## Pravila koda
 
