@@ -22,8 +22,9 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS i drugi
 poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je isporučena, šta je fakturisano i šta je
 isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.0 — završena i proverena na svim podržanim sistemima. Podaci iz ranijih (razvojnih 0.x)
-> verzija ostaju i posle prelaska na 1.0.
+> **Stanje:** verzija 1.1.4 — cenovnik kurira, više paketa u pošiljci sa ukupnom težinom, spisak artikala i uvoz
+> partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
+> verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
 
 ## Sadržaj
 
@@ -45,8 +46,10 @@ isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem ra
 - Više firmi pošiljalaca (uz izbor „Sve firme“ i arhiviranje firmi).
 - Baza primalaca sa predlozima dok kucate ime, telefon ili PIB; PIB za pravna lica.
 - Spisak artikala (šifra, naziv, težina): artikal se pri unosu bira po šifri.
-- Cenovnik kurira (po težini i posebne stavke) — poštarina se upisuje sama; više paketa u pošiljci sa ukupnom
-  težinom.
+- Cenovnik kurira (paket po težini i posebne stavke, npr. paleta ili putnička guma) — unosi se u programu ili iz
+  Excel-a, a poštarina se upisuje sama; više paketa u pošiljci sa ukupnom težinom.
+- Vrsta pošiljke (paket, dokument, glomazna, paleta, guma…) i kada kurir nema cenovnik; ručno upisana poštarina
+  važi samo za tu pošiljku.
 - Pravila za broj pošiljke po kuriru (npr. City Express `688 001/12345678`) i provera pri unosu.
 
 **Statusi i praćenje**

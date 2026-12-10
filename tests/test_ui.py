@@ -2075,7 +2075,8 @@ def test_price_list_dialog_and_postage_from_price_list(frame, db, no_dialogs, tm
     sd = ShipmentDialog(frame, db, frame.current_company_id())
     sd.courier.SetStringSelection("City Express")
     sd._on_courier()
-    assert sd.package.GetStrings() == [sd.MANUAL, pricing.PACKAGE, "Putnička guma"]
+    assert sd.package.GetStrings()[:3] == [sd.MANUAL, pricing.PACKAGE, "Putnička guma"]
+    assert "Paleta" in sd.package.GetStrings() and sd.package.GetStrings().count("Putnička guma") == 1
     assert not sd.packages_box.IsShown()
     sd.package.SetStringSelection(pricing.PACKAGE)
     sd._on_package()
@@ -2105,6 +2106,8 @@ def test_price_list_dialog_and_postage_from_price_list(frame, db, no_dialogs, tm
     assert ed.package_type() == pricing.PACKAGE and ed.package_list.GetStrings() == ["1. paket — 0,8 kg"]
     assert ed.total_weight.GetLabel() == "Ukupna težina: 0,8 kg"
     assert ed.postage.GetValue() == "380,00" and not ed.is_dirty()  # otvaranje izmene ne menja poštarinu
+    assert ed.postage_manual and ed.price_info.GetLabel() == "ručno; po cenovniku: 350,00"
+    assert ed.restore_price_btn.IsShown()
     # Više paketa: Enter u polju težine dodaje paket, ispod spiska je ukupna težina, poštarina je zbir cena.
     ed.weight.SetValue("2,5")
     assert ed.handle_special_key(wx.WXK_RETURN, ed.weight)
@@ -2112,7 +2115,10 @@ def test_price_list_dialog_and_postage_from_price_list(frame, db, no_dialogs, tm
     assert ed.add_package()
     assert ed.package_list.GetStrings() == ["1. paket — 0,8 kg", "2. paket — 2,5 kg", "3. paket — 1 kg"]
     assert ed.total_weight.GetLabel() == "Ukupna težina: 4,3 kg (3 paketa)"
-    assert ed.postage.GetValue() == "1.200,00" and "3 paketa" in ed.price_info.GetLabel()  # 350 + 500 + 350
+    # Ručno upisana poštarina (380) se ne prepisuje; „Vrati“ upisuje cenu iz cenovnika (zbir 350 + 500 + 350)
+    assert ed.postage.GetValue() == "380,00" and ed.price_info.GetLabel() == "ručno; po cenovniku: 1.200,00"
+    assert ed.restore_price() and not ed.restore_price_btn.IsShown()
+    assert ed.postage.GetValue() == "1.200,00" and "3 paketa" in ed.price_info.GetLabel()
     ed.weight.SetValue("abc")
     assert not ed.add_package() and len(ed.packages_g) == 3
     ed.weight.SetValue("")
@@ -2273,3 +2279,79 @@ def test_recipient_import_from_recipients_window(frame, db, no_dialogs, tmp_path
     labels = [i.GetItemLabelText() for i in frame.GetMenuBar().GetMenu(frame.GetMenuBar().FindMenu("Šifarnici"))
               .GetMenuItems()]
     assert "Artikli…" in labels
+
+
+def test_price_list_manual_items_and_shipment_without_price_list(frame, db, no_dialogs, monkeypatch):
+    """1.1.4: stavke cenovnika se dodaju u programu; vrste pošiljke postoje i bez cenovnika; ručna poštarina."""
+    from dnevnik.db.models import Shipment
+    from dnevnik.services import pricing
+    from dnevnik.services.couriers import list_couriers
+    from dnevnik.ui import pricing as pricing_ui
+
+    _add_company(frame, db, "Firma A")
+    dlg = pricing_ui.PriceListDialog(frame, db)
+    dlg.courier.SetStringSelection("City Express")
+    dlg.load()
+    assert dlg.list.GetItemCount() == 0 and not any(b.IsEnabled() for b in dlg.item_buttons)
+
+    def fill(values):
+        def show(form):
+            form.kind.SetSelection(0 if values[0] == pricing.KIND_WEIGHT else 1)
+            form._update_kind()
+            assert form.weight.IsShown() == (values[0] == pricing.KIND_WEIGHT)
+            form.weight.SetValue(values[1])
+            form.name.SetValue(values[2])
+            form.price.SetValue(values[3])
+            return wx.ID_OK if form.save() else wx.ID_CANCEL
+        monkeypatch.setattr(pricing_ui.PriceItemDialog, "ShowModal", show)
+
+    fill((pricing.KIND_WEIGHT, "2", "", "400"))
+    assert dlg.on_add()
+    fill((pricing.KIND_WEIGHT, "5", "", "550"))
+    assert dlg.on_add()
+    fill((pricing.KIND_WEIGHT, "5", "", "1"))  # isti razred: greška, ništa se ne dodaje
+    assert dlg.on_add() is None and no_dialogs
+    fill((pricing.KIND_SPECIAL, "", "Paleta", "3000"))
+    assert dlg.on_add()
+    assert [dlg.list.GetItemText(i, 1) for i in range(3)] == ["do 2 kg", "do 5 kg", "Paleta"]
+    assert dlg.selected_item() is not None and all(b.IsEnabled() for b in dlg.item_buttons)
+    dlg.list.Select(0)
+    fill((pricing.KIND_WEIGHT, "2", "", "420"))
+    assert dlg.on_edit() and dlg.list.GetItemText(0, 2) == "420,00"
+    dlg.list.Select(2)
+    assert dlg.on_delete_item() and dlg.list.GetItemCount() == 2
+    dlg.Destroy()
+
+    # Kurir bez cenovnika: vrste se nude, poštarina se unosi ručno
+    sd = ShipmentDialog(frame, db, frame.current_company_id())
+    sd.courier.SetStringSelection("BEX")
+    sd._on_courier()
+    assert sd.package.GetStrings() == [sd.MANUAL, pricing.PACKAGE] + pricing.BASIC_KINDS
+    sd.package.SetStringSelection("Paleta")
+    sd._on_package()
+    assert sd.postage.GetValue() == "" and sd.price_info.GetLabel() == pricing.NO_PRICE
+    sd.postage.SetValue("2.500")
+    sd.recipient.SetValue("Kupac P")
+    assert sd.save()
+    with db.session() as s:
+        sh = s.get(Shipment, sd.saved_id)
+        assert (sh.package_type, sh.weight_g, str(sh.postage)) == ("Paleta", None, "2500.00")
+    sd.Destroy()
+
+    # Ručno upisana poštarina pre izbora paketa ostaje; cenovnik se ne menja
+    sd = ShipmentDialog(frame, db, frame.current_company_id())
+    sd.courier.SetStringSelection("City Express")
+    sd._on_courier()
+    sd.postage.SetValue("390")
+    sd.package.SetStringSelection(pricing.PACKAGE)
+    sd._on_package()
+    sd.weight.SetValue("1,5")
+    assert sd.add_package()
+    assert sd.postage.GetValue() == "390" and sd.price_info.GetLabel() == "ručno; po cenovniku: 420,00"
+    sd.postage.SetValue("")  # prazno polje: program ponovo upisuje cenu
+    sd.weight.SetValue("3")
+    assert sd.add_package() and sd.postage.GetValue() == "970,00"  # 420 + 550
+    sd.Destroy()
+    with db.session() as s:
+        city = next(c.id for c in list_couriers(s) if c.name == "City Express")
+        assert [pricing.item_label(i)[2] for i in pricing.list_items(s, city)] == ["420,00", "550,00"]

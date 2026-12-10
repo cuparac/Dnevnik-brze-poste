@@ -196,8 +196,14 @@
   <p>D Express i AKS nemaju objavljen izgled broja, pa za njih nema pravila — broj se upisuje onako kako ga je dao
      kurir.</p>
   <h3 id="cenovnik">Cenovnik kurira</h3>
-  <p><span class="meni">Šifarnici → Cenovnik kurira…</span> prikazuje cene izabranog kurira. Cenovnik se pravi u
-     Excel-u i uvozi:</p>
+  <p><span class="meni">Šifarnici → Cenovnik kurira…</span> prikazuje cene izabranog kurira. Stavke se dodaju
+     <strong>u programu</strong> ili se ceo cenovnik pravi u Excel-u i uvozi.</p>
+  <p><strong>U programu:</strong> <em>Dodaj stavku…</em> — izaberite <em>Paket po težini</em> (upišite „težinu do“
+     u kg i cenu, npr. do 2 kg — 400) ili <em>Posebna stavka</em> (naziv i cena, npr. Paleta — 3.000). Za naziv
+     program nudi osnovne vrste (Dokument / koverta, Glomazna pošiljka, Paleta, Putnička guma, Ostalo), a može se
+     upisati i bilo koji drugi. <em>Izmeni stavku…</em> (ili dvoklik) i <em>Obriši stavku</em> rade sa izabranom
+     stavkom. Isti razred težine ili isti naziv ne može se uneti dva puta.</p>
+  <p><strong>Iz Excel-a:</strong></p>
   <ol>
     <li><em>Sačuvaj Excel šablon…</em> — šablon sa kolonama <em>Kurir, Vrsta, Naziv, Težina do (kg), Cena (RSD)</em>
         (ako kurir već ima cene, one su u šablonu, pa ih možete samo ispraviti). List „Uputstvo“ objašnjava kolone.</li>
@@ -218,7 +224,7 @@
 <section id="unos">
   <h2>5. Unos pošiljke</h2>
   <figure><img src="slike/nova-posiljka.png" alt="Prozor Nova pošiljka">
-    <figcaption>Prozor „Nova pošiljka“.</figcaption></figure>
+    <figcaption>Prozor „Nova pošiljka“: pojedinačni paketi, ukupna težina i poštarina iz cenovnika.</figcaption></figure>
   <p>Dugme <em>Nova pošiljka</em>, meni <span class="meni">Pošiljke → Nova pošiljka</span> ili
      <kbd>Ctrl</kbd>+<kbd>N</kbd>. Polja sa zvezdicom (*) su obavezna.</p>
   <ul>
@@ -243,9 +249,10 @@
     <li><strong>Vrsta primaoca</strong> (fizičko ili pravno lice), telefon, adresa, mesto. Za pravno lice
         pojavljuje se polje <strong>PIB</strong> (9 cifara); PIB se čuva kod primaoca i sledeći put se popuni sam
         kada primaoca izaberete iz predloga.</li>
-    <li><strong>Vrsta pošiljke</strong> — ako kurir ima <a href="#cenovnik">cenovnik</a>: izaberite
-        <em>Pojedinačni paket</em> ili posebnu stavku (npr. <em>Putnička guma</em>), a program upiše poštarinu iz
-        cenovnika. Poštarina se posle može ručno ispraviti.
+    <li><strong>Vrsta pošiljke</strong> — <em>Pojedinačni paket</em>, posebne stavke iz
+        <a href="#cenovnik">cenovnika</a> kurira i osnovne vrste: <em>Dokument / koverta, Glomazna pošiljka, Paleta,
+        Putnička guma, Ostalo</em> — i kada kurir nema cenovnik. Ako za izabranu vrstu postoji cena u cenovniku,
+        program upiše poštarinu; ako ne postoji, pored poštarine piše „nema u cenovniku — unesite ručno“.
         <ul>
           <li><strong>Paketi:</strong> za pojedinačni paket upišite težinu u kg (npr. <code>2,5</code>) i pritisnite
               <em>Dodaj paket</em> ili <kbd>Enter</kbd>; tako dodajte svaki paket pošiljke. Ispod spiska piše
@@ -253,7 +260,12 @@
               cenovniku. <em>Ukloni</em> briše izabrani paket. <kbd>Enter</kbd> u praznom polju prelazi na sledeće
               polje. Težina upisana u polje, a nedodata u spisak, takođe se računa kao paket.</li>
         </ul>
-        <em>Bez cenovnika</em> znači da poštarinu upisujete sami, kao i ranije. Vrsta i težina se vide u prozoru
+        <em>Nije navedeno</em> znači pošiljku bez vrste; poštarinu upisujete sami.
+        <strong>Ručna poštarina:</strong> poštarinu uvek možete upisati ili ispraviti sami. Ona važi samo za tu
+        pošiljku — cenovnik se ne menja — i program je posle toga više ne menja (ni kada dodate paket); pored polja
+        piše „ručno; po cenovniku: …“, a dugme <em>Vrati</em> upisuje cenu iz cenovnika. Ako obrišete poštarinu,
+        program je ponovo računa. Kada otvorite postojeću pošiljku u <em>Izmeni</em>, sačuvana poštarina ostaje
+        kakva je bila i kada se cenovnik u međuvremenu promenio. Vrsta i težina se vide u prozoru
         <em>Izmeni</em> (dvoklik na pošiljku) i u Excel izvozu (kolone <em>Vrsta pošiljke</em> i
         <em>Težina (kg)</em>), a ne u tabeli.</li>
     <li><strong>Poštarinu plaća</strong> pošiljalac ili primalac. Kada plaća pošiljalac, iznos poštarine je obavezan;

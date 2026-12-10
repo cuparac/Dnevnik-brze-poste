@@ -5,6 +5,15 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.1.4 — 10.12.2026.
+
+- *Šifarnici → Cenovnik kurira…*: stavke se dodaju, menjaju i brišu u programu (*Dodaj stavku…*, *Izmeni
+  stavku…*, *Obriši stavku*) — paket po težini ili posebna stavka; Excel uvoz ostaje.
+- *Vrsta pošiljke* nudi i osnovne vrste (Dokument / koverta, Glomazna pošiljka, Paleta, Putnička guma, Ostalo),
+  i kada kurir nema cenovnik; ako za vrstu nema cene, poštarina se unosi ručno.
+- Ručno upisana poštarina važi samo za tu pošiljku i program je više ne prepisuje (ni kad dodate paket); pored
+  nje piše cena po cenovniku, a dugme *Vrati* je upisuje. Cenovnik se ne menja.
+
 ## 1.1.3 — 10.12.2026.
 - *Šifarnici → Cenovnik kurira…*: cenovnik se pravi u Excel šablonu programa i uvozi — cene pojedinačnog paketa po
   težini („do X kg“) i posebne stavke sa jedinstvenom cenom (npr. putnička guma).

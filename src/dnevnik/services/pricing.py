@@ -28,6 +28,10 @@ KIND_LABELS = {KIND_WEIGHT: "Paket", KIND_SPECIAL: "Posebno"}
 SHEET = "Cenovnik"
 COLUMNS = ["Kurir", "Vrsta", "Naziv", "Težina do (kg)", "Cena (RSD)"]
 MAX_WEIGHT_G = 1_000_000  # 1.000 kg — veće je sigurno greška u unosu
+# Osnovne vrste pošiljke koje se nude i kada kurir nema cenovnik (zahtev vlasnika 2026-12-10, verzija 1.1.4);
+# ako kurir u cenovniku ima stavku istog naziva, upisuje se njena cena, inače se poštarina unosi ručno.
+BASIC_KINDS = ["Dokument / koverta", "Glomazna pošiljka", "Paleta", "Putnička guma", "Ostalo"]
+NO_PRICE = "nema u cenovniku — unesite ručno"
 
 
 class PriceListError(ValueError):
@@ -99,12 +103,11 @@ def list_items(session: Session, courier_id: int) -> list[PriceItem]:
 
 
 def package_options(session: Session, courier_id: int | None) -> list[str]:
-    """Vrste pošiljke koje kurir ima u cenovniku: „Pojedinačni paket“ (ako ima cene po težini) i posebne stavke."""
-    if not courier_id:
-        return []
-    items = list_items(session, courier_id)
-    options = [PACKAGE] if any(i.kind == KIND_WEIGHT for i in items) else []
-    return options + [i.name for i in items if i.kind == KIND_SPECIAL and i.name]
+    """Vrste pošiljke: „Pojedinačni paket“, posebne stavke iz cenovnika kurira i osnovne vrste (bez ponavljanja)."""
+    items = list_items(session, courier_id) if courier_id else []
+    options = [PACKAGE] + [i.name for i in items if i.kind == KIND_SPECIAL and i.name]
+    seen = {_fold(o) for o in options}
+    return options + [k for k in BASIC_KINDS if _fold(k) not in seen]
 
 
 @dataclass
@@ -120,6 +123,8 @@ def price_for(session: Session, courier_id: int | None, package_type: str, weigh
         return PriceResult(None)
     items = list_items(session, courier_id)
     if package_type == PACKAGE:
+        if not any(i.kind == KIND_WEIGHT for i in items):
+            return PriceResult(None, NO_PRICE)
         if not weight_g:
             return PriceResult(None, "upišite težinu")
         fits = [i for i in items if i.kind == KIND_WEIGHT and (i.max_weight_g or 0) >= weight_g]
@@ -129,9 +134,9 @@ def price_for(session: Session, courier_id: int | None, package_type: str, weigh
         best = min(fits, key=lambda i: i.max_weight_g or 0)
         return PriceResult(best.price, f"po cenovniku: do {format_weight(best.max_weight_g)} kg")
     for i in items:
-        if i.kind == KIND_SPECIAL and i.name == package_type:
+        if i.kind == KIND_SPECIAL and _fold(i.name or "") == _fold(package_type):
             return PriceResult(i.price, "po cenovniku")
-    return PriceResult(None, "nema u cenovniku kurira")
+    return PriceResult(None, NO_PRICE)
 
 
 def price_for_packages(session: Session, courier_id: int | None, weights_g: list[int]) -> PriceResult:
@@ -157,6 +162,82 @@ def courier_summary(session: Session) -> dict[int, tuple[int, int]]:
         counts = out.setdefault(item.courier_id, [0, 0])
         counts[0 if item.kind == KIND_WEIGHT else 1] += 1
     return {k: (v[0], v[1]) for k, v in out.items()}
+
+
+# --- ručni unos stavke (verzija 1.1.4) ------------------------------------------------------
+@dataclass
+class PriceItemInput:
+    kind: str  # KIND_WEIGHT ili KIND_SPECIAL
+    name: str = ""
+    weight: str = ""  # „težina do“ u kg, samo za paket po težini
+    price: str = ""
+
+
+def _check_item(session: Session, courier_id: int, data: PriceItemInput, item_id: int | None) -> PriceItem:
+    errors = []
+    item = PriceItem(courier_id=courier_id, kind=data.kind)
+    if data.kind == KIND_WEIGHT:
+        try:
+            item.max_weight_g = parse_weight(data.weight)
+        except ValueError as err:
+            errors.append(f"Težina do (kg): {err}")
+    elif data.kind == KIND_SPECIAL:
+        item.name = " ".join(data.name.split()) or None
+        if not item.name:
+            errors.append("Naziv stavke je obavezan.")
+        elif _fold(item.name) == _fold(PACKAGE):
+            errors.append(f"„{PACKAGE}“ se zadaje kao paket po težini.")
+    else:
+        errors.append("Izaberite vrstu stavke.")
+    if not data.price.strip():
+        errors.append("Cena je obavezna.")
+    else:
+        try:
+            item.price = parse_amount(data.price)
+            if item.price < 0:
+                errors.append("Cena ne može biti negativna.")
+        except MoneyError:
+            errors.append("Neispravna cena.")
+    if not errors:
+        for other in list_items(session, courier_id):
+            if other.id == item_id or other.kind != item.kind:
+                continue
+            if item.kind == KIND_WEIGHT and other.max_weight_g == item.max_weight_g:
+                errors.append(f"Cena do {format_weight(item.max_weight_g)} kg već postoji u cenovniku.")
+            if item.kind == KIND_SPECIAL and _fold(other.name or "") == _fold(item.name):
+                errors.append(f"Stavka „{item.name}“ već postoji u cenovniku.")
+    if errors:
+        raise ValidationError(errors)
+    return item
+
+
+def create_item(session: Session, courier_id: int, data: PriceItemInput) -> PriceItem:
+    item = _check_item(session, courier_id, data, None)
+    session.add(item)
+    session.commit()
+    return item
+
+
+def update_item(session: Session, item_id: int, data: PriceItemInput) -> PriceItem:
+    item = session.get(PriceItem, item_id)
+    if item is None:
+        raise ValidationError(["Stavka cenovnika više ne postoji."])
+    checked = _check_item(session, item.courier_id, data, item_id)
+    item.kind, item.name, item.max_weight_g, item.price = (checked.kind, checked.name, checked.max_weight_g,
+                                                           checked.price)
+    session.commit()
+    return item
+
+
+def delete_item(session: Session, item_id: int) -> None:
+    session.execute(delete(PriceItem).where(PriceItem.id == item_id))
+    session.commit()
+
+
+def item_to_input(item: PriceItem) -> PriceItemInput:
+    return PriceItemInput(item.kind, item.name or "",
+                          format_weight(item.max_weight_g) if item.kind == KIND_WEIGHT else "",
+                          format_amount(item.price))
 
 
 def delete_price_list(session: Session, courier_id: int) -> int:

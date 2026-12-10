@@ -49,7 +49,9 @@ def test_import_and_price_lookup(session, city_express, tmp_path):
         [None, None, None, None, None],  # prazan red se preskače
     ])
     assert _import(session, path) == 4
-    assert pricing.package_options(session, city_express.id) == [pricing.PACKAGE, "Putnička guma"]
+    # Stavka iz cenovnika i osnovne vrste, bez ponavljanja „Putnička guma“
+    assert pricing.package_options(session, city_express.id) == [
+        pricing.PACKAGE, "Putnička guma", "Dokument / koverta", "Glomazna pošiljka", "Paleta", "Ostalo"]
     p = lambda kind, g: pricing.price_for(session, city_express.id, kind, g).price  # noqa: E731
     assert p(pricing.PACKAGE, 500) == Decimal("300.00")
     assert p(pricing.PACKAGE, 501) == Decimal("450.00")
@@ -63,10 +65,14 @@ def test_import_and_price_lookup(session, city_express, tmp_path):
 
     # Ponovni uvoz menja ceo cenovnik tog kurira
     _import(session, _write(tmp_path / "d.xlsx", [["City Express", "Paket", None, 10, 700]]))
-    assert pricing.package_options(session, city_express.id) == [pricing.PACKAGE]
+    assert pricing.package_options(session, city_express.id) == [pricing.PACKAGE] + pricing.BASIC_KINDS
     assert p(pricing.PACKAGE, 1300) == Decimal("700.00")
     assert pricing.delete_price_list(session, city_express.id) == 1
-    assert pricing.package_options(session, city_express.id) == []
+    # Bez cenovnika (i bez kurira) vrste se i dalje nude; poštarina se unosi ručno
+    assert pricing.package_options(session, city_express.id) == [pricing.PACKAGE] + pricing.BASIC_KINDS
+    assert pricing.package_options(session, None) == [pricing.PACKAGE] + pricing.BASIC_KINDS
+    for kind in (pricing.PACKAGE, "Paleta"):
+        assert pricing.price_for(session, city_express.id, kind, 1000) == pricing.PriceResult(None, pricing.NO_PRICE)
 
 
 def test_import_errors_change_nothing(session, city_express, tmp_path):
@@ -187,3 +193,30 @@ def test_price_for_several_packages(session, city_express, tmp_path):
     assert over.price is None and over.message.startswith("2. paket:")
     assert pricing.split_weights(None, 1500) == [1500] and pricing.split_weights("800;700") == [800, 700]
     assert pricing.join_weights([]) is None
+
+
+def test_manual_price_items(session, city_express):
+    """Ručni unos stavki cenovnika u programu (verzija 1.1.4)."""
+    cid = city_express.id
+    item = pricing.create_item(session, cid, pricing.PriceItemInput(pricing.KIND_WEIGHT, weight="2", price="450"))
+    pricing.create_item(session, cid, pricing.PriceItemInput(pricing.KIND_WEIGHT, weight="0,5", price="300,00"))
+    guma = pricing.create_item(session, cid, pricing.PriceItemInput(pricing.KIND_SPECIAL, name="  Putnička   guma ",
+                                                                     price="900"))
+    assert guma.name == "Putnička guma"
+    assert pricing.price_for(session, cid, pricing.PACKAGE, 1500).price == Decimal("450.00")
+    assert pricing.price_for(session, cid, "putnička guma", None).price == Decimal("900.00")  # slova nisu važna
+    for bad in (pricing.PriceItemInput(pricing.KIND_WEIGHT, weight="2", price="500"),  # isti razred
+                pricing.PriceItemInput(pricing.KIND_SPECIAL, name="PUTNIČKA GUMA", price="1"),  # ista stavka
+                pricing.PriceItemInput(pricing.KIND_SPECIAL, name="", price="1"),
+                pricing.PriceItemInput(pricing.KIND_SPECIAL, name=pricing.PACKAGE, price="1"),
+                pricing.PriceItemInput(pricing.KIND_WEIGHT, weight="", price="1"),
+                pricing.PriceItemInput(pricing.KIND_WEIGHT, weight="3", price=""),
+                pricing.PriceItemInput(pricing.KIND_WEIGHT, weight="3", price="-5"),
+                pricing.PriceItemInput(pricing.KIND_WEIGHT, weight="3", price="abc")):
+        with pytest.raises(ValidationError):
+            pricing.create_item(session, cid, bad)
+    pricing.update_item(session, item.id, pricing.PriceItemInput(pricing.KIND_WEIGHT, weight="2", price="480"))
+    assert pricing.item_to_input(item) == pricing.PriceItemInput(pricing.KIND_WEIGHT, "", "2", "480,00")
+    pricing.delete_item(session, guma.id)
+    assert [pricing.item_label(i) for i in pricing.list_items(session, cid)] == [
+        ("Paket", "do 0,5 kg", "300,00"), ("Paket", "do 2 kg", "480,00")]

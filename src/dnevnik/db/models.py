@@ -330,7 +330,7 @@ class Setting(Base):
 
 class PriceItem(Base):
     """Cenovnik kurira (od migracije 0009): cena pojedinačnog paketa po težini („do X kg“) ili posebna stavka
-    sa jedinstvenom cenom (npr. „Putnička guma“). Unosi se uvozom Excel šablona programa."""
+    sa jedinstvenom cenom (npr. „Putnička guma“). Unosi se u programu ili uvozom Excel šablona programa."""
 
     __tablename__ = "price_item"
 

@@ -304,8 +304,9 @@ class ShipmentDialog(_FormDialog):
         self.city = self.add_field("Mesto", wx.TextCtrl(p))
         self.article = self.add_field("Artikal", wx.TextCtrl(p))
         self.article.SetHint("kucajte šifru ili naziv — program nudi artikle iz spiska (Šifarnici → Artikli)")
-        # Vrsta pošiljke iz cenovnika kurira: „Pojedinačni paket“ + težina ili posebna stavka (npr. putnička guma);
-        # poštarina se upiše iz cenovnika i može se ručno ispraviti (zahtev vlasnika 2026-12-10).
+        # Vrsta pošiljke: „Pojedinačni paket“ + težina, posebne stavke iz cenovnika kurira i osnovne vrste (i kad
+        # kurir nema cenovnik). Poštarina se upiše iz cenovnika; ručno upisana poštarina važi samo za tu pošiljku i
+        # program je više ne prepisuje (dugme „Vrati“ vraća cenu iz cenovnika) — zahtevi vlasnika 2026-12-10.
         self.package = self.add_field("Vrsta pošiljke", wx.Choice(p))
         self.price_info = wx.StaticText(p, label="")
         # Pojedinačni paket: pošiljka može imati više paketa — upiše se težina, „Dodaj paket“ (ili Enter), a ispod
@@ -334,9 +335,17 @@ class ShipmentDialog(_FormDialog):
             "Poštarinu plaća", wx.RadioBox(p, choices=[PostagePayer.SENDER.label, PostagePayer.RECIPIENT.label])
         )
         self.postage = wx.TextCtrl(p)
+        self.restore_price_btn = wx.Button(p, label="Vrati", style=wx.BU_EXACTFIT)
+        self.restore_price_btn.SetToolTip("Upiši poštarinu iz cenovnika kurira")
+        self.restore_price_btn.Hide()
+        self.price_suggested = None  # cena iz cenovnika za izabranu vrstu i pakete (ili None)
+        self._price_message = ""
+        self._auto_postage: str | None = None  # poslednja poštarina koju je upisao program
+        self.postage_manual = False  # korisnik je sam upisao poštarinu: program je ne menja
         postage_row = wx.BoxSizer(wx.HORIZONTAL)
         postage_row.Add(self.postage, 1, wx.RIGHT, 8)
-        postage_row.Add(self.price_info, 0, wx.ALIGN_CENTER_VERTICAL)
+        postage_row.Add(self.price_info, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        postage_row.Add(self.restore_price_btn, 0, wx.ALIGN_CENTER_VERTICAL)
         self.add_field("Poštarina (RSD) *", self.postage, postage_row)
         self.cod = self.add_field("Otkup (RSD)", wx.TextCtrl(p))
         # Za kurire sa zadatim početkom broja (City Express: 688001/002/005) bira se početak, a kuca ostatak.
@@ -366,6 +375,8 @@ class ShipmentDialog(_FormDialog):
         self.weight.Bind(wx.EVT_TEXT, lambda _e: self._update_packages(price=True))
         self.add_package_btn.Bind(wx.EVT_BUTTON, lambda _e: self.add_package())
         self.remove_package_btn.Bind(wx.EVT_BUTTON, lambda _e: self.remove_package())
+        self.postage.Bind(wx.EVT_TEXT, lambda _e: self._on_postage_text())
+        self.restore_price_btn.Bind(wx.EVT_BUTTON, lambda _e: self.restore_price())
         self.address.Bind(wx.EVT_COMBOBOX, self._on_address_chosen)
         self.recipient.Bind(wx.EVT_TEXT, self._on_recipient_text)
         self.suggestions = SuggestionPopup(self.recipient, self._fetch_recipients, self._pick_recipient)
@@ -395,7 +406,7 @@ class ShipmentDialog(_FormDialog):
         event.Skip()
 
     # --- vrsta pošiljke i cenovnik ------------------------------------------------
-    MANUAL = "Bez cenovnika (poštarina ručno)"
+    MANUAL = "Nije navedeno"
 
     def _courier_id(self) -> int | None:
         idx = self.courier.GetSelection()
@@ -407,7 +418,8 @@ class ShipmentDialog(_FormDialog):
         self._on_package()
 
     def _load_packages(self, keep: str = "") -> None:
-        """Vrste pošiljke iz cenovnika izabranog kurira; ranije sačuvana vrsta ostaje izabrana i kad je više nema."""
+        """Vrste pošiljke (paket, stavke iz cenovnika kurira, osnovne vrste); sačuvana vrsta ostaje izabrana i kad je
+        više nema u ponudi."""
         with self.db.session() as s:
             options = pricing.package_options(s, self._courier_id())
         if keep and keep not in options:
@@ -415,8 +427,6 @@ class ShipmentDialog(_FormDialog):
         self.package.Set([self.MANUAL] + options)
         self.package.SetSelection(options.index(keep) + 1 if keep else 0)
         self._update_weight()
-        if not options:
-            self.price_info.SetLabel("kurir nema cenovnik")
 
     def package_type(self) -> str:
         idx = self.package.GetSelection()
@@ -430,7 +440,8 @@ class ShipmentDialog(_FormDialog):
             self.packages_g = []
         self.show_field(self.packages_box, is_package)
         self._update_packages()
-        self.price_info.SetLabel("")
+        self.price_suggested, self._price_message = None, ""
+        self._show_price_info()
 
     def _on_package(self) -> None:
         self._update_weight()
@@ -539,24 +550,51 @@ class ShipmentDialog(_FormDialog):
         if price:
             self._apply_price()
 
-    def _apply_price(self) -> None:
-        """Upisuje poštarinu iz cenovnika za izabranu vrstu i pakete (zbir cena paketa; može se ručno ispraviti)."""
+    def _apply_price(self, write: bool = True) -> None:
+        """Cena iz cenovnika za izabranu vrstu i pakete (zbir cena paketa). Upisuje se u poštarinu samo ako je
+        korisnik nije sam upisao; ručna poštarina ostaje, a pored nje piše cena po cenovniku i dugme „Vrati“."""
         kind = self.package_type()
-        if not kind:
-            self.price_info.SetLabel("")
-            return
+        self.price_suggested, self._price_message = None, ""
         if kind == pricing.PACKAGE and self.weight.GetValue().strip() and self.pending_weight() is None:
-            self.price_info.SetLabel("neispravna težina")
-            self.panel.Layout()
-            return
-        with self.db.session() as s:
-            if kind == pricing.PACKAGE:
-                result = pricing.price_for_packages(s, self._courier_id(), self.all_weights())
-            else:
-                result = pricing.price_for(s, self._courier_id(), kind, None)
-        if result.price is not None:
-            self.postage.ChangeValue(format_amount(result.price))
-        self.price_info.SetLabel(result.message)
+            self._price_message = "neispravna težina"
+        elif kind:
+            with self.db.session() as s:
+                if kind == pricing.PACKAGE:
+                    result = pricing.price_for_packages(s, self._courier_id(), self.all_weights())
+                else:
+                    result = pricing.price_for(s, self._courier_id(), kind, None)
+            self.price_suggested, self._price_message = result.price, result.message
+        if write and self.price_suggested is not None and not self.postage_manual:
+            self._write_postage(self.price_suggested)
+        self._show_price_info()
+
+    def _write_postage(self, price) -> None:
+        self._auto_postage = format_amount(price)
+        self.postage.ChangeValue(self._auto_postage)
+        self.postage_manual = False
+
+    def _on_postage_text(self) -> None:
+        """Korisnik kuca poštarinu: od tada je ručna (važi samo za ovu pošiljku); prazno polje vraća automatiku."""
+        text = self.postage.GetValue().strip()
+        self.postage_manual = bool(text) and text != self._auto_postage
+        self._show_price_info()
+
+    def restore_price(self) -> bool:
+        """Dugme „Vrati“: poštarina iz cenovnika umesto ručno upisane."""
+        if self.price_suggested is None:
+            return False
+        self._write_postage(self.price_suggested)
+        self._show_price_info()
+        return True
+
+    def _show_price_info(self) -> None:
+        differs = (self.postage_manual and self.price_suggested is not None
+                   and self.postage.GetValue().strip() != format_amount(self.price_suggested))
+        if differs:
+            self.price_info.SetLabel(f"ručno; po cenovniku: {format_amount(self.price_suggested)}")
+        else:
+            self.price_info.SetLabel(self._price_message)
+        self.restore_price_btn.Show(differs)
         self.panel.Layout()
 
     def take_snapshot(self) -> None:
@@ -596,6 +634,10 @@ class ShipmentDialog(_FormDialog):
             except ValueError:
                 self.packages_g = []
             self._update_packages()
+        self._apply_price(write=False)  # sačuvana poštarina ostaje; pored nje se vidi cena po cenovniku
+        if self.price_suggested is not None and d.postage.strip() == format_amount(self.price_suggested):
+            self._auto_postage, self.postage_manual = d.postage.strip(), False  # bila je iz cenovnika: prati pakete
+            self._show_price_info()
         self.cod.SetValue(d.cod_amount)
         self.note.SetValue(d.note)
         self.picked_up.SetValue(d.picked_up)

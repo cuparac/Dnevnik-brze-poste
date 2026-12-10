@@ -1,7 +1,8 @@
 """Snimci ekrana za korisničko uputstvo (samo macOS, za razvoj).
 
 Pravi privremenu bazu sa izmišljenim test podacima (nijedan stvaran primalac), otvara prozore programa i snima
-ih sistemskim alatom `screencapture` u `src/dnevnik/resources/uputstvo/slike/`.
+**samo sadržaj prozora programa** (wx.ClientDC → slika) u `src/dnevnik/resources/uputstvo/slike/` — ne snima se
+ekran, pa na slici ne može biti ništa drugo sa računara.
 
 Pokretanje: PYTHONPATH=src .venv/bin/python packaging/snimci_uputstva.py
 Samo dodatni snimci za README (`.github/slike/`): ... packaging/snimci_uputstva.py --samo-readme
@@ -10,7 +11,6 @@ Samo dodatni snimci za README (`.github/slike/`): ... packaging/snimci_uputstva.
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 import tempfile
 from datetime import date, timedelta
@@ -46,6 +46,12 @@ def seed(db) -> dict:
         firma = create_company(s, CompanyInput(name="Primer Prodavnica", city="Beograd"))
         create_company(s, CompanyInput(name="Druga Firma Test", city="Novi Sad"))
         couriers = {c.name: c.id for c in list_couriers(s)}
+        from dnevnik.services import pricing
+        for weight, price in (("2", "400"), ("5", "550"), ("10", "700")):
+            pricing.create_item(s, couriers["City Express"], pricing.PriceItemInput(pricing.KIND_WEIGHT, weight=weight,
+                                                                                    price=price))
+        pricing.create_item(s, couriers["City Express"], pricing.PriceItemInput(pricing.KIND_SPECIAL,
+                                                                                name="Putnička guma", price="900"))
         plan = [("City Express", "68800112345678"), ("BEX", "206897445"), ("Post Express", "PE123456789RS"),
                 ("City Express", "68800287654321"), ("D Express", "CE0000172147"), ("City Express", "68800511223344"),
                 ("BEX", "206897446"), ("AKS", "")]
@@ -55,13 +61,16 @@ def seed(db) -> dict:
         ids = []
         for i, ((name, phone, addr, city, art, kind), (courier, number), (picked, delivery)) in enumerate(
                 zip(TEST_PRIMAOCI, plan, statuses)):
+            pkg = {0: ("Pojedinačni paket", ["1,5"]), 1: ("Pojedinačni paket", ["2", "3,5"]),
+                   3: ("Putnička guma", []), 5: ("Pojedinačni paket", ["0,8"])}.get(i, ("", []))
             sh = create_shipment(s, ShipmentInput(
                 company_id=firma.id, courier_id=couriers[courier], sent_date=today - timedelta(days=7 - i),
                 recipient_name=name, recipient_phone=phone, article=art, address=addr, city=city,
                 recipient_kind=RecipientKind(kind),
                 postage_payer=PostagePayer.SENDER if i % 3 else PostagePayer.RECIPIENT,
                 postage="450,00" if i % 3 else "", cod_amount=f"{1500 + i * 350},00" if i % 2 == 0 else "",
-                tracking_number=number, picked_up=picked, delivery_status=delivery))
+                tracking_number=number, picked_up=picked, delivery_status=delivery,
+                package_type=pkg[0], weights=pkg[1]))
             ids.append(sh.id)
         create_invoice(s, DocumentInput(company_id=firma.id, courier_id=couriers["City Express"], number="F-2026-101",
                                         doc_date=today, items=[(ids[5], "450,00")]))
@@ -70,19 +79,48 @@ def seed(db) -> dict:
 
 
 def capture(window: wx.TopLevelWindow, name: str, folder: Path | None = None) -> None:
+    """Snima samo unutrašnjost prozora programa (bez naslovne trake i bez ičeg drugog sa ekrana)."""
+    # Pozadinu dijaloga macOS crta van prozora (ne vidi se u snimku), pa joj se zadaje boja eksplicitno.
+    face = wx.SystemSettings.GetColour(wx.SYS_COLOUR_BTNFACE)
+
+    def paint_background(win: wx.Window) -> None:
+        if isinstance(win, (wx.Dialog, wx.Panel)) and not win.InheritsBackgroundColour():
+            win.SetBackgroundColour(face)
+        for child in win.GetChildren():
+            paint_background(child)
+
+    if isinstance(window, wx.Dialog):
+        paint_background(window)
+        window.Refresh()
     window.Show()
-    window.Raise()
-    subprocess.run(["osascript", "-e", 'tell application "System Events" to set frontmost of '
-                    f"(first process whose unix id is {os.getpid()}) to true"], capture_output=True)
-    for _ in range(25):
+    for _ in range(30):
         wx.Yield()
-        wx.MilliSleep(40)
-    r = window.GetScreenRect()
+        wx.MilliSleep(30)
+    # Delovi prozora: unutrašnjost i, kod glavnog prozora, donja traka (zbirovi, ukupna težina).
+    parts = [window]
+    status = window.GetStatusBar() if isinstance(window, wx.Frame) else None
+    if status is not None and status.IsShown():
+        parts.append(status)
+    sizes = [p.GetClientSize() for p in parts]
+    width, height = sizes[0].width, sum(s.height for s in sizes)
+    # Snimak je providan tamo gde prozor nema svoju boju; stavlja se na boju pozadine prozora.
+    bitmap = wx.Bitmap(width, height)
+    memory = wx.MemoryDC(bitmap)
+    memory.SetBackground(wx.Brush(wx.SystemSettings.GetColour(wx.SYS_COLOUR_BTNFACE)))
+    memory.Clear()
+    y = 0
+    for part, size in zip(parts, sizes):
+        shot = wx.Bitmap(size.width, size.height, 32)
+        shot.UseAlpha()
+        shot_dc = wx.MemoryDC(shot)
+        shot_dc.Blit(0, 0, size.width, size.height, wx.ClientDC(part), 0, 0)
+        shot_dc.SelectObject(wx.NullBitmap)
+        memory.DrawBitmap(shot, 0, y, True)
+        y += size.height
+    memory.SelectObject(wx.NullBitmap)
     target = (folder or OUT) / name
-    subprocess.run(["screencapture", "-x", "-o", "-R", f"{r.x},{r.y},{r.width},{r.height}", str(target)], check=True)
-    # Retina ekran snima u dvostrukoj rezoluciji; uputstvu je dovoljna obična (manji program).
-    subprocess.run(["sips", "--resampleWidth", str(r.width), str(target)], capture_output=True, check=True)
-    print("snimljeno:", name, r.width, "x", r.height)
+    bitmap.SaveFile(str(target), wx.BITMAP_TYPE_PNG)
+    print("snimljeno:", name, width, "x", height, flush=True)
 
 
 def main() -> int:
@@ -118,12 +156,18 @@ def main() -> int:
     capture(frame, "glavni-prozor.png")
 
     dlg = ShipmentDialog(frame, db, data["company"])
+    dlg.courier.SetStringSelection("City Express")
+    dlg._on_courier()
     dlg.recipient.ChangeValue("Petar Petrović")
     dlg.phone.SetValue("060 111 2233")
     dlg.address.SetValue("Bulevar oslobođenja 10")
     dlg.city.SetValue("Novi Sad")
-    dlg.article.SetValue("Majica")
-    dlg.postage.SetValue("450,00")
+    dlg.article.ChangeValue("Majica")
+    dlg.package.SetStringSelection("Pojedinačni paket")
+    dlg._on_package()
+    for weight in ("1,5", "4"):
+        dlg.weight.SetValue(weight)
+        dlg.add_package()
     dlg.cod.SetValue("2.300,00")
     dlg.tracking.SetValue("12345678")
     capture(dlg, "nova-posiljka.png")
