@@ -75,6 +75,27 @@ def remind_later(session, version: str, days: int, today=None) -> "date":
     return when
 
 
+def reminder(session, today=None) -> "tuple[str, date] | None":
+    """Aktivno „Podseti me…“: (verzija, datum od kog se ponovo pita) ili None."""
+    from datetime import date
+
+    from dnevnik.services.settings import get_setting
+
+    version = get_setting(session, SETTING_REMIND_VERSION)
+    try:
+        after = date.fromisoformat(get_setting(session, SETTING_REMIND_AFTER) or "")
+    except ValueError:
+        return None
+    return (version, after) if version and after > (today or date.today()) else None
+
+
+def clear_reminder(session) -> None:
+    from dnevnik.services.settings import set_setting
+
+    set_setting(session, SETTING_REMIND_VERSION, None)
+    set_setting(session, SETTING_REMIND_AFTER, None)
+
+
 def should_ask_at_startup(session, info: "UpdateInfo", today=None) -> bool:
     """Da li pri pokretanju prikazati novu verziju: provera uključena, postoji novija verzija i korisnik nije
     za baš tu verziju izabrao „Podseti me…“ sa datumom koji još nije došao („Ne sada“ ne pamti ništa)."""

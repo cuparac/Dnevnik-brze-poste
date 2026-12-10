@@ -415,3 +415,15 @@ def test_startup_check_decision_and_remind_later(session):
     assert not u.should_ask_at_startup(session, current, today)  # nema novije verzije
     u.set_auto_check(session, False)
     assert not u.auto_check_enabled(session) and not u.should_ask_at_startup(session, newer, today)
+
+
+def test_reminder_and_clear(session):
+    from datetime import date
+
+    today = date(2026, 12, 11)
+    assert u.reminder(session, today) is None
+    u.remind_later(session, "9.0.0", 3, today)
+    assert u.reminder(session, today) == ("9.0.0", date(2026, 12, 14))
+    assert u.reminder(session, date(2026, 12, 14)) is None  # rok je došao: više nije odloženo
+    u.clear_reminder(session)
+    assert u.reminder(session, today) is None

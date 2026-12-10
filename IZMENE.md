@@ -10,7 +10,10 @@ Izdanje se ne pravi ako za verziju nema odeljka.
 - Pri svakom pokretanju program (u pozadini, bez čekanja) proveri da li postoji nova verzija. Ako postoji, nudi
   izbor: ažuriraj odmah, *Podseti me za* 1–30 dana ili *Ne sada* (pita ponovo pri sledećem pokretanju).
 - Provera pri pokretanju se isključuje u istom prozoru ili u meniju *Pomoć → Proveravaj ažuriranja pri
-  pokretanju*. Bez interneta program ništa ne javlja.
+  pokretanju*. Bez interneta program ništa ne javlja. Ručna provera (*Pomoć → Proveri ažuriranja…*) ostaje.
+- Novi prozor *Datoteka → Podešavanja…* (na Mac-u u meniju programa, ⌘,): izgled i prikaz, automatska rezervna
+  kopija i ažuriranja na jednom mestu. Pri zatvaranju sa nesačuvanim izmenama pita *Sačuvaj / Ne čuvaj / Vrati
+  se*; dugme *Vrati podrazumevana podešavanja* vraća početne vrednosti.
 
 ## 1.1.4 — 10.12.2026.
 

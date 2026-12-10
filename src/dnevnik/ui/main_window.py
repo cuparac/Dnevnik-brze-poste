@@ -355,6 +355,9 @@ class MainFrame(wx.Frame):
             self.Bind(wx.EVT_MENU, lambda e, v=value: self.set_appearance(v), look)
             self.appearance_items[value] = look
         m_file.AppendSubMenu(m_look, "Izgled")
+        # Podešavanja na jednom mestu (1.1.5); na macOS-u wx ovu stavku sam premešta u meni programa (⌘,).
+        self.settings_item = m_file.Append(wx.ID_PREFERENCES, "Podešavanja…\tCtrl+,")
+        self.Bind(wx.EVT_MENU, lambda e: self.on_settings(), self.settings_item)
         m_file.AppendSeparator()
         item = m_file.Append(wx.ID_EXIT, "Izlaz")
         self.Bind(wx.EVT_MENU, lambda e: self.Close(), item)
@@ -1080,6 +1083,12 @@ class MainFrame(wx.Frame):
     def on_recipients(self, _event) -> None:
         with RecipientsDialog(self, self.db) as dlg:
             dlg.ShowModal()
+
+    def on_settings(self) -> int:
+        from dnevnik.ui.settings import SettingsDialog
+
+        with SettingsDialog(self, self.db) as dlg:
+            return dlg.ShowModal()
 
     def on_articles(self) -> None:
         from dnevnik.ui.registers import ArticlesDialog

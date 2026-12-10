@@ -2418,3 +2418,73 @@ def test_update_check_at_startup(frame, db, monkeypatch):
     monkeypatch.setattr(wx, "CallLater", lambda ms, fn, *a: later.append((ms, fn)))
     assert frame.auto_update_item.IsChecked() and frame.start_update_check()
     assert later == [(frame.STARTUP_CHECK_DELAY_MS, frame._begin_update_check)]
+
+
+def test_settings_dialog(frame, db, no_dialogs, tmp_path, monkeypatch):
+    """1.1.5: Podešavanja na jednom mestu; pitanje pri zatvaranju; vraćanje podrazumevanih vrednosti."""
+    from datetime import date
+
+    from dnevnik.services import updates as u
+    from dnevnik.services.backup import DEFAULT_KEEP, auto_settings, default_auto_folder
+    from dnevnik.ui import appearance
+    from dnevnik.ui import settings as st
+
+    assert "Podešavanja…" in [i.GetItemLabelText() for i in frame.GetMenuBar().GetMenu(
+        frame.GetMenuBar().FindMenu("Datoteka")).GetMenuItems()]
+    dlg = st.SettingsDialog(frame, db)
+    assert not dlg.is_dirty() and dlg.on_cancel() == st.DISCARD  # bez izmena: zatvara se bez pitanja
+    dlg.Destroy()
+
+    # Izmene i „Sačuvaj“: primenjuju se i usklađuju sa menijima
+    dlg = st.SettingsDialog(frame, db)
+    dlg.checkboxes.SetValue(True)
+    dlg.paged.SetValue(True)
+    dlg.backup_keep.SetValue(12)
+    dlg.backup_folder.SetPath(str(tmp_path / "kopije"))
+    dlg.update_check.SetValue(False)
+    assert dlg.is_dirty()
+    dlg.on_save()
+    assert frame.checkboxes_shown() and frame.paged and frame.checkbox_item.IsChecked()
+    assert not frame.auto_update_item.IsChecked()
+    with db.session() as s:
+        cfg = auto_settings(s, db.path)
+        assert (cfg.keep, cfg.folder) == (12, tmp_path / "kopije") and not u.auto_check_enabled(s)
+    dlg.Destroy()
+
+    # Zatvaranje sa izmenama: „Vrati se“ ostavlja prozor, „Ne čuvaj“ ništa ne menja, „Sačuvaj“ čuva
+    dlg = st.SettingsDialog(frame, db)
+    dlg.backup_keep.SetValue(30)
+    for answer, keep in ((st.BACK, 12), (st.DISCARD, 12)):
+        monkeypatch.setattr(dlg, "ask_unsaved", lambda a=answer: a)
+        assert dlg.on_cancel() == answer
+        with db.session() as s:
+            assert auto_settings(s, db.path).keep == keep
+    monkeypatch.setattr(dlg, "ask_unsaved", lambda: st.SAVE)
+    assert dlg.on_cancel() == st.SAVE and not dlg.is_dirty()
+    with db.session() as s:
+        assert auto_settings(s, db.path).keep == 30
+    dlg.Destroy()
+
+    # Prazan folder se ne čuva
+    dlg = st.SettingsDialog(frame, db)
+    dlg.backup_folder.SetPath("")
+    assert not dlg.save() and no_dialogs
+    dlg.Destroy()
+
+    # Podsećanje za ažuriranje se vidi i može poništiti; „Vrati podrazumevana“ vraća sve
+    with db.session() as s:
+        u.remind_later(s, "9.0.0", 7)
+    dlg = st.SettingsDialog(frame, db)
+    assert "9.0.0" in dlg.reminder_label.GetLabel() and dlg.clear_reminder_btn.IsEnabled()
+    dlg.reset_defaults()
+    v = dlg.values()
+    assert (v.appearance, v.checkboxes, v.paged, v.backup_enabled, v.backup_keep, v.update_check) == (
+        appearance.default_appearance(), False, False, True, DEFAULT_KEEP, True)
+    assert v.backup_folder == str(default_auto_folder(db.path)) and "poništeno" in dlg.reminder_label.GetLabel()
+    assert dlg.is_dirty()
+    dlg.on_save()
+    assert not frame.checkboxes_shown() and not frame.paged and frame.auto_update_item.IsChecked()
+    with db.session() as s:
+        assert u.reminder(s) is None and auto_settings(s, db.path).keep == DEFAULT_KEEP
+        assert u.reminder(s, date(2000, 1, 1)) is None
+    dlg.Destroy()
