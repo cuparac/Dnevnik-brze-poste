@@ -22,8 +22,8 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS i drugi
 poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je isporučena, šta je fakturisano i šta je
 isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.1.4 — cenovnik kurira, više paketa u pošiljci sa ukupnom težinom, spisak artikala i uvoz
-> partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
+> **Stanje:** verzija 1.1.5 — provera nove verzije pri pokretanju; cenovnik kurira, više paketa u pošiljci sa
+> ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
 > verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
 
 ## Sadržaj
@@ -77,7 +77,8 @@ isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem ra
 **Sigurnost podataka i ostalo**
 - Automatska rezervna kopija pri svakom zatvaranju, ručna kopija i vraćanje baze iz kopije.
 - Svetli i tamni izgled.
-- Ugrađeno korisničko uputstvo (<kbd>F1</kbd>) i provera novih verzija na klik.
+- Ugrađeno korisničko uputstvo (<kbd>F1</kbd>); pri pokretanju program proveri da li postoji nova verzija i pita
+  da li da je instalira odmah ili kasnije (provera se može isključiti).
 
 ## Snimci ekrana
 
@@ -169,9 +170,17 @@ na drugom disku ili USB-u.
 
 ## Ažuriranja
 
-*Pomoć → Proveri ažuriranja…* pita GitHub da li postoji nova verzija — **samo kada kliknete**, bez provere u
-pozadini i bez slanja ličnih podataka. Prikazuje i šta je novo u svim novijim verzijama
-(spisak izmena je u [IZMENE.md](IZMENE.md)).
+**Pri svakom pokretanju** program (u pozadini, posle otvaranja prozora) pita GitHub da li postoji nova verzija;
+isto radi i *Pomoć → Proveri ažuriranja…* na klik. Ne šalju se nikakvi lični podaci, samo naziv i verzija
+programa. Ako nove verzije nema ili nema interneta, program ništa ne prikazuje. Ako postoji, prikazuje šta je novo
+u svim novijim verzijama (spisak izmena je u [IZMENE.md](IZMENE.md)) i nudi izbor:
+
+- **ažuriraj odmah** (opisano ispod);
+- **Podseti me za** 1, 3, 7, 14 ili 30 dana — do tada program ne pita za tu verziju (za još noviju pita odmah);
+- **Ne sada** — pita ponovo pri sledećem pokretanju.
+
+Provera pri pokretanju se isključuje kvačicom u istom prozoru ili u meniju *Pomoć → Proveravaj ažuriranja pri
+pokretanju*.
 
 - **Windows, instalirana verzija:** *Preuzmi i instaliraj* preuzima instalaciju nove verzije, proverava da je fajl
   ispravan (veličina i SHA-256 otisak), zatvara staru verziju uz automatsku rezervnu kopiju; nova verzija se
@@ -187,7 +196,8 @@ Baza ostaje ista; nova verzija je sama nadogradi.
 <details>
 <summary><b>Da li je potreban internet?</b></summary>
 
-Ne. Internet je potreban samo za proveru novih verzija i za otvaranje stranice za praćenje kod kurira.
+Ne. Internet je potreban samo za proveru novih verzija (pri pokretanju i na klik) i za otvaranje stranice za
+praćenje kod kurira. Bez interneta program radi isto, samo ne javlja nove verzije.
 </details>
 
 <details>

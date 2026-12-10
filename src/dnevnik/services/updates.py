@@ -1,8 +1,8 @@
 """FAZA 4b: provera i preuzimanje novih verzija programa.
 
-Program pita samo zvanični, javni GitHub API za izdanja ovog projekta, i to samo kada korisnik klikne
-„Proveri ažuriranja…“ (nema provere u pozadini). Ne šalje nikakve lične podatke — samo naziv i verziju
-programa (User-Agent, koji GitHub API traži). Preuzimaju se samo fajlovi sa adrese izdanja ovog projekta, a
+Program pita samo zvanični, javni GitHub API za izdanja ovog projekta: kada korisnik klikne „Proveri
+ažuriranja…“ i (od 1.1.5, zahtev vlasnika) jednom pri svakom pokretanju, ako ta provera nije isključena. Ne šalje
+nikakve lične podatke — samo naziv i verziju programa (User-Agent, koji GitHub API traži). Preuzimaju se samo fajlovi sa adrese izdanja ovog projekta, a
 pre upotrebe se proveravaju veličina i SHA-256 otisak koje objavljuje GitHub.
 """
 
@@ -41,6 +41,56 @@ MAX_ASSET_SIZE = 500 * 1024 * 1024
 _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 _SHA256_RE = re.compile(r"^sha256:([0-9a-f]{64})$")
 _NETWORK_ERRORS = (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException)
+
+
+# --- provera pri pokretanju (1.1.5) -------------------------------------------------------------
+SETTING_AUTO = "azuriranja.pri_pokretanju"  # "1" (podrazumevano) ili "0"
+SETTING_REMIND_VERSION = "azuriranja.podseti_verzija"  # verzija za koju je korisnik izabrao „Podseti me…“
+SETTING_REMIND_AFTER = "azuriranja.podseti_od"  # datum (ISO) od kog se ponovo pita za tu verziju
+REMIND_DAYS = [1, 3, 7, 14, 30]
+DEFAULT_REMIND_DAYS = 7
+
+
+def auto_check_enabled(session) -> bool:
+    from dnevnik.services.settings import get_setting
+
+    return get_setting(session, SETTING_AUTO, "1") != "0"
+
+
+def set_auto_check(session, enabled: bool) -> None:
+    from dnevnik.services.settings import set_setting
+
+    set_setting(session, SETTING_AUTO, "1" if enabled else "0")
+
+
+def remind_later(session, version: str, days: int, today=None) -> "date":
+    """„Podseti me za N dana“: do tog datuma se pri pokretanju ne pita za ovu verziju (za noviju se pita)."""
+    from datetime import date, timedelta
+
+    from dnevnik.services.settings import set_setting
+
+    when = (today or date.today()) + timedelta(days=days)
+    set_setting(session, SETTING_REMIND_VERSION, version)
+    set_setting(session, SETTING_REMIND_AFTER, when.isoformat())
+    return when
+
+
+def should_ask_at_startup(session, info: "UpdateInfo", today=None) -> bool:
+    """Da li pri pokretanju prikazati novu verziju: provera uključena, postoji novija verzija i korisnik nije
+    za baš tu verziju izabrao „Podseti me…“ sa datumom koji još nije došao („Ne sada“ ne pamti ništa)."""
+    from datetime import date
+
+    from dnevnik.services.settings import get_setting
+
+    if not auto_check_enabled(session) or not info.available:
+        return False
+    if get_setting(session, SETTING_REMIND_VERSION) != info.latest.version_text:
+        return True
+    try:
+        after = date.fromisoformat(get_setting(session, SETTING_REMIND_AFTER) or "")
+    except ValueError:
+        return True
+    return (today or date.today()) >= after
 
 
 class UpdateError(Exception):

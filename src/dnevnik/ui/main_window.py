@@ -408,6 +408,10 @@ class MainFrame(wx.Frame):
         m_help.AppendSeparator()
         self._menu(m_help, "Izmene po verzijama…", lambda e: self.on_changelog())
         self._menu(m_help, "Proveri ažuriranja…", lambda e: self.on_check_updates())
+        self.auto_update_item = m_help.AppendCheckItem(wx.ID_ANY, "Proveravaj ažuriranja pri pokretanju")
+        self.Bind(wx.EVT_MENU, lambda e: self.set_auto_update(e.IsChecked()), self.auto_update_item)
+        with self.db.session() as s:
+            self.auto_update_item.Check(updates_service.auto_check_enabled(s))
         m_help.AppendSeparator()
         self._menu(m_help, "O programu…", lambda e: self.on_about())
         bar.Append(m_rep, "Izveštaji")
@@ -1431,7 +1435,7 @@ class MainFrame(wx.Frame):
             dlg.ShowModal()
 
     def on_check_updates(self) -> None:
-        """Samo na klik korisnika: pita GitHub za novu verziju i nudi preuzimanje."""
+        """Pomoć → Proveri ažuriranja…: pita GitHub za novu verziju i nudi preuzimanje."""
         info = updates_ui.run_check(self)
         if info is None:
             return
@@ -1440,9 +1444,68 @@ class MainFrame(wx.Frame):
             wx.MessageBox(f"Imate najnoviju verziju programa: {__version__}{latest}.", "Provera ažuriranja",
                           wx.OK | wx.ICON_INFORMATION, self)
             return
-        self_update = updates_service.can_self_update()
-        with updates_ui.UpdateDialog(self, info, self_update) as dlg:
+        with updates_ui.UpdateDialog(self, info, updates_service.can_self_update()) as dlg:
             choice = dlg.ShowModal()
+        self._update_choice(info, choice)
+
+    # --- provera ažuriranja pri pokretanju (1.1.5, zahtev vlasnika) -------------------
+    STARTUP_CHECK_DELAY_MS = 3000  # posle otvaranja prozora, da ne usporava pokretanje
+
+    def set_auto_update(self, enabled: bool) -> None:
+        """Pomoć → Proveravaj ažuriranja pri pokretanju (uključeno od početka)."""
+        with self.db.session() as s:
+            updates_service.set_auto_check(s, enabled)
+        self.auto_update_item.Check(enabled)
+
+    def start_update_check(self) -> bool:
+        """Pri pokretanju programa (ne u testovima ni dijagnostici): provera u pozadini, bez čekanja i bez poruke
+        kad nema interneta ili nove verzije. Vraća False ako je provera isključena."""
+        with self.db.session() as s:
+            if not updates_service.auto_check_enabled(s):
+                return False
+        wx.CallLater(self.STARTUP_CHECK_DELAY_MS, self._begin_update_check)
+        return True
+
+    def _begin_update_check(self) -> None:
+        import threading
+
+        threading.Thread(target=self._update_check_worker, daemon=True).start()
+
+    def _update_check_worker(self) -> None:
+        try:
+            info = updates_ui.check_for_update()
+        except Exception:  # noqa: BLE001 - nema interneta, GitHub ograničio provere...: bez poruke pri pokretanju
+            return
+        wx.CallAfter(self.on_startup_update, info)
+
+    def on_startup_update(self, info: updates_service.UpdateInfo) -> str:
+        """Rezultat provere pri pokretanju; vraća šta je urađeno (za testove)."""
+        if not self or self.IsBeingDeleted():
+            return "zatvoren"
+        with self.db.session() as s:
+            if not updates_service.should_ask_at_startup(s, info):
+                return "ne pita"
+        if any(isinstance(w, wx.Dialog) and w.IsModal() for w in wx.GetTopLevelWindows()):
+            wx.CallLater(5000, self.on_startup_update, info)  # korisnik je u nekom prozoru: pita se posle
+            return "kasnije"
+        with updates_ui.UpdateDialog(self, info, updates_service.can_self_update(), at_startup=True) as dlg:
+            choice = dlg.ShowModal()
+            days, auto = dlg.chosen_days(), dlg.auto_check.GetValue()
+        if not auto:
+            self.set_auto_update(False)
+        if choice == updates_ui.ID_REMIND:
+            with self.db.session() as s:
+                when = updates_service.remind_later(s, info.latest.version_text, days)
+            wx.MessageBox(f"Program će vas ponovo podsetiti na verziju {info.latest.version_text} od "
+                          f"{format_date(when)} (pri pokretanju). Ranije je možete preuzeti preko "
+                          "Pomoć → Proveri ažuriranja…", "Nova verzija", wx.OK | wx.ICON_INFORMATION, self)
+            return "podseti"
+        if choice in (updates_ui.ID_PAGE, updates_ui.ID_DOWNLOAD):
+            self._update_choice(info, choice)
+            return "ažuriraj"
+        return "ne sada"
+
+    def _update_choice(self, info: updates_service.UpdateInfo, choice: int) -> None:
         if choice == updates_ui.ID_PAGE:
             updates_ui.open_release_page(self, info)
         elif choice == updates_ui.ID_DOWNLOAD and info.asset is not None:

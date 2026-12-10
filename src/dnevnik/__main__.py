@@ -80,6 +80,8 @@ def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path
     marks["prozor"] = time.perf_counter() - _T0
     if measure is not None:
         wx.CallAfter(_finish_measure, measure, marks, db)
+    else:
+        frame.start_update_check()  # u pozadini, posle otvaranja prozora (može se isključiti u meniju Pomoć)
     app.MainLoop()
     db.close()
     return 0

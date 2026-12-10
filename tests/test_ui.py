@@ -1117,7 +1117,8 @@ def test_help_menu_items(frame):
     bar = frame.GetMenuBar()
     help_menu = bar.GetMenu(bar.FindMenu("Pomoć"))
     labels = [i.GetItemLabelText() for i in help_menu.GetMenuItems() if not i.IsSeparator()]
-    assert labels == ["Korisničko uputstvo", "Izmene po verzijama…", "Proveri ažuriranja…", "O programu…"]
+    assert labels == ["Korisničko uputstvo", "Izmene po verzijama…", "Proveri ažuriranja…",
+                      "Proveravaj ažuriranja pri pokretanju", "O programu…"]
 
 
 def test_manual_opens_in_browser(frame):
@@ -2355,3 +2356,65 @@ def test_price_list_manual_items_and_shipment_without_price_list(frame, db, no_d
     with db.session() as s:
         city = next(c.id for c in list_couriers(s) if c.name == "City Express")
         assert [pricing.item_label(i)[2] for i in pricing.list_items(s, city)] == ["420,00", "550,00"]
+
+
+def test_update_check_at_startup(frame, db, monkeypatch):
+    """1.1.5: pri pokretanju — „Ne sada“ (pita opet), „Podseti me za N dana“, isključivanje provere."""
+    from dnevnik.services import updates as u
+    from dnevnik.ui import updates as updates_ui
+
+    messages = []
+    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    info = _update_info()
+    shown = []
+
+    def answer(choice, days=None, auto=True):
+        def show(dlg):
+            assert dlg.at_startup and dlg.remind_button is not None
+            assert dlg.FindWindow(wx.ID_CANCEL).GetLabel() == "Ne sada"
+            if days is not None:
+                dlg.remind_days.SetStringSelection(updates_ui.days_label(days))
+            dlg.auto_check.SetValue(auto)
+            shown.append(choice)
+            return choice
+        monkeypatch.setattr(updates_ui.UpdateDialog, "ShowModal", show)
+
+    answer(wx.ID_CANCEL)
+    assert frame.on_startup_update(info) == "ne sada"
+    assert frame.on_startup_update(info) == "ne sada"  # „Ne sada“ ne pamti ništa: pita opet
+    answer(updates_ui.ID_REMIND, days=14)
+    assert frame.on_startup_update(info) == "podseti" and "Pomoć → Proveri ažuriranja" in messages[-1]
+    assert frame.on_startup_update(info) == "ne pita" and len(shown) == 3
+    from datetime import timedelta
+
+    with db.session() as s:
+        assert u.should_ask_at_startup(s, info, date.today() + timedelta(days=14))
+    assert [updates_ui.days_label(d) for d in (1, 3, 21)] == ["1 dan", "3 dana", "21 dan"]
+
+    # Provera u pozadini: bez interneta nema poruke ni prozora
+    def offline():
+        raise u.UpdateError("Nema veze")
+
+    called = []
+    monkeypatch.setattr(updates_ui, "check_for_update", offline)
+    monkeypatch.setattr(wx, "CallAfter", lambda *a, **k: called.append(a))
+    frame._update_check_worker()
+    assert called == []
+    monkeypatch.setattr(updates_ui, "check_for_update", lambda: info)
+    frame._update_check_worker()
+    assert called == [(frame.on_startup_update, info)]
+
+    # Isključivanje: iz prozora (kvačica) ili iz menija Pomoć
+    from dnevnik.services.settings import set_setting
+
+    with db.session() as s:
+        set_setting(s, u.SETTING_REMIND_VERSION, None)
+    answer(wx.ID_CANCEL, auto=False)
+    assert frame.on_startup_update(info) == "ne sada"
+    assert not frame.auto_update_item.IsChecked() and not frame.start_update_check()
+    assert frame.on_startup_update(info) == "ne pita"
+    frame.set_auto_update(True)
+    later = []
+    monkeypatch.setattr(wx, "CallLater", lambda ms, fn, *a: later.append((ms, fn)))
+    assert frame.auto_update_item.IsChecked() and frame.start_update_check()
+    assert later == [(frame.STARTUP_CHECK_DELAY_MS, frame._begin_update_check)]

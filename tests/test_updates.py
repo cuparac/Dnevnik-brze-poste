@@ -395,3 +395,23 @@ def test_remove_downloaded_installers(tmp_path):
     finally:
         pathlib.Path.unlink = original
     assert len(tries) == 3 and not setup.exists()
+
+
+def test_startup_check_decision_and_remind_later(session):
+    """1.1.5: provera pri pokretanju — uključena od početka; „Podseti me za N dana“ važi samo za tu verziju."""
+    from datetime import date
+
+    releases = u.parse_releases([_release("v9.0.0", prerelease=False)])
+    info = u.check_for_update("1.1.5", fetch=lambda: releases, platform="windows-x86")
+    today = date(2026, 12, 11)
+    assert u.auto_check_enabled(session) and u.should_ask_at_startup(session, info, today)
+    assert u.remind_later(session, "9.0.0", 7, today) == date(2026, 12, 18)
+    assert not u.should_ask_at_startup(session, info, date(2026, 12, 17))
+    assert u.should_ask_at_startup(session, info, date(2026, 12, 18))  # rok je prošao: pita ponovo
+    newer = u.check_for_update("1.1.5", fetch=lambda: u.parse_releases([_release("v9.1.0", prerelease=False)]),
+                               platform="windows-x86")
+    assert u.should_ask_at_startup(session, newer, date(2026, 12, 12))  # novija verzija: pita odmah
+    current = u.check_for_update("9.1.0", fetch=lambda: releases, platform="windows-x86")
+    assert not u.should_ask_at_startup(session, current, today)  # nema novije verzije
+    u.set_auto_check(session, False)
+    assert not u.auto_check_enabled(session) and not u.should_ask_at_startup(session, newer, today)

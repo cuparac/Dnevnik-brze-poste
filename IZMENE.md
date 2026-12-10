@@ -5,6 +5,13 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.1.5 — 11.12.2026.
+
+- Pri svakom pokretanju program (u pozadini, bez čekanja) proveri da li postoji nova verzija. Ako postoji, nudi
+  izbor: ažuriraj odmah, *Podseti me za* 1–30 dana ili *Ne sada* (pita ponovo pri sledećem pokretanju).
+- Provera pri pokretanju se isključuje u istom prozoru ili u meniju *Pomoć → Proveravaj ažuriranja pri
+  pokretanju*. Bez interneta program ništa ne javlja.
+
 ## 1.1.4 — 10.12.2026.
 
 - *Šifarnici → Cenovnik kurira…*: stavke se dodaju, menjaju i brišu u programu (*Dodaj stavku…*, *Izmeni

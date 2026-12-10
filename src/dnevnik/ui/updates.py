@@ -1,4 +1,5 @@
-"""FAZA 4b: „Proveri ažuriranja…“ — provera na klik, prikaz nove verzije, preuzimanje sa napretkom."""
+"""„Proveri ažuriranja…“ i provera pri pokretanju (1.1.5): prikaz nove verzije, izbor (ažuriraj sada, podseti
+me za N dana, ne sada), preuzimanje sa napretkom."""
 
 from __future__ import annotations
 
@@ -18,6 +19,11 @@ launch_browser = wx.LaunchDefaultBrowser
 
 ID_DOWNLOAD = wx.NewIdRef()
 ID_PAGE = wx.NewIdRef()
+ID_REMIND = wx.NewIdRef()
+
+
+def days_label(days: int) -> str:
+    return f"{days} dan" if days % 10 == 1 and days % 100 != 11 else f"{days} dana"
 
 
 def run_check(parent: wx.Window) -> UpdateInfo | None:
@@ -37,8 +43,9 @@ def megabytes(size: int) -> str:
 class UpdateDialog(wx.Dialog):
     """Nova verzija: opis izmena i izbor — preuzmi i pokreni (Windows .exe) ili otvori stranicu izdanja."""
 
-    def __init__(self, parent, info: UpdateInfo, self_update: bool):
+    def __init__(self, parent, info: UpdateInfo, self_update: bool, at_startup: bool = False):
         super().__init__(parent, title="Nova verzija programa", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self.at_startup = at_startup
         release = info.latest
         assert release is not None
         self.info = info
@@ -76,8 +83,23 @@ class UpdateDialog(wx.Dialog):
         self.page_button = wx.Button(self, ID_PAGE, "Otvori stranicu izdanja")
         self.page_button.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(ID_PAGE))
         buttons.Add(self.page_button, 0, wx.RIGHT, 6)
-        close = wx.Button(self, wx.ID_CANCEL, "Zatvori")
+        # Pri pokretanju: „Ne sada“ (pita se opet pri sledećem pokretanju) ili „Podseti me za N dana“.
+        close = wx.Button(self, wx.ID_CANCEL, "Ne sada" if at_startup else "Zatvori")
         buttons.Add(close, 0)
+        self.remind_days = self.remind_button = self.auto_check = None
+        later = None
+        if at_startup:
+            self.remind_days = wx.Choice(self, choices=[days_label(d) for d in updates.REMIND_DAYS])
+            self.remind_days.SetSelection(updates.REMIND_DAYS.index(updates.DEFAULT_REMIND_DAYS))
+            self.remind_button = wx.Button(self, ID_REMIND, "Podseti me za")
+            self.remind_button.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(ID_REMIND))
+            self.auto_check = wx.CheckBox(self, label="Proveravaj da li postoji nova verzija pri svakom pokretanju")
+            self.auto_check.SetValue(True)
+            later = wx.BoxSizer(wx.HORIZONTAL)
+            later.Add(self.remind_button, 0, wx.RIGHT, 6)
+            later.Add(self.remind_days, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
+            later.Add(wx.StaticText(self, label="„Ne sada“ — program pita ponovo pri sledećem pokretanju."), 0,
+                      wx.ALIGN_CENTER_VERTICAL)
 
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(head, 0, wx.ALL, 12)
@@ -85,8 +107,15 @@ class UpdateDialog(wx.Dialog):
         sizer.Add(notes, 1, wx.EXPAND | wx.ALL, 12)
         sizer.Add(self.hint, 0, wx.LEFT | wx.RIGHT, 12)
         sizer.Add(buttons, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
+        if later is not None:
+            sizer.Add(later, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+            sizer.Add(self.auto_check, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
         self.SetSizerAndFit(sizer)
         self.CentreOnParent()
+
+    def chosen_days(self) -> int:
+        idx = self.remind_days.GetSelection() if self.remind_days else -1
+        return updates.REMIND_DAYS[idx] if idx >= 0 else updates.DEFAULT_REMIND_DAYS
 
     @staticmethod
     def _date(iso: str) -> str:

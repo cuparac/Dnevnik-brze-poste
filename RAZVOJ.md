@@ -172,8 +172,8 @@ packaging/         PyInstaller spec, Windows build skripte, Inno Setup instalaci
 
 ## Pravila koda
 
-- Podaci korisnika se nikad ne šalju na server; jedina mrežna veza je provera ažuriranja na klik (javni GitHub API
-  izdanja) i otvaranje stranica kurira u pregledaču.
+- Podaci korisnika se nikad ne šalju na server; jedina mrežna veza je provera ažuriranja (javni GitHub API
+  izdanja — pri pokretanju, ako nije isključena, i na klik) i otvaranje stranica kurira u pregledaču.
 - Bez lažnih podataka u programu — test podaci samo u testovima i skriptama za snimke.
 - Sve promene moraju imati automatske testove; build se ne pravi ako testovi ne prolaze.
 

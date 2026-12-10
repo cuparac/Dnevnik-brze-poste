@@ -561,8 +561,22 @@
 
 <section id="azuriranja">
   <h2>17. Ažuriranja</h2>
-  <p><span class="meni">Pomoć → Proveri ažuriranja…</span> proverava na GitHub-u da li postoji novija verzija.
-     Program to radi samo kada kliknete — nikad sam, u pozadini — i ne šalje nikakve lične podatke.</p>
+  <p><strong>Pri svakom pokretanju</strong> program, nekoliko sekundi posle otvaranja prozora i bez čekanja, proveri
+     na GitHub-u da li postoji novija verzija. Ne šalje nikakve lične podatke (samo naziv i verziju programa). Ako
+     nove verzije nema ili nema interneta, ništa se ne prikazuje. Ako postoji, otvara se prozor sa spiskom izmena i
+     izborom:</p>
+  <ul>
+    <li><em>Preuzmi i instaliraj</em> / <em>Preuzmi i pokreni</em> / <em>Otvori stranicu izdanja</em> — ažuriranje
+        odmah, isto kao ispod;</li>
+    <li><em>Podseti me za</em> 1, 3, 7, 14 ili 30 dana — do tog dana program ne pita za tu verziju (ako u
+        međuvremenu izađe još novija, pita odmah);</li>
+    <li><em>Ne sada</em> (ili zatvaranje prozora) — program pita ponovo pri sledećem pokretanju.</li>
+  </ul>
+  <p>Provera pri pokretanju se isključuje kvačicom <em>Proveravaj da li postoji nova verzija pri svakom
+     pokretanju</em> u tom prozoru ili u meniju
+     <span class="meni">Pomoć → Proveravaj ažuriranja pri pokretanju</span> (tu se i ponovo uključuje).</p>
+  <p><span class="meni">Pomoć → Proveri ažuriranja…</span> proverava odmah, na klik (i kada je provera pri
+     pokretanju isključena ili ste izabrali „Podseti me…“):</p>
   <ul>
     <li>Ako imate najnoviju verziju, program to javi.</li>
     <li>Ako postoji novija, prikazuje verziju i spisak izmena (<em>Šta je novo</em>) — ako ste preskočili neke
