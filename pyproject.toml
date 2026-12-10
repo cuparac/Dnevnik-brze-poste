@@ -7,3 +7,4 @@ requires-python = ">=3.14,<3.16"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+faulthandler_timeout = 300  # test duži od 5 min ispiše gde stoji (u logu CI-ja)

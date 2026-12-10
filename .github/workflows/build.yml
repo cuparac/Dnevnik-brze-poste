@@ -59,6 +59,7 @@ jobs:
           - arch: arm64  # Windows na ARM procesorima (npr. Snapdragon); gradi se i testira na pravom ARM64 Windows-u
             runner: windows-11-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60  # zaglavljen korak (npr. prozor koji čeka klik) ne sme da traje 6 sati
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -228,6 +229,7 @@ jobs:
           - runner: macos-15-intel
             arch: x64
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:

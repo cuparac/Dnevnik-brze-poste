@@ -2135,7 +2135,7 @@ def test_price_list_dialog_and_postage_from_price_list(frame, db, no_dialogs, tm
     ed.Destroy()
 
 
-def test_excel_export_has_package_type_and_weight(frame, db, tmp_path):
+def test_excel_export_has_package_type_and_weight(frame, db, tmp_path, no_dialogs):
     """Vrsta pošiljke i težina nisu u tabeli, a u Excel izvozu jesu (podrazumevano), odmah posle otkupa."""
     from openpyxl import load_workbook
 

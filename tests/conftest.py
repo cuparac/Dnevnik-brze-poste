@@ -7,6 +7,24 @@ from dnevnik.services.companies import CompanyInput, create_company
 from dnevnik.services.couriers import list_couriers
 
 
+@pytest.fixture(autouse=True)
+def no_unexpected_message_box(monkeypatch):
+    """Prava poruka (wx.MessageBox) u testu čeka klik i na CI-ju zaustavlja build zauvek.
+
+    Zato neočekivana poruka obara test sa porukom; testovi koji očekuju poruke koriste `no_dialogs` ili svoju
+    zamenu za wx.MessageBox (ona važi jer se postavlja posle ove).
+    """
+    try:
+        import wx
+    except ImportError:
+        return
+
+    def fail(message, caption="", *args, **kwargs):
+        raise AssertionError(f"Neočekivan prozor sa porukom u testu: {caption}: {message}")
+
+    monkeypatch.setattr(wx, "MessageBox", fail)
+
+
 @pytest.fixture
 def db(tmp_path):
     database = open_database(tmp_path / "data" / "dnevnik.sqlite3")
