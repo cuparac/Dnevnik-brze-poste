@@ -206,6 +206,12 @@ class Shipment(Base):
     # (poštarinu plaća primalac ili nema iznosa / pošiljka nema otkup).
     invoice_status: Mapped[str | None] = mapped_column(String(30))
     cod_status: Mapped[str | None] = mapped_column(String(30))
+    # Vrsta pošiljke iz cenovnika kurira („Pojedinačni paket“ ili posebna stavka, npr. „Putnička guma“) i težine
+    # paketa u gramima (od migracije 0009; prazno = poštarina upisana ručno). Pošiljka može imati više paketa:
+    # package_weights su težine svakog paketa („2500;1200“), weight_g je njihov zbir (ukupna težina).
+    package_type: Mapped[str | None] = mapped_column(String(100))
+    weight_g: Mapped[int | None] = mapped_column(Integer)
+    package_weights: Mapped[str | None] = mapped_column(String(500))
 
     company: Mapped[Company] = relationship()
     courier: Mapped[Courier] = relationship()
@@ -320,3 +326,29 @@ class Setting(Base):
 
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
     value: Mapped[str | None] = mapped_column(Text)
+
+
+class PriceItem(Base):
+    """Cenovnik kurira (od migracije 0009): cena pojedinačnog paketa po težini („do X kg“) ili posebna stavka
+    sa jedinstvenom cenom (npr. „Putnička guma“). Unosi se uvozom Excel šablona programa."""
+
+    __tablename__ = "price_item"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    courier_id: Mapped[int] = mapped_column(ForeignKey("courier.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # "tezina" ili "posebno"
+    name: Mapped[str | None] = mapped_column(String(100))  # naziv posebne stavke
+    max_weight_g: Mapped[int | None] = mapped_column(Integer)  # pojedinačni paket: najveća težina u gramima
+    price: Mapped[Decimal] = mapped_column(Money)
+
+
+class Article(Base):
+    """Spisak artikala (od migracije 0009): šifra, naziv i težina u gramima (nije obavezna). Pri unosu pošiljke
+    artikal se bira po šifri ili nazivu; pošiljka čuva naziv artikla kao tekst (brisanje artikla je ne menja)."""
+
+    __tablename__ = "article"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(50), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    weight_g: Mapped[int | None] = mapped_column(Integer)

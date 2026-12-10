@@ -108,6 +108,11 @@ def format_changes(sections: list[VersionChanges]) -> str:
     return "\n\n".join(blocks)
 
 
+def all_changes_text(changelog_text: str) -> str:
+    """Pomoć → Izmene po verzijama: sve verzije iz IZMENE.md, najnovije prve, bez Markdown oznaka."""
+    return format_changes(parse_changelog(changelog_text))
+
+
 def whats_new(notes: str, current: tuple[int, int, int]) -> str:
     """Tekst za „Šta je novo“: izmene svih verzija novijih od `current`; za stara izdanja bez spiska izmena
     (bez oznake MARKER) opis izdanja bez tabele i Markdown oznaka."""

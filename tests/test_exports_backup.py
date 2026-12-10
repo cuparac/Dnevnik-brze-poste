@@ -59,7 +59,7 @@ def test_excel_export(tmp_path, filled):
     assert ws.cell(row=6, column=header.index("Fakturisanje") + 1).value == "Nije fakturisano"
     assert ws.max_row >= 5 + 120
     labels = [ws.cell(row=r, column=1).value for r in range(1, ws.max_row + 1)]
-    assert "Zbirni finansijski pregled" in labels and "— nefakturisano" in labels
+    assert "Zbirni pregled" in labels and "Ukupna težina" in labels and "— nefakturisano" in labels
 
 
 def test_excel_export_chosen_columns(tmp_path, filled):

@@ -158,7 +158,9 @@
         (poglavlje 9).</li>
     <li><strong>Tabela pošiljaka</strong> — jedna pošiljka u jednom redu.</li>
     <li><strong>Statusna traka</strong> na dnu: broj prikazanih pošiljaka; zbir poštarine koju plaća pošiljalac i
-        koliko od nje nije fakturisano; zbir otkupa i koliko nije isplaćeno; putanja baze. Zbirovi važe za
+        koliko od nje nije fakturisano; zbir otkupa i koliko nije isplaćeno; <strong>ukupna težina</strong> (program
+        sabira upisane težine paketa; ako neke pošiljke nemaju težinu, piše za koliko je upisana, npr.
+        „10 od 30 pošiljaka“); putanja baze. Zbirovi važe za
         pošiljke koje su trenutno prikazane (posle filtera).</li>
   </ul>
   <p>Na manjem ekranu dugmad i filteri prelaze u sledeći red, a prozor se otvara preko celog ekrana.</p>
@@ -193,6 +195,24 @@
   </table>
   <p>D Express i AKS nemaju objavljen izgled broja, pa za njih nema pravila — broj se upisuje onako kako ga je dao
      kurir.</p>
+  <h3 id="cenovnik">Cenovnik kurira</h3>
+  <p><span class="meni">Šifarnici → Cenovnik kurira…</span> prikazuje cene izabranog kurira. Cenovnik se pravi u
+     Excel-u i uvozi:</p>
+  <ol>
+    <li><em>Sačuvaj Excel šablon…</em> — šablon sa kolonama <em>Kurir, Vrsta, Naziv, Težina do (kg), Cena (RSD)</em>
+        (ako kurir već ima cene, one su u šablonu, pa ih možete samo ispraviti). List „Uputstvo“ objašnjava kolone.</li>
+    <li>Popunite jedan red po ceni:
+      <ul>
+        <li><strong>Paket</strong> — pojedinačni paket, cena po težini: npr. „do 1 kg — 350“, „do 5 kg — 500“. Paket
+            od 2,5 kg dobija cenu prvog reda u koji staje („do 5 kg“).</li>
+        <li><strong>Posebno</strong> — stavka sa jedinstvenom cenom, bez obzira na težinu (npr. <em>Putnička guma</em>
+            — 900). Naziv se bira pri unosu pošiljke.</li>
+      </ul></li>
+    <li><em>Uvezi cenovnik…</em> — program proveri sve redove i prikaže koliko cena ima po kuriru. Ako neki red nije
+        ispravan, ništa se ne menja i program navodi red i grešku. Uvoz zamenjuje ceo cenovnik kurira koji su u
+        fajlu; ostali kuriri zadržavaju svoj.</li>
+  </ol>
+  <p><em>Obriši cenovnik kurira</em> briše cene izabranog kurira; već unete pošiljke ostaju kakve jesu.</p>
 </section>
 
 <section id="unos">
@@ -216,7 +236,26 @@
         spiska pošta Pošte Srbije. U tom spisku su brojevi pošta, pa za neke gradove nema broja koji se piše za
         ceo grad (npr. za Novi Sad su 21101, 21102…, a ne 21000) — kada ga jednom upišete sami, program ga posle
         nudi. Isto radi i u prozoru primaoca.</li>
-    <li><strong>Vrsta primaoca</strong> (fizičko ili pravno lice), telefon, adresa, mesto, artikal.</li>
+    <li><strong>Artikal.</strong> Kucajte <strong>šifru</strong> ili naziv — program nudi artikle iz
+        <a href="#artikli">spiska artikala</a> („1001 — Guma 205/55 R16 (9,5 kg)“). Tačna šifra i <kbd>Enter</kbd>
+        odmah upisuju naziv artikla. Ako artikal ima težinu, za pojedinačni paket se sam doda paket te težine (i
+        poštarina iz cenovnika). U polje se i dalje može upisati bilo koji tekst.</li>
+    <li><strong>Vrsta primaoca</strong> (fizičko ili pravno lice), telefon, adresa, mesto. Za pravno lice
+        pojavljuje se polje <strong>PIB</strong> (9 cifara); PIB se čuva kod primaoca i sledeći put se popuni sam
+        kada primaoca izaberete iz predloga.</li>
+    <li><strong>Vrsta pošiljke</strong> — ako kurir ima <a href="#cenovnik">cenovnik</a>: izaberite
+        <em>Pojedinačni paket</em> ili posebnu stavku (npr. <em>Putnička guma</em>), a program upiše poštarinu iz
+        cenovnika. Poštarina se posle može ručno ispraviti.
+        <ul>
+          <li><strong>Paketi:</strong> za pojedinačni paket upišite težinu u kg (npr. <code>2,5</code>) i pritisnite
+              <em>Dodaj paket</em> ili <kbd>Enter</kbd>; tako dodajte svaki paket pošiljke. Ispod spiska piše
+              <strong>ukupna težina</strong> (zbir težina paketa), a poštarina je zbir cena svih paketa po
+              cenovniku. <em>Ukloni</em> briše izabrani paket. <kbd>Enter</kbd> u praznom polju prelazi na sledeće
+              polje. Težina upisana u polje, a nedodata u spisak, takođe se računa kao paket.</li>
+        </ul>
+        <em>Bez cenovnika</em> znači da poštarinu upisujete sami, kao i ranije. Vrsta i težina se vide u prozoru
+        <em>Izmeni</em> (dvoklik na pošiljku) i u Excel izvozu (kolone <em>Vrsta pošiljke</em> i
+        <em>Težina (kg)</em>), a ne u tabeli.</li>
     <li><strong>Poštarinu plaća</strong> pošiljalac ili primalac. Kada plaća pošiljalac, iznos poštarine je obavezan;
         kada plaća primalac, upisuje se samo ako je poznat.</li>
     <li><strong>Otkup</strong> — iznos koji kurir naplaćuje od primaoca (prazno ili 0 = bez otkupa). Iznosi se
@@ -235,6 +274,11 @@
         označene — zgodno kad istom primaocu ili sa istim podacima šaljete ponovo. Kopija nema datum slanja ni broj
         pošiljke.</li>
   </ul>
+  <h3 id="artikli">Spisak artikala</h3>
+  <p><span class="meni">Šifarnici → Artikli…</span> — artikli sa šifrom, nazivom i težinom (težina nije
+     obavezna), sa pretragom po šifri i nazivu: <em>Novi artikal…</em>, izmena (dvoklik), <em>Obriši</em> i
+     <em>Uvoz iz fajla…</em> (<a href="#uvoz-sifarnika">uvoz artikala</a>). Brisanje artikla ne menja već unete
+     pošiljke.</p>
 </section>
 
 <section id="primaoci">
@@ -243,9 +287,12 @@
      izmena (dvoklik) i <em>Pošiljke primaoca…</em> (sve ranije pošiljke tog primaoca, iz svih firmi i godina).</p>
   <p>Podaci: ime i prezime ili naziv, vrsta lica, PIB, matični broj, telefon, dodatni telefon, adresa, mesto,
      napomena.</p>
+  <p>Polje PIB se vidi samo za pravno lice.</p>
   <p>Kada pošiljku unesete bez izbora iz liste predloga, program traži primaoca sa istim imenom <em>i</em> istim
-     telefonom; ako ga nema, pravi novog. Isto ime sa drugim telefonom ostaje poseban primalac.</p>
-  <p><span class="meni">Izveštaji → Izvoz primalaca u Excel…</span> čuva spisak svih primalaca u Excel fajl.</p>
+     telefonom (za pravno lice i sa istim imenom i PIB-om); ako ga nema, pravi novog. Isto ime sa drugim telefonom ostaje poseban primalac.</p>
+  <p><span class="meni">Izveštaji → Izvoz primalaca u Excel…</span> čuva spisak svih primalaca u Excel fajl, a
+     <em>Uvoz iz fajla…</em> u prozoru primalaca (ili <span class="meni">Datoteka → Uvoz primalaca (partnera)…</span>)
+     uvozi primaoce iz Excel ili CSV fajla (<a href="#uvoz-sifarnika">poglavlje 14</a>).</p>
 </section>
 
 <section id="statusi">
@@ -258,7 +305,9 @@
     <tr><td>Isplata otkupa</td><td>Nije isplaćen · Delimično isplaćen · Isplaćen (računa se samo, poglavlje 11)</td></tr>
   </table>
   <ul>
-    <li><strong>Kvačica u koloni „Preuzeto“:</strong> jedan klik menja status preuzimanja te pošiljke.</li>
+    <li><strong>Kvačica u koloni „Preuzeto“:</strong> jedan klik označava da je kurir preuzeo pošiljku. Kvačica se
+        klikom ne može skinuti (da se ne desi slučajno) — ako je greška, ispravite je u prozoru pošiljke
+        (<em>Izmeni</em>) ili menijem <span class="meni">Pošiljke → Čeka kurira</span>.</li>
     <li><span class="meni">Pošiljke → Kurir preuzeo</span> / <span class="meni">Čeka kurira</span> — za sve označene
         pošiljke.</li>
     <li>Kad se pošiljka označi kao <em>Kurir preuzeo</em> (kvačicom, iz menija, preko <em>Promeni status…</em> ili u
@@ -408,8 +457,20 @@
 <section id="izvestaji">
   <h2>13. Izveštaji (PDF i Excel)</h2>
   <p><span class="meni">Izveštaji → PDF izveštaj…</span> i <span class="meni">Izveštaji → Excel izvoz…</span> prave izveštaj od pošiljaka koje su trenutno prikazane u tabeli
-     (posle filtera), sa zbirnim finansijskim pregledom. Pre čuvanja se biraju kolone (podrazumevano one koje su
-     vidljive u tabeli, istim redosledom); redni broj je uvek prvi. Kada je izveštaj sačuvan, program pita da li
+     (posle filtera), sa zbirnim pregledom na kraju. Pre čuvanja se biraju kolone (podrazumevano one koje su
+     vidljive u tabeli, istim redosledom; dugmad <em>Sve</em> i <em>Nijedna</em>); redni broj je uvek prvi. Kolone
+     <em>Vrsta pošiljke</em> i <em>Težina (kg)</em> nisu u tabeli, ali se nude ovde (u Excel izvozu su uključene, u
+     PDF-u ih po želji označite).</p>
+  <ul>
+    <li><strong>Zbirni pregled</strong>: broj pošiljaka, <strong>ukupna težina</strong> (program sabira težine
+        pošiljaka; ako neke nemaju upisanu težinu, piše za koliko pošiljaka je težina upisana), poštarina i otkup.</li>
+    <li><strong>PDF</strong> sam bira veličinu slova i širinu kolona prema tekstu: reči se ne lome, iznosi i datumi
+        su u jednom redu, a duži tekst (adresa, napomena) prelazi u sledeći red. Što manje kolona izaberete, to su
+        slova veća.</li>
+    <li><strong>Excel</strong>: širina kolona prema sadržaju; datumi, iznosi i težina su brojevi, pa se mogu
+        sabirati i filtrirati u Excel-u.</li>
+  </ul>
+  <p>Kada je izveštaj sačuvan, program pita da li
      želite da ga otvorite (<em>Da</em> ga otvara u programu za PDF, odnosno Excel-u). Isto pitanje dolazi posle
      izvoza primalaca, šablona za uvoz i PDF-a fakture.</p>
   <p>Faktura i isplata otkupa mogu se odštampati kao PDF iz spiska dokumenata (poglavlje 11).</p>
@@ -430,6 +491,28 @@
   </ol>
   <p>Postojeće pošiljke (isti kurir i broj pošiljke) se menjaju samo ako je označeno
      „Izmeni postojeće pošiljke“.</p>
+  <h3 id="uvoz-sifarnika">Uvoz primalaca (partnera) i artikala</h3>
+  <p><span class="meni">Datoteka → Uvoz primalaca (partnera)…</span> i
+     <span class="meni">Datoteka → Uvoz artikala…</span> (isto i dugmetom <em>Uvoz iz fajla…</em> u prozorima primalaca i artikala):</p>
+  <ol>
+    <li><em>Izaberi fajl…</em> — šablon programa (<em>Sačuvaj šablon…</em> u istom prozoru) ili <strong>bilo koji
+        Excel (.xlsx, .xls) ili CSV fajl</strong>, npr. spisak kupaca ili robe iz knjigovodstvenog programa.
+        Program sam pronalazi red sa nazivima kolona (i kad je iznad tabele naslov).</li>
+    <li>Program pogodi koja kolona fajla je koji podatak (npr. „Šifra artikla“ → Šifra). Ako nije pogodio, za
+        svaki podatak izaberite kolonu fajla ili „— ne uvozi se —“. Obavezno: za artikle šifra i naziv, za
+        primaoce naziv / ime i prezime.</li>
+    <li>Program prikazuje <strong>svaki red</strong> pre upisa: novo, izmena/dopuna, bez izmene ili greška sa
+        porukom. <em>Uvezi</em> upisuje tek posle potvrde.</li>
+  </ol>
+  <ul>
+    <li><strong>Artikli:</strong> artikal čija šifra već postoji dobija naziv i težinu iz fajla. Ako kolona težine
+        nije izabrana, težina postojećeg artikla ostaje.</li>
+    <li><strong>Primaoci:</strong> primalac koji već postoji (isti PIB, ili isto ime i telefon) se ne duplira —
+        popune mu se samo prazna polja, a ono što je već upisano u programu ostaje. Vrsta lica: iz kolone „Vrsta
+        lica“, a ako je nema — pravno lice kada je upisan PIB.</li>
+    <li>Broj iz Excel-a se čita kao tekst (1001 ostaje 1001). Ako je u Excel-u telefon upisan kao broj, Excel je
+        već izbrisao početnu nulu — takve telefone ispravite u fajlu ili u programu.</li>
+  </ul>
 </section>
 
 <section id="brisanje">
@@ -494,7 +577,9 @@
   </ul>
   <p><span class="meni">Pomoć → O programu…</span> prikazuje verziju, autora i gde su baza i kopije
      (klik na putanju otvara taj folder);
-     <span class="meni">Pomoć → Korisničko uputstvo</span> (<kbd>F1</kbd>) otvara ovo uputstvo.</p>
+     <span class="meni">Pomoć → Korisničko uputstvo</span> (<kbd>F1</kbd>) otvara ovo uputstvo;
+     <span class="meni">Pomoć → Izmene po verzijama…</span> prikazuje šta je novo u svakoj verziji (radi i bez
+     interneta).</p>
 </section>
 
 <section id="izgled">

@@ -20,6 +20,7 @@ from dnevnik.services.backup import BackupError, auto_backup
 from dnevnik.services.companies import list_companies
 from dnevnik.services.couriers import list_couriers
 from dnevnik.services.exports import (
+    EXPORT_ONLY_COLUMNS,
     FontNotFoundError,
     ReportInfo,
     export_pdf,
@@ -52,7 +53,7 @@ from dnevnik.ui.deleted import DeletedShipmentsDialog
 from dnevnik.ui import status_check as status_check_ui
 from dnevnik.ui import appearance as appearance_ui
 from dnevnik.ui import updates as updates_ui
-from dnevnik.ui.about import AboutDialog, open_manual
+from dnevnik.ui.about import AboutDialog, ChangelogDialog, open_manual
 from dnevnik.services import updates as updates_service
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
@@ -87,6 +88,16 @@ VIEW_FILTERS = {
     "cod_paid": ("cod_paid_choice", COD_PAID_CHOICES),
 }
 
+
+
+def weight_status(t) -> str:
+    """Donja traka: ukupna težina prikazanih pošiljaka (zbir upisanih težina) i za koliko njih je težina upisana."""
+    from dnevnik.services.pricing import format_weight
+
+    text = f"Ukupna težina: {format_weight(t.weight_g) or '0'} kg"
+    if 0 < t.weight_count < t.count:
+        text += f" ({t.weight_count} od {t.count} pošiljaka)"
+    return text
 
 class MainFrame(wx.Frame):
     def __init__(self, db: Database):
@@ -232,8 +243,9 @@ class MainFrame(wx.Frame):
         main.Add(self.pager, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
         root.SetSizer(main)
 
-        self.status = self.CreateStatusBar(3)
-        self.status.SetStatusWidths([-1, -5, -2])
+        # Donja traka: broj pošiljaka (i kratke poruke) · poštarina i otkup · ukupna težina · baza
+        self.status = self.CreateStatusBar(4)
+        self.status.SetStatusWidths([-2, -12, -4, -3])
         self._build_menu()
 
         # --- događaji ---
@@ -331,6 +343,8 @@ class MainFrame(wx.Frame):
         bar = wx.MenuBar()
         m_file = wx.Menu()
         self._menu(m_file, "Uvoz pošiljaka iz Excel-a…", self.on_import)
+        self._menu(m_file, "Uvoz primalaca (partnera)…", lambda e: self.on_table_import("primaoci"))
+        self._menu(m_file, "Uvoz artikala…", lambda e: self.on_table_import("artikli"))
         m_file.AppendSeparator()
         self._menu(m_file, "Rezervne kopije i vraćanje baze…", self.on_backup)
         m_file.AppendSeparator()
@@ -362,7 +376,9 @@ class MainFrame(wx.Frame):
         m_reg = wx.Menu()
         self._menu(m_reg, "Firme…", self.on_companies)
         self._menu(m_reg, "Primaoci…", self.on_recipients)
+        self._menu(m_reg, "Artikli…", lambda e: self.on_articles())
         self._menu(m_reg, "Kurirske službe…", self.on_couriers)
+        self._menu(m_reg, "Cenovnik kurira…", lambda e: self.on_price_list())
         m_fin = wx.Menu()
         self._menu(m_fin, "Fakturiši označene pošiljke…", self.on_invoice)
         self._menu(m_fin, "Isplata otkupa za označene pošiljke…", self.on_payout)
@@ -390,6 +406,7 @@ class MainFrame(wx.Frame):
         m_help = wx.Menu()
         self._menu(m_help, "Korisničko uputstvo\tF1", lambda e: self.on_manual())
         m_help.AppendSeparator()
+        self._menu(m_help, "Izmene po verzijama…", lambda e: self.on_changelog())
         self._menu(m_help, "Proveri ažuriranja…", lambda e: self.on_check_updates())
         m_help.AppendSeparator()
         self._menu(m_help, "O programu…", lambda e: self.on_about())
@@ -736,7 +753,8 @@ class MainFrame(wx.Frame):
             f"Otkup: {format_amount(t.cod_total)} RSD, neisplaćeno {format_amount(t.cod_unpaid)}",
             1,
         )
-        self.status.SetStatusText(f"Baza: {self.db.path}", 2)
+        self.status.SetStatusText(weight_status(t), 2)
+        self.status.SetStatusText(f"Baza: {self.db.path}", 3)
 
     # --- prikaz po stranama ------------------------------------------------------
     def page_size(self) -> int:
@@ -942,21 +960,29 @@ class MainFrame(wx.Frame):
             return
         self.change_status(ids, picked_up, None)
 
-    def toggle_pickup(self, row: int) -> None:
-        """Klik na kvačicu „Preuzeto“ menja status preuzimanja jedne pošiljke (upisuje se u istoriju)."""
+    def toggle_pickup(self, row: int) -> bool:
+        """Klik na kvačicu „Preuzeto“ označava da je kurir preuzeo pošiljku (upisuje se u istoriju). Preuzimanje
+        se klikom ne poništava (da se ne desi slučajno; zahtev vlasnika 2026-12-10): ispravlja se kroz Izmenu
+        pošiljke ili meni „Čeka kurira“. Vraća True ako je status promenjen."""
         r = self.table.rows[row]
+        if r.picked_up:
+            wx.MessageBox("Pošiljka je već označena kao preuzeta od kurira.\n\nAko je to greška, ispravite je kroz "
+                          "Izmenu pošiljke (dvoklik na red) ili meni Pošiljke → Čeka kurira.",
+                          "Preuzeto", wx.OK | wx.ICON_INFORMATION, self)
+            return False
         with self.db.session() as s:
-            set_picked_up(s, [r.id], not r.picked_up)
+            set_picked_up(s, [r.id], True)
             sent_date = s.get(Shipment, r.id).sent_date  # „Kurir preuzeo“ upisuje datum slanja, poništavanje ga briše
         flt = self.current_filter()
         # Red se menja na mestu (bez ponovnog učitavanja tabele), osim ako zbog promene više ne odgovara filteru:
         # filter preuzimanja, ili datum/godina (pošiljka bez datuma slanja se filtrira po datumu unosa).
         if flt.picked_up is None and flt.year is None and flt.date_from is None and flt.date_to is None:
-            r.picked_up = not r.picked_up
+            r.picked_up = True
             r.sent_date = sent_date
             self.grid.ForceRefresh()
         else:
             self.refresh()
+        return True
 
     def on_history(self, _event) -> None:
         ids = self._need_selection(single=True)
@@ -1049,6 +1075,27 @@ class MainFrame(wx.Frame):
 
     def on_recipients(self, _event) -> None:
         with RecipientsDialog(self, self.db) as dlg:
+            dlg.ShowModal()
+
+    def on_articles(self) -> None:
+        from dnevnik.ui.registers import ArticlesDialog
+
+        with ArticlesDialog(self, self.db) as dlg:
+            dlg.ShowModal()
+
+    def on_table_import(self, what: str) -> int:
+        """Datoteka → Uvoz primalaca / Uvoz artikala (isti prozor kao iz šifarnika)."""
+        from dnevnik.ui.table_import import TableImportDialog, article_spec, recipient_spec
+
+        spec = article_spec() if what == "artikli" else recipient_spec()
+        with TableImportDialog(self, self.db, spec) as dlg:
+            dlg.ShowModal()
+            return dlg.imported
+
+    def on_price_list(self) -> None:
+        from dnevnik.ui.pricing import PriceListDialog
+
+        with PriceListDialog(self, self.db) as dlg:
             dlg.ShowModal()
 
     def on_couriers(self, _event) -> None:
@@ -1246,13 +1293,24 @@ class MainFrame(wx.Frame):
     def _index_of(key: str) -> int:
         return next(i for i, c in enumerate(COLUMNS) if c.ident == key)
 
+    def report_columns(self, kind: str) -> tuple[list[str], list[str]]:
+        """(uključene kolone, redosled) za izbor kolona izveštaja. Vrsta pošiljke i težina nisu u tabeli: nude se
+        odmah posle otkupa, a u Excel izvozu su podrazumevano uključene."""
+        order = []
+        for key in self.column_order():
+            order.append(key)
+            if key == "cod_amount":
+                order += EXPORT_ONLY_COLUMNS
+        return self.visible_column_keys() + (EXPORT_ONLY_COLUMNS if kind == "xlsx" else []), order
+
     def _export(self, kind: str) -> None:
         if not self.all_rows:
             wx.MessageBox("Nema pošiljaka za izvoz u trenutnom prikazu.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return
         # Ponuđene su kolone koje su vidljive u tabeli; mogu se promeniti pre izvoza.
+        selected, order = self.report_columns(kind)
         with ColumnsDialog(self, "PDF izveštaj — kolone" if kind == "pdf" else "Excel izvoz — kolone",
-                           self.visible_column_keys(), self.column_order()) as dlg:
+                           selected, order) as dlg:
             if dlg.ShowModal() != wx.ID_OK:
                 return
             columns = dlg.chosen()
@@ -1363,6 +1421,10 @@ class MainFrame(wx.Frame):
 
     def on_manual(self) -> bool:
         return open_manual(self, self.launch_manual)
+
+    def on_changelog(self) -> None:
+        with ChangelogDialog(self) as dlg:
+            dlg.ShowModal()
 
     def on_about(self) -> None:
         with AboutDialog(self, self.db) as dlg:

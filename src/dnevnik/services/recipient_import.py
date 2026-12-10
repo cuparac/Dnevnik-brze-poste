@@ -1,0 +1,155 @@
+"""Uvoz primalaca (partnera) iz Excel/CSV fajla (zahtev vlasnika 2026-12-10).
+
+Postojeći primalac se ne duplira: isti PIB, ili isto ime i isti telefon. Postojećem primaocu se popune samo
+prazna polja iz fajla; podaci koji su već upisani u programu ostaju (odluka vlasnika 2026-12-10).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from dnevnik.db.models import Recipient, RecipientKind
+from dnevnik.services import ValidationError
+from dnevnik.services.articles import ImportItem, ImportPreview, _get
+from dnevnik.services.recipients import RecipientInput, _fields, phone_digits
+from dnevnik.services.tables import ImportField, Table, fold, save_template
+
+ACTION_NEW = "Novo"
+ACTION_FILL = "Dopuna"
+ACTION_SAME = "Postoji"
+ACTION_ERROR = "Greška"
+
+FIELDS = [
+    ImportField("name", "Naziv / ime i prezime", True,
+                ("naziv", "ime i prezime", "ime", "partner", "naziv partnera", "kupac", "naziv kupca", "primalac",
+                 "firma", "komitent", "naziv komitenta", "name"),
+                "Naziv firme ili ime i prezime."),
+    ImportField("kind", "Vrsta lica", False, ("vrsta", "tip", "tip lica", "vrsta primaoca", "fizicko/pravno"),
+                "„Fizičko lice“ ili „Pravno lice“. Ako je prazno: pravno lice kada je upisan PIB, inače fizičko."),
+    ImportField("pib", "PIB", False, ("pib", "poreski broj", "poreski identifikacioni broj", "tax id"),
+                "9 cifara."),
+    ImportField("mb", "Matični broj", False, ("mb", "maticni broj", "mat. broj", "maticni br"), "8 cifara."),
+    ImportField("phone", "Telefon", False, ("telefon", "tel", "tel.", "mobilni", "mob", "broj telefona", "phone"),
+                ""),
+    ImportField("phone2", "Dodatni telefon", False, ("telefon 2", "telefon2", "drugi telefon", "fiksni"), ""),
+    ImportField("address", "Adresa", False, ("adresa", "ulica", "ulica i broj", "adresa isporuke", "address"),
+                ""),
+    ImportField("city", "Mesto", False, ("mesto", "grad", "opstina", "postanski broj i mesto", "ptt i mesto",
+                                         "city"),
+                "Npr. „16000 Leskovac“."),
+    ImportField("note", "Napomena", False, ("napomena", "komentar", "opis", "note"), ""),
+]
+
+_FILL = ("pib", "registration_number", "phone", "phone2", "address", "city", "note")
+
+
+def _kind(text: str, pib: str) -> RecipientKind:
+    folded = fold(text)
+    if folded.startswith("pravn") or folded in ("p", "pl", "firma", "company"):
+        return RecipientKind.COMPANY
+    if folded.startswith("fizi") or folded in ("f", "fl", "person"):
+        return RecipientKind.PERSON
+    return RecipientKind.COMPANY if pib.strip() else RecipientKind.PERSON
+
+
+def _input(values: dict[str, str]) -> RecipientInput:
+    return RecipientInput(
+        name=values.get("name", ""), kind=_kind(values.get("kind", ""), values.get("pib", "")),
+        pib=values.get("pib", ""), registration_number=values.get("mb", ""), phone=values.get("phone", ""),
+        phone2=values.get("phone2", ""), address=values.get("address", ""), city=values.get("city", ""),
+        note=values.get("note", ""),
+    )
+
+
+class _Index:
+    """Postojeći primaoci po PIB-u i po (ime, cifre telefona) — brzo i za hiljade redova."""
+
+    def __init__(self, session: Session):
+        self.by_pib: dict[str, Recipient] = {}
+        self.by_name_phone: dict[tuple[str, str], Recipient] = {}
+        for r in session.scalars(select(Recipient).order_by(Recipient.id)):
+            self.add(r)
+
+    def add(self, r: Recipient) -> None:
+        if r.pib:
+            self.by_pib.setdefault(r.pib, r)
+        self.by_name_phone.setdefault((fold(r.name), phone_digits(r.phone)), r)
+
+    def find(self, clean: dict) -> Recipient | None:
+        if clean["pib"] and clean["pib"] in self.by_pib:
+            return self.by_pib[clean["pib"]]
+        return self.by_name_phone.get((fold(clean["name"]), phone_digits(clean["phone"])))
+
+
+def _missing(old: Recipient, clean: dict) -> list[str]:
+    return [k for k in _FILL if clean.get(k) and not getattr(old, k)]
+
+
+def preview_recipients(session: Session, table: Table, mapping: dict[str, int | None]) -> ImportPreview:
+    index = _Index(session)
+    seen: set[tuple] = set()
+    items = []
+    for number, row in zip(table.row_numbers, table.rows):
+        values = {f.key: _get(row, mapping, f.key) for f in FIELDS}
+        try:
+            clean = _fields(_input(values))
+        except ValidationError as err:
+            items.append(ImportItem(number, ACTION_ERROR, values, err.errors))
+            continue
+        key = (clean["pib"],) if clean["pib"] else (fold(clean["name"]), phone_digits(clean["phone"]))
+        if key in seen:
+            items.append(ImportItem(number, ACTION_ERROR, values, ["isti primalac se ponavlja u fajlu"]))
+            continue
+        seen.add(key)
+        old = index.find(clean)
+        if old is None:
+            items.append(ImportItem(number, ACTION_NEW, values))
+        elif _missing(old, clean):
+            names = {"pib": "PIB", "registration_number": "matični broj", "phone": "telefon",
+                     "phone2": "dodatni telefon", "address": "adresa", "city": "mesto", "note": "napomena"}
+            items.append(ImportItem(number, ACTION_FILL, values,
+                                    [f"postoji „{old.name}“ — dopunjuje se: "
+                                     + ", ".join(names[k] for k in _missing(old, clean))]))
+        else:
+            items.append(ImportItem(number, ACTION_SAME, values, [f"već postoji: „{old.name}“"]))
+    return ImportPreview(items)
+
+
+def apply_recipients(session: Session, preview: ImportPreview) -> tuple[int, int]:
+    """Upisuje nove primaoce i dopunjuje prazna polja postojećih. Vraća (novih, dopunjenih)."""
+    index = _Index(session)
+    new = filled = 0
+    for item in preview.items:
+        if item.action not in (ACTION_NEW, ACTION_FILL):
+            continue
+        clean = _fields(_input(item.values))
+        old = index.find(clean)
+        if old is None:
+            r = Recipient(**clean)
+            session.add(r)
+            session.flush()
+            index.add(r)
+            new += 1
+        else:
+            changed = _missing(old, clean)
+            for key in changed:
+                setattr(old, key, clean[key])
+            if changed:
+                if "pib" in changed and old.kind == RecipientKind.PERSON.value and clean["kind"] == "pravno":
+                    old.kind = clean["kind"]
+                index.add(old)
+                filled += 1
+    session.commit()
+    return new, filled
+
+
+def export_template(path: Path) -> Path:
+    return save_template(path, "Primaoci", FIELDS, "Uvoz primalaca (partnera) — uputstvo", [
+        "Popunite list „Primaoci“ od drugog reda, jedan primalac u redu. Kolona sa * je obavezna.",
+        "Može se uvesti i drugi Excel (.xlsx, .xls) ili CSV fajl (npr. spisak kupaca iz knjigovodstvenog programa):"
+        " posle izbora fajla birate koja kolona fajla odgovara kom podatku.",
+        "Primalac koji već postoji (isti PIB, ili isto ime i telefon) se ne duplira: popune mu se samo prazna polja.",
+    ])

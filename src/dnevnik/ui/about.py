@@ -12,7 +12,7 @@ import wx.adv
 
 from dnevnik import APP_NAME, __version__
 from dnevnik.db.session import Database
-from dnevnik.paths import manual_path, resource_dir
+from dnevnik.paths import changelog_path, manual_path, resource_dir
 from dnevnik.services.backup import auto_settings
 
 AUTHOR = "Milan Janković"
@@ -146,3 +146,30 @@ def open_manual(parent: wx.Window, launch=None) -> bool:
     wx.MessageBox(f"Pregledač nije mogao da se otvori. Uputstvo je ovde:\n{path}", "Korisničko uputstvo",
                   wx.OK | wx.ICON_WARNING, parent)
     return False
+
+
+class ChangelogDialog(wx.Dialog):
+    """Pomoć → Izmene po verzijama: spisak izmena svih verzija (iz programa, radi i bez interneta)."""
+
+    def __init__(self, parent, path: Path | None = None):
+        from dnevnik.services.changes import all_changes_text
+
+        super().__init__(parent, title="Izmene po verzijama", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        path = path or changelog_path()
+        try:
+            self.text = all_changes_text(path.read_text(encoding="utf-8")) or "(spisak izmena je prazan)"
+        except OSError:
+            self.text = "Spisak izmena nije pronađen uz program."
+        heading = wx.StaticText(self, label=f"{APP_NAME} — instalirana verzija {__version__}")
+        heading.SetFont(heading.GetFont().Bold())
+        self.view = wx.TextCtrl(self, value=self.text, style=wx.TE_MULTILINE | wx.TE_READONLY,
+                                size=self.FromDIP(wx.Size(680, 420)))
+        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
+        close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
+        self.SetEscapeId(wx.ID_CLOSE)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(heading, 0, wx.ALL, 12)
+        sizer.Add(self.view, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+        sizer.Add(close, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
+        self.SetSizerAndFit(sizer)
+        self.CentreOnParent()

@@ -11,6 +11,7 @@ Za korišćenje programa pogledajte [README](README.md) i korisničko uputstvo u
 | GUI | wxPython 4.3.2 (wxWidgets 3.3) |
 | Baza | SQLite, SQLAlchemy 2.1, migracije Alembic |
 | Izveštaji | ReportLab (PDF), openpyxl (Excel) |
+| Uvoz starih Excel `.xls` fajlova (artikli, primaoci) | xlrd (čist Python) |
 | HTTPS sertifikati za proveru ažuriranja | certifi |
 | Pakovanje | PyInstaller 6 (Windows: jedan `.exe`; macOS: `.app` u zip-u) |
 | Windows instalacija | Inno Setup 6.7 (samo pri build-u; prevod `packaging/inno/SerbianLatin.isl`) |

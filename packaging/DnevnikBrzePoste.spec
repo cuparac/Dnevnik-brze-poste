@@ -18,6 +18,7 @@ a = Analysis(
     datas=[
         (str(SRC / "dnevnik" / "migrations"), "dnevnik/migrations"),
         (str(SRC / "dnevnik" / "resources"), "dnevnik/resources"),  # ikona prozora
+        (str(ROOT / "IZMENE.md"), "dnevnik/resources"),  # Pomoć → Izmene po verzijama
     ],
     hiddenimports=["dnevnik.diagnostics", "sqlalchemy.dialects.sqlite", "logging.config"],
     # numpy stiže samo kao zavisnost wxPython-a; programu ne treba. Mora ostati isključen: openpyxl ga

@@ -3,9 +3,11 @@ pregledom, šablon za uvoz i izvoz primalaca."""
 
 from __future__ import annotations
 
+import math
 import sys
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Callable
 
@@ -39,6 +41,16 @@ class ReportColumn:
     kind: str = "text"  # text, date, money
 
 
+def _weight_text(grams: int | None) -> str:
+    from dnevnik.services.pricing import format_weight
+
+    return format_weight(grams)
+
+
+# Kolone koje nisu u glavnoj tabeli, a nude se u izvozu (u Excel izvozu su podrazumevano uključene).
+EXPORT_ONLY_COLUMNS = ["package_type", "weight"]
+
+
 def _label(enum_cls, value) -> str:
     return enum_cls(value).label if value else ""
 
@@ -58,6 +70,9 @@ REPORT_COLUMNS: list[ReportColumn] = [
     ReportColumn("postage_payer", "Plaća", 20, lambda r: PostagePayer(r.postage_payer).label),
     ReportColumn("postage", "Poštarina", 20, lambda r: format_amount(r.postage), "money"),
     ReportColumn("cod_amount", "Otkup", 20, lambda r: format_amount(r.cod_amount), "money"),
+    # Vrsta i težina iz cenovnika: samo u izvozu, ne i u glavnoj tabeli (zahtev vlasnika 2026-12-10).
+    ReportColumn("package_type", "Vrsta pošiljke", 28, lambda r: r.package_type or ""),
+    ReportColumn("weight", "Težina (kg)", 16, lambda r: _weight_text(r.weight_g), "weight"),
     ReportColumn("tracking_number", "Broj pošiljke", 34, lambda r: r.tracking_number or ""),
     ReportColumn("picked_up", "Preuzimanje", 22, lambda r: PickupStatus.from_bool(bool(r.picked_up)).label),
     ReportColumn("delivery_status", "Isporuka", 24, lambda r: DeliveryStatus(r.delivery_status).label),
@@ -132,18 +147,117 @@ def resolve_columns(keys: list[str] | None, default: list[str]) -> list[ReportCo
     return [COLUMN_BY_KEY[k] for k in dict.fromkeys(wanted) if k in COLUMN_BY_KEY]
 
 
-def finance_summary(totals: Totals) -> list[tuple[str, str]]:
-    """Zbirni finansijski pregled; poštarina i otkup su odvojeni."""
+SUMMARY_TITLE = "Zbirni pregled"
+
+
+def weight_note(totals: Totals) -> str:
+    """Napomena uz ukupnu težinu kada neke pošiljke nemaju upisanu težinu (one se ne računaju u zbir)."""
+    if totals.weight_count < totals.count:
+        return f"težina je upisana za {totals.weight_count} od {totals.count} pošiljaka"
+    return ""
+
+
+def finance_summary(totals: Totals) -> list[tuple[str, str, str]]:
+    """Zbirni pregled na kraju izveštaja (oznaka, vrednost, napomena): broj, ukupna težina (program sabira težine
+    pošiljaka iz izveštaja), poštarina i otkup (odvojeni)."""
     return [
-        ("Broj pošiljaka", str(totals.count)),
-        ("Poštarina koju plaća pošiljalac", f"{format_amount(totals.postage_sender)} RSD"),
-        ("— fakturisano", f"{format_amount(totals.postage_invoiced)} RSD"),
-        ("— nefakturisano", f"{format_amount(totals.postage_not_invoiced)} RSD"),
-        ("Poštarina koju plaća primalac (kada je poznata)", f"{format_amount(totals.postage_recipient)} RSD"),
-        ("Ukupan otkup", f"{format_amount(totals.cod_total)} RSD"),
-        ("— isplaćeno", f"{format_amount(totals.cod_paid)} RSD"),
-        ("— neisplaćeno", f"{format_amount(totals.cod_unpaid)} RSD"),
+        ("Broj pošiljaka", str(totals.count), ""),
+        ("Ukupna težina", f"{_weight_text(totals.weight_g) or '0'} kg", weight_note(totals)),
+        ("Poštarina koju plaća pošiljalac", f"{format_amount(totals.postage_sender)} RSD", ""),
+        ("— fakturisano", f"{format_amount(totals.postage_invoiced)} RSD", ""),
+        ("— nefakturisano", f"{format_amount(totals.postage_not_invoiced)} RSD", ""),
+        ("Poštarina koju plaća primalac (kada je poznata)", f"{format_amount(totals.postage_recipient)} RSD", ""),
+        ("Ukupan otkup", f"{format_amount(totals.cod_total)} RSD", ""),
+        ("— isplaćeno", f"{format_amount(totals.cod_paid)} RSD", ""),
+        ("— neisplaćeno", f"{format_amount(totals.cod_unpaid)} RSD", ""),
     ]
+
+
+NUMERIC_KINDS = ("index", "date", "money", "weight")
+CELL_PAD = 3.0  # pt levo i desno u ćeliji PDF tabele
+FONT_SIZES = (9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5)  # PDF: najveća veličina slova pri kojoj sve kolone staju bez lomljenja reči
+MAX_TEXT_WIDTH_MM = 70  # duža polja (adresa, napomena) se prelamaju u više redova
+
+
+def _longest(texts, top: int = 25) -> list[str]:
+    """`top` najdužih tekstova po broju znakova (meri se samo njihova širina — brzo i za 50.000 redova)."""
+    import heapq
+
+    return heapq.nlargest(top, {t for t in texts if t}, key=len)
+
+
+def _widest(texts, font: str, size: float) -> float:
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    return max((stringWidth(t, font, size) for t in texts), default=0.0)
+
+
+def pdf_layout(cols: list[ReportColumn], texts: list[list[str]], regular: str, bold: str,
+               available: float) -> tuple[float, list[float], bool]:
+    """Veličina slova i širine kolona (pt) za PDF tabelu.
+
+    Bira najveća slova pri kojima nijedna reč (ni u zaglavlju) ne mora da se lomi, a brojevi i datumi staju u jedan
+    red; preostali prostor dobijaju tekstualne kolone (adresa, napomena…) do širine svog najdužeg teksta. Vraća i
+    da li je raspored „tesan“ (ni najmanja slova nisu dovoljna — tada se kolone srazmerno sužavaju).
+    """
+    columns = list(zip(*texts)) if texts else [() for _ in cols]
+    words = []
+    for i, (c, values) in enumerate(zip(cols, columns)):
+        words.append([] if c.kind in NUMERIC_KINDS else _longest(w for v in set(values) for w in v.split()))
+        columns[i] = _longest(values)
+    del texts
+    pad = 2 * CELL_PAD + 1.5  # unutrašnje margine ćelije i mala rezerva (da se reč ne prelomi zbog zaokruživanja)
+
+    def measure(size: float) -> tuple[list[float], list[float]]:
+        minimum, preferred = [], []
+        for c, values, col_words in zip(cols, columns, words):
+            header = _widest(c.label.split(), bold, size)
+            if c.kind in NUMERIC_KINDS:
+                need = max(header, _widest(values, regular, size)) + pad
+                minimum.append(need)
+                preferred.append(need)
+            else:
+                cap = MAX_TEXT_WIDTH_MM * 72 / 25.4
+                low = max(header, min(_widest(col_words, regular, size), cap / 2)) + pad
+                minimum.append(low)
+                preferred.append(max(low, min(_widest(values, regular, size), cap) + pad))
+        return minimum, preferred
+
+    def distribute(minimum: list[float], preferred: list[float]) -> list[float]:
+        if sum(preferred) <= available:
+            widths = preferred
+            extra = available - sum(widths)
+            text_cols = [i for i, c in enumerate(cols) if c.kind not in NUMERIC_KINDS]
+            if text_cols:  # višak dobijaju tekstualne kolone, najviše do 1,6 puta (malo kolona: tabela uža od strane)
+                share = sum(widths[i] for i in text_cols)
+                widths = [w + (min(extra * w / share, 0.6 * w) if i in text_cols else 0)
+                          for i, w in enumerate(widths)]
+            return widths
+        grow = [p - m for m, p in zip(minimum, preferred)]
+        extra = available - sum(minimum)
+        return [m + extra * g / sum(grow) for m, g in zip(minimum, grow)]
+
+    def row_lines(widths: list[float], preferred: list[float]) -> int:
+        """Procena: u koliko redova se prelama najduži tekst kolone pri ovoj širini (najgora kolona)."""
+        return max(math.ceil((p - pad) / max(w - pad, 1.0) - 0.01) for w, p in zip(widths, preferred))
+
+    # Od veličina slova pri kojima nijedna reč ne mora da se lomi (ne manjih od 6, osim ako je neophodno) bira se
+    # ona sa najmanje prelamanja, a među njima najveća. Ako ni najmanja ne staju: srazmerno sužavanje.
+    fitting = []
+    for s in FONT_SIZES:
+        minimum, preferred = measure(s)
+        if sum(minimum) <= available:
+            widths = distribute(minimum, preferred)
+            fitting.append((s, widths, row_lines(widths, preferred)))
+    readable = [f for f in fitting if f[0] >= 6] or fitting
+    if readable:
+        fewest = min(lines for _s, _w, lines in readable)
+        size, widths, _lines = next(f for f in readable if f[2] == fewest)
+        return size, widths, False
+    size = FONT_SIZES[-1]
+    minimum, preferred = measure(size)
+    scale = available / sum(minimum)
+    return size, [w * scale for w in minimum], True
 
 
 def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: Path,
@@ -170,13 +284,15 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
         str(path), pagesize=landscape(A4), leftMargin=10 * mm, rightMargin=10 * mm,
         topMargin=12 * mm, bottomMargin=15 * mm, title=info.title,
     )
-    # Mnogo kolona: manja slova; širine se srazmerno uklapaju u širinu strane.
-    font_size = 7 if len(cols) <= 14 else 6
+    # Tekst svih ćelija, pa raspored: veličina slova i širine kolona prema stvarnom tekstu (pdf_layout).
+    texts = [[str(i) if c.kind == "index" else c.text(row) for c in cols] for i, row in enumerate(rows, start=1)]
+    font_size, widths, tight = pdf_layout(cols, texts, regular, bold, PAGE_WIDTH_MM * mm)
     title_style = ParagraphStyle("t", fontName=bold, fontSize=14, leading=18)
     meta_style = ParagraphStyle("m", fontName=regular, fontSize=9, leading=12)
     cell_style = ParagraphStyle("c", fontName=regular, fontSize=font_size, leading=font_size + 1.5)
     head_style = ParagraphStyle("h", fontName=bold, fontSize=font_size, leading=font_size + 1.5,
                                 textColor=colors.white)
+    head_right = ParagraphStyle("hr", parent=head_style, alignment=2)  # zaglavlje brojeva desno, kao i brojevi
 
     story = [
         Paragraph(_escape(info.title), title_style),
@@ -184,21 +300,20 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
                   f" &nbsp;&nbsp; Generisano: {generated}", meta_style),
         Spacer(1, 4 * mm),
     ]
-    data = [[Paragraph(_escape(c.label), head_style) for c in cols]]  # dugi nazivi se prelamaju
-    # Kratke kolone kao običan tekst (manje memorije); duge kolone se prelamaju (Paragraph).
-    for i, row in enumerate(rows, start=1):
+    # Zaglavlja se prelamaju samo između reči (širina kolone je bar najduža reč naziva).
+    data = [[Paragraph(_escape(c.label), head_right if c.kind in ("money", "weight") else head_style)
+             for c in cols]]
+    # Brojevi i datumi kao običan tekst u jednom redu (manje memorije); tekst se prelama (Paragraph), a ćelija
+    # sa kratkim tekstom ostaje običan tekst. Kada je raspored tesan, prelama se sve.
+    for line_texts in texts:
         line = []
-        for c in cols:
-            if c.kind == "index":
-                line.append(str(i))
-            elif c.kind in ("date", "money"):
-                line.append(c.text(row))
+        for c, text, width in zip(cols, line_texts, widths):
+            if (c.kind in NUMERIC_KINDS and not tight) or not text:
+                line.append(text)
             else:
-                line.append(Paragraph(_escape(c.text(row)), cell_style))
+                line.append(Paragraph(_escape(text), cell_style))
         data.append(line)
-    base = sum(c.width for c in cols)
-    scale = min(1.0, PAGE_WIDTH_MM / base)
-    widths = [c.width * scale * mm for c in cols]
+    del texts
     style = [
         ("FONTNAME", (0, 0), (-1, 0), bold),
         ("FONTNAME", (0, 1), (-1, -1), regular),
@@ -208,23 +323,31 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
         ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#B0B7C3")),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F2F4F7")]),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("VALIGN", (0, 0), (-1, 0), "BOTTOM"),
+        ("LEFTPADDING", (0, 0), (-1, -1), CELL_PAD),
+        ("RIGHTPADDING", (0, 0), (-1, -1), CELL_PAD),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
     ]
     for idx, c in enumerate(cols):
-        if c.kind == "money":
+        if c.kind in ("money", "weight"):
             style.append(("ALIGN", (idx, 0), (idx, -1), "RIGHT"))
     table = LongTable(data, colWidths=widths, repeatRows=1)
     table.setStyle(TableStyle(style))
     story.append(table)
     story.append(Spacer(1, 5 * mm))
-    summary = Table([[k, v] for k, v in finance_summary(totals)], colWidths=[85 * mm, 45 * mm], hAlign="LEFT")
+    summary = Table([list(line) for line in finance_summary(totals)], colWidths=[85 * mm, 40 * mm, 90 * mm],
+                    hAlign="LEFT")
     summary.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (-1, -1), regular),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
         ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+        ("FONTSIZE", (2, 0), (2, -1), 8),
+        ("TEXTCOLOR", (2, 0), (2, -1), colors.HexColor("#5B6573")),
         ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#B0B7C3")),
     ]))
     story.append(KeepTogether([
-        Paragraph("Zbirni finansijski pregled", ParagraphStyle("z", fontName=bold, fontSize=10, leading=13)),
+        Paragraph(SUMMARY_TITLE, ParagraphStyle("z", fontName=bold, fontSize=10, leading=13)),
         Spacer(1, 2 * mm), summary,
     ]))
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
@@ -340,8 +463,15 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
     cols = resolve_columns(columns, [c.key for c in REPORT_COLUMNS])
     wb = Workbook(write_only=True)
     ws = wb.create_sheet("Pošiljke")
+    # Širina kolone prema najdužem tekstu (naziv ili sadržaj), od 6 do 50 znakova.
+    widths = []
     for idx, c in enumerate(cols, start=1):
-        ws.column_dimensions[get_column_letter(idx)].width = max(8, c.width * 0.6)
+        if c.kind == "index":
+            longest = len(str(len(rows)))
+        else:
+            longest = max((len(c.text(r)) for r in rows), default=0)
+        widths.append(min(50, max(6, len(c.label), longest) + 2))
+        ws.column_dimensions[get_column_letter(idx)].width = widths[-1]
     header_row = 5
     ws.freeze_panes = f"A{header_row + 1}"
 
@@ -363,15 +493,28 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
                 line.append(cell(value, fmt="DD.MM.YYYY"))
             elif c.kind == "money":
                 line.append(cell(getattr(row, c.key), fmt=MONEY_FORMAT))  # Decimal -> Excel broj
+            elif c.kind == "weight":  # kg kao Excel broj (iz celih grama, bez float zaokruživanja)
+                grams = row.weight_g  # opšti format: 2,5 i 3 (bez suvišne decimalne tačke)
+                line.append(Decimal(grams) / 1000 if grams else None)
             else:
                 line.append(c.text(row))
         ws.append(line)
     ws.append([])
-    ws.append([cell("Zbirni finansijski pregled", bold=True)])
-    numbers = [totals.count, totals.postage_sender, totals.postage_invoiced, totals.postage_not_invoiced,
+    ws.append([cell(SUMMARY_TITLE, bold=True)])
+    weight = cell(Decimal(totals.weight_g) / 1000, fmt='General" kg"')
+    # Vrednosti zbira idu u prvu kolonu posle koje ima mesta za ceo naziv (naziv u koloni A se ne odseca).
+    label_room = max(len(label) for label, _v, _n in finance_summary(totals)) + 2
+    value_col, room = 1, widths[0]  # kolona vrednosti (od 0); kolona A je naziv
+    while room < label_room and value_col < len(widths) - 1:
+        room += widths[value_col]
+        value_col += 1
+    gap = value_col - 1  # prazne ćelije između naziva i vrednosti
+    numbers = [totals.count, weight, totals.postage_sender, totals.postage_invoiced, totals.postage_not_invoiced,
                totals.postage_recipient, totals.cod_total, totals.cod_paid, totals.cod_unpaid]
-    for (label, _text), value in zip(finance_summary(totals), numbers):
-        ws.append([cell(label, bold=True), value if isinstance(value, int) else cell(value, fmt=MONEY_FORMAT)])
+    for (label, _text, note), value in zip(finance_summary(totals), numbers):
+        if isinstance(value, Decimal):
+            value = cell(value, fmt=MONEY_FORMAT)
+        ws.append([cell(label, bold=True)] + [None] * gap + [value] + ([note] if note else []))
     wb.save(path)
     return path
 

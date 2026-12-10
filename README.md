@@ -43,7 +43,10 @@ isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem ra
 **Pošiljke**
 - Unos, izmena, kopiranje i brisanje pošiljaka; obrisane pošiljke se mogu vratiti.
 - Više firmi pošiljalaca (uz izbor „Sve firme“ i arhiviranje firmi).
-- Baza primalaca sa predlozima dok kucate ime, telefon ili PIB.
+- Baza primalaca sa predlozima dok kucate ime, telefon ili PIB; PIB za pravna lica.
+- Spisak artikala (šifra, naziv, težina): artikal se pri unosu bira po šifri.
+- Cenovnik kurira (po težini i posebne stavke) — poštarina se upisuje sama; više paketa u pošiljci sa ukupnom
+  težinom.
 - Pravila za broj pošiljke po kuriru (npr. City Express `688 001/12345678`) i provera pri unosu.
 
 **Statusi i praćenje**
@@ -61,6 +64,7 @@ isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem ra
 - Statistika — klik na podatak otvara filtriranu listu pošiljaka.
 - PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom.
 - Uvoz pošiljaka iz Excel-a sa pregledom pre upisa; izvoz primalaca u Excel.
+- Uvoz primalaca (partnera) i artikala iz bilo kog Excel (.xlsx, .xls) ili CSV fajla, uz izbor kolona.
 
 **Rad sa tabelom**
 - Sortiranje, premeštanje, sakrivanje i širina kolona — program sve pamti.
@@ -228,7 +232,7 @@ stavite u isti folder kao program i pokrenite dvoklikom (proverava se posebna te
 
 ## Razvoj
 
-Python 3.15 · wxPython 4.3 · SQLite · SQLAlchemy 2.1 · Alembic · ReportLab · openpyxl · PyInstaller · pytest
+Python 3.15 · wxPython 4.3 · SQLite · SQLAlchemy 2.1 · Alembic · ReportLab · openpyxl · xlrd · PyInstaller · pytest
 
 ```bash
 python3.15 -m venv .venv

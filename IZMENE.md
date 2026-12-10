@@ -1,8 +1,30 @@
 # Izmene po verzijama
 
-Ovaj spisak se prikazuje u programu (*Pomoć → Proveri ažuriranja…* → „Šta je novo“) i u opisu izdanja na GitHub-u.
+Ovaj spisak se prikazuje u programu (*Pomoć → Izmene po verzijama…* i *Pomoć → Proveri ažuriranja…* → „Šta je
+novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
+
+## 1.1.3 — 10.12.2026.
+- *Šifarnici → Cenovnik kurira…*: cenovnik se pravi u Excel šablonu programa i uvozi — cene pojedinačnog paketa po
+  težini („do X kg“) i posebne stavke sa jedinstvenom cenom (npr. putnička guma).
+- Unos pošiljke: novo polje *Vrsta pošiljke* — izaberite *Pojedinačni paket* ili posebnu stavku, a program upiše
+  poštarinu iz cenovnika (može se ručno ispraviti). Pošiljka može imati više paketa: upišite težinu svakog
+  (*Dodaj paket* ili Enter), ispod spiska je ukupna težina, a poštarina je zbir cena paketa. Pošiljka pamti vrstu i težinu; vide se u
+  prozoru *Izmeni* (dvoklik na pošiljku) i u Excel izvozu (kolone *Vrsta pošiljke* i *Težina (kg)*).
+- *Ukupna težina* prikazanih pošiljaka u donjoj traci glavnog prozora i na kraju izveštaja (PDF i Excel) — program
+  sabira upisane težine paketa. Zbirni
+  pregled je preuređen (naziv i vrednost se više ne preklapaju u Excel-u).
+- PDF izveštaj: veličina slova i širina kolona prema tekstu — reči i zaglavlja se ne lome, iznosi i datumi su u
+  jednom redu; sa manje kolona slova su veća. Excel: širina kolona prema sadržaju.
+- *Šifarnici → Artikli…*: spisak artikala (šifra, naziv, težina). Pri unosu pošiljke artikal se bira kucanjem
+  šifre ili naziva (tačna šifra + Enter); artikal sa težinom sam doda paket te težine.
+- Uvoz primalaca (partnera) i artikala (*Datoteka → Uvoz…* ili *Uvoz iz fajla…* u šifarniku): šablon programa ili
+  bilo koji Excel (.xlsx, .xls) ili CSV fajl — program pogodi kolone, a vi ih možete promeniti; pregled svih redova
+  pre upisa. Postojeći primaoci se ne dupliraju, već im se popune prazna polja.
+- Za pravno lice pojavljuje se polje *PIB*; čuva se kod primaoca i popunjava se samo pri sledećem izboru primaoca.
+- Kvačica „Preuzeto“ u tabeli se više ne skida slučajnim klikom; ispravlja se kroz *Izmeni* ili meni *Čeka kurira*.
+- *Pomoć → Izmene po verzijama…*: spisak izmena svih verzija, radi i bez interneta.
 
 ## 1.1.2 — 07.12.2026.
 - Windows instalacija: program se instalira raspakovan u svoj folder, pa se više ne raspakuje pri svakom

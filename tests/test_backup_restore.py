@@ -116,6 +116,11 @@ def test_restore_old_version_is_upgraded(db, tmp_path):
     con = sqlite3.connect(copy)
     con.execute("DROP TABLE backup_record")
     con.execute("ALTER TABLE courier DROP COLUMN tracking_url")  # dodato u 0007
+    con.execute("DROP TABLE price_item")  # dodato u 0009
+    con.execute("DROP TABLE article")
+    con.execute("ALTER TABLE shipment DROP COLUMN package_type")
+    con.execute("ALTER TABLE shipment DROP COLUMN weight_g")
+    con.execute("ALTER TABLE shipment DROP COLUMN package_weights")
     con.execute("UPDATE alembic_version SET version_num = '0005'")
     con.commit()
     con.close()

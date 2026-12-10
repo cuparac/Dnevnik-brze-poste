@@ -11,7 +11,7 @@ from dnevnik.services.companies import list_companies, set_company_archived
 from dnevnik.services.couriers import list_couriers
 from dnevnik.services.recipients import search_recipients
 from dnevnik.services.shipments import ShipmentFilter, list_rows
-from dnevnik.ui.dialogs import CompanyDialog, CourierDialog, RecipientDialog, confirm
+from dnevnik.ui.dialogs import ArticleDialog, CompanyDialog, CourierDialog, RecipientDialog, confirm
 from dnevnik.ui.widgets import fit_to_screen
 
 
@@ -209,7 +209,18 @@ class RecipientsDialog(_ListDialog):
         self.add_button("Novi primalac…", self.on_new)
         self.add_button("Izmeni…", self.on_edit, needs_selection=True)
         self.add_button("Pošiljke primaoca…", self.on_shipments, needs_selection=True)
+        self.add_button("Uvoz iz fajla…", lambda _e: self.on_import())
         self.finish()
+
+    def on_import(self) -> int:
+        from dnevnik.ui.table_import import TableImportDialog, recipient_spec
+
+        with TableImportDialog(self, self.db, recipient_spec()) as dlg:
+            dlg.ShowModal()
+            imported = dlg.imported
+        if imported:
+            self.reload()
+        return imported
 
     def reload(self, keep: int | None = None) -> None:
         with self.db.session() as s:
@@ -243,6 +254,84 @@ class RecipientsDialog(_ListDialog):
         name = self.list.GetItemText(self.list.GetFirstSelected())
         with RecipientShipmentsDialog(self, self.db, rid, name) as dlg:
             dlg.ShowModal()
+
+
+class ArticlesDialog(_ListDialog):
+    """Šifarnici → Artikli: spisak artikala (šifra, naziv, težina), izmena, brisanje, uvoz iz fajla."""
+
+    LIMIT = 500
+    columns = [("Šifra", 120), ("Naziv", 360), ("Težina (kg)", 100)]
+
+    def __init__(self, parent, db: Database):
+        super().__init__(parent, db, "Artikli", size=(820, 520))
+        self.search = wx.SearchCtrl(self, size=(320, -1))
+        self.search.SetDescriptiveText("Pretraga: šifra ili naziv")
+        self.search.ShowCancelButton(True)
+        self.info = wx.StaticText(self)
+        self.top.Add(self.search, 0, wx.RIGHT, 12)
+        self.top.Add(self.info, 0, wx.ALIGN_CENTER_VERTICAL)
+        self._timer = wx.Timer(self)
+        self.search.Bind(wx.EVT_TEXT, lambda e: self._timer.StartOnce(250))
+        self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda e: self.search.SetValue(""))
+        self.Bind(wx.EVT_TIMER, lambda e: self.reload(), self._timer)
+        self.add_button("Novi artikal…", self.on_new)
+        self.add_button("Izmeni…", self.on_edit, needs_selection=True)
+        self.add_button("Obriši", lambda _e: self.on_delete(), needs_selection=True)
+        self.add_button("Uvoz iz fajla…", lambda _e: self.on_import())
+        self.finish()
+
+    def reload(self, keep: int | None = None) -> None:
+        from dnevnik.services.articles import count_articles, search_articles
+        from dnevnik.services.pricing import format_weight
+
+        with self.db.session() as s:
+            found = search_articles(s, self.search.GetValue(), limit=self.LIMIT + 1)
+            rows = [(a.id, [a.code, a.name, format_weight(a.weight_g)]) for a in found[: self.LIMIT]]
+            total = count_articles(s)
+        self.fill(rows, keep)
+        if len(found) > self.LIMIT:
+            self.info.SetLabel(f"Prikazano prvih {self.LIMIT} od {total} — suzite pretragu.")
+        else:
+            self.info.SetLabel(f"Artikala: {len(rows)}" + (f" od {total}" if len(rows) != total else ""))
+        self.Layout()
+
+    def on_new(self, _event) -> None:
+        with ArticleDialog(self, self.db) as dlg:
+            if dlg.ShowModal() == wx.ID_OK:
+                self.reload(dlg.article_id)
+
+    def on_edit(self, _event) -> None:
+        aid = self.selected_id()
+        if aid is None:
+            return
+        with ArticleDialog(self, self.db, aid) as dlg:
+            if dlg.ShowModal() == wx.ID_OK:
+                self.reload(aid)
+
+    def on_delete(self) -> bool:
+        from dnevnik.services.articles import delete_article
+
+        aid = self.selected_id()
+        if aid is None:
+            return False
+        label = self.list.GetItemText(self.list.GetFirstSelected(), 1)
+        if not confirm(self, f"Obrisati artikal „{label}“ iz spiska artikala?\n\nVeć unete pošiljke sa tim "
+                             "artiklom ostaju iste."):
+            return False
+        with self.db.session() as s:
+            delete_article(s, aid)
+        self.reload()
+        return True
+
+    def on_import(self) -> int:
+        from dnevnik.ui.table_import import TableImportDialog, article_spec
+
+        with TableImportDialog(self, self.db, article_spec()) as dlg:
+            dlg.ShowModal()
+            imported = dlg.imported
+        if imported:
+            self.reload()
+        return imported
 
 
 class RecipientShipmentsDialog(wx.Dialog):

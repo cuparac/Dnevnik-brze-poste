@@ -132,8 +132,54 @@ def check_manual() -> str:
     missing = [src for src in images if not (path.parent / src).is_file()]
     if missing:
         raise AssertionError("nedostaju slike uputstva: " + ", ".join(missing))
-    return f"uputstvo i {len(images)} slika"
+    # Pomoć → Izmene po verzijama: spisak izmena mora biti u programu i počinjati trenutnom verzijom.
+    from dnevnik import __version__
+    from dnevnik.paths import changelog_path
+    from dnevnik.services.changes import all_changes_text
 
+    changes = changelog_path()
+    if not changes.is_file():
+        raise AssertionError(f"spisak izmena nije u programu: {changes}")
+    if not all_changes_text(changes.read_text(encoding="utf-8")).startswith(f"Verzija {__version__}"):
+        raise AssertionError(f"spisak izmena ne počinje verzijom {__version__}")
+    return f"uputstvo i {len(images)} slika, spisak izmena"
+
+
+
+# Mali stari Excel fajl (.xls, Excel 97–2003; isti kao tests/fixtures/artikli-knjigovodstvo.xls), sažet zlib-om:
+# proverava da zapakovan program čita .xls pri uvozu artikala i primalaca (biblioteka xlrd).
+_XLS_SAMPLE = (
+    "eNrtWEtoVGcU/v77mDxMJpM0VlSwF/H9qCY21o2OttSA1aARUaRQ7zi3ZUwyE6Yx0FlYW81SEFwpbgQRurHtwhdW0J0LIaILQRES"
+    "XboqVHShGb9z5t4xiS4MtEHlnuE//znnP6///u+5Pdw8cuavOaOYBBtgY6xch8Q4mWGpi5gU2F4uCxnVtSzlGD4oqKvlQCZcXG28"
+    "VSNjKOM9Cgt/OjeIgUcs36EfXYV84E0jfKU5+EZyWE9scJqSJGZrVi2K9yv+RPEfqvm34o0qOaZ4PXVHzF4Mp7uWrQtn8R5rvrYl"
+    "IX4vqc19lbRhJm7KLP7luKnouthUzPm972fDPKcBZ8Fx6wzyQdHvHUErB/AsnpY94N9opV73Yvn0yg0ofz5RXvMW+QnLAQ6jvE8n"
+    "+BAacMGRFgfdhYz/Ai0mSa6BZQHMTq7CHH6Cjx66KaKADAJSrZ5HeQmDlJRQoT3q5HGA9I+USkuWlgOkfJnn3ZlGmH0mhx/ox6e2"
+    "z3qA2j3oJd0EdPml3KDXXyzkSoOFrM9df0uQ/dzrC4rBDJguBh6gU484wCE6ytOMqX8d5H1adx7s87321R2rOjq87ra1NtBT6GPz"
+    "ppVtX86C+ZamjTQq0Ex60M+oFcn+kC+yzmoPAun+rt4Dgdexe81q74ut9XII6aaVmrBpNepibiDOsgNCN+uSTvFYevH7P3e2Zban"
+    "v1fJYT2oKsfZQhkBlPGrWNA4ichfBS9Ti+WKf1Ovc5Weo7iVC5H1ou0zQ2LzEdU5qq2LGGeNwt304nH0EtJDT3Zcnjf0OL2U9PnO"
+    "0VLr+XvpM5jP4zVLe/kdwQqzwpw6KXAlHdUm3PoeKp79xjZYa6XCvpXDM7sJL1GvZLNi0bC0dxM1LNWQb1Lhou9X4SxydpWzyTlV"
+    "ziHnVjmXXCKMY0+Kc43Z2xonofhck2QqdrZGqAm92BpBRqliIREeJMWi/SAYQXw7k3wfsupV1qy9FS+O9qGuylkT2sZHcDTCMyPW"
+    "VnsUwX1L9q5GSCre8lmUvau+Z4S+3apvYyXIiW/JztVv07KRlyurBRfl4/Koeg31iCGGGGKIIYYYYpgGkAuf3ERsfXYgvPRAr2Ly"
+    "v85LlrH4b5KPFrr58irwGefhG763Bvjy+nlK8+dTuCbyZd7RJvq/UGA3oxf57sxoHj1Tnr98Dpnx/Xlnw9R/t4SmGn9sKnn+z/Ff"
+    "AaQZCBI="
+)
+
+
+def check_xls_import(folder: Path) -> str:
+    """Uvoz šifarnika: čitanje .xls drugog programa i prepoznavanje kolona (šifra, naziv, težina)."""
+    import base64
+    import zlib
+
+    from dnevnik.services import articles
+    from dnevnik.services.tables import guess_mapping, read_table
+
+    path = folder / "dijagnostika-artikli.xls"
+    path.write_bytes(zlib.decompress(base64.b64decode(_XLS_SAMPLE)))
+    table = read_table(path)
+    mapping = guess_mapping(table.headers, articles.FIELDS)
+    if mapping != {"code": 1, "name": 2, "weight": 4} or table.rows[1][1:3] != ["A-17", "Kočione pločice prednje"]:
+        raise AssertionError(f"neočekivan sadržaj: {table.headers} {mapping}")
+    return f"{len(table.rows)} artikla, kolone prepoznate"
 
 def _system_info(report: Report) -> None:
     from dnevnik import __version__
@@ -263,6 +309,7 @@ def run_diagnostics(folder: Path, n_shipments: int = N_SHIPMENTS) -> int:
         if "rows" in state:
             report.step("PDF izveštaj (ReportLab)", pdf)
             report.step("Excel izvoz (openpyxl)", xlsx)
+        report.step("Uvoz artikala iz .xls (xlrd)", lambda: check_xls_import(folder))
         report.step("Rezervna kopija i provera integriteta", backup)
         report.step("Glavni prozor (wxPython) sa svim zapisima", gui)
         state["db"].close()

@@ -137,18 +137,26 @@ def recipient_addresses(session: Session, recipient_id: int) -> list[tuple[str, 
 
 
 def resolve_recipient(
-    session: Session, recipient_id: int | None, name: str, phone: str, kind: RecipientKind, address: str, city: str
+    session: Session, recipient_id: int | None, name: str, phone: str, kind: RecipientKind, address: str, city: str,
+    pib: str = "",
 ) -> Recipient:
     """Primalac za pošiljku.
 
     - Izabran iz predloga (recipient_id): koristi se taj; prazna polja primaoca se dopune iz pošiljke.
-    - Nije izabran: traži se primalac sa istim imenom I istim telefonom; ako ga nema, pravi se novi.
-      Isto ime sa drugim (ili bez) telefona se NE spaja automatski.
+    - Nije izabran: traži se primalac sa istim imenom I istim telefonom (pravno lice: ili sa istim imenom i
+      PIB-om); ako ga nema, pravi se novi. Isto ime sa drugim (ili bez) telefona se NE spaja automatski.
+    - Upisan PIB (pravno lice) se čuva kod primaoca.
     """
+    pib = (pib or "").strip()
     recipient = session.get(Recipient, recipient_id) if recipient_id else None
     if recipient is not None and recipient.name.strip().lower() != name.strip().lower():
         recipient = None  # korisnik je posle izbora promenio ime: to je drugi primalac
     digits = phone_digits(phone)
+    if recipient is None and pib:
+        recipient = session.scalars(
+            select(Recipient).where(func.lower(Recipient.name) == name.strip().lower(), Recipient.pib == pib)
+            .order_by(Recipient.id)
+        ).first()
     if recipient is None and digits:
         recipient = session.scalars(
             select(Recipient).where(
@@ -159,9 +167,11 @@ def resolve_recipient(
     if recipient is None:
         return create_recipient(
             session,
-            RecipientInput(name=name, kind=kind, phone=phone, address=address, city=city),
+            RecipientInput(name=name, kind=kind, pib=pib, phone=phone, address=address, city=city),
             commit=False,
         )
+    if pib:
+        recipient.pib = pib
     if not recipient.phone and phone.strip():
         recipient.phone = phone.strip()
     elif phone.strip() and digits not in (phone_digits(recipient.phone), phone_digits(recipient.phone2)):

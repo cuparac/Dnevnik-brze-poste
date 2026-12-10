@@ -19,7 +19,7 @@ def test_database_is_created_on_first_start(tmp_path):
             tables = {r[0] for r in con.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
             version = con.execute(text("SELECT version_num FROM alembic_version")).scalar()
         assert {"company", "courier", "shipment", "alembic_version"} <= tables
-        assert version == "0008"
+        assert version == "0009"
     finally:
         db.close()
 
@@ -179,7 +179,7 @@ def test_upgrade_0008_keeps_data_and_allows_empty_sent_date(tmp_path):
             new = create_shipment(s, ShipmentInput(old.company_id, old.courier_id, None, "Bojan", postage="200"))
             assert new.sent_date is None
         with db.engine.connect() as con2:
-            assert con2.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0008"
+            assert con2.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0009"
             assert con2.execute(text("PRAGMA foreign_key_check")).fetchall() == []
             indexes = {r[1] for r in con2.execute(text("PRAGMA index_list('shipment')"))}
             assert {"ix_shipment_sent", "ix_shipment_company_sent", "ix_shipment_tracking"} <= indexes

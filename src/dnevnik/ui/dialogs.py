@@ -9,7 +9,8 @@ import wx
 from dnevnik.dates import DateError
 from dnevnik.db.models import Company, Courier, DeliveryStatus, PickupStatus, PostagePayer, Recipient, RecipientKind
 from dnevnik.db.session import Database
-from dnevnik.services import ValidationError
+from dnevnik.money import format_amount
+from dnevnik.services import ValidationError, pricing
 from dnevnik.services.companies import (
     CompanyInput,
     company_to_input,
@@ -92,6 +93,15 @@ class _FormDialog(wx.Dialog):
         self._fields.append(ctrl)
         ctrl.label_ctrl = text
         return ctrl
+
+    def show_field(self, ctrl: wx.Window, show: bool) -> None:
+        """Prikazuje ili sakriva red forme (natpis i polje)."""
+        if ctrl.IsShown() == show:
+            return
+        ctrl.Show(show)
+        ctrl.label_ctrl.Show(show)
+        self.panel.Layout()
+        self.panel.FitInside()
 
     def finish_layout(self, ok_label: str, width: int = 480) -> None:
         buttons = wx.StdDialogButtonSizer()
@@ -287,14 +297,47 @@ class ShipmentDialog(_FormDialog):
         self.kind = self.add_field(
             "Vrsta primaoca", wx.RadioBox(p, choices=[RecipientKind.PERSON.label, RecipientKind.COMPANY.label])
         )
+        self.pib = self.add_field("PIB", wx.TextCtrl(p))  # vidi se samo za pravno lice
+        self.pib.SetHint("9 cifara")
         self.phone = self.add_field("Telefon", wx.TextCtrl(p))
         self.address = self.add_field("Adresa", wx.ComboBox(p, style=wx.CB_DROPDOWN))
         self.city = self.add_field("Mesto", wx.TextCtrl(p))
         self.article = self.add_field("Artikal", wx.TextCtrl(p))
+        self.article.SetHint("kucajte šifru ili naziv — program nudi artikle iz spiska (Šifarnici → Artikli)")
+        # Vrsta pošiljke iz cenovnika kurira: „Pojedinačni paket“ + težina ili posebna stavka (npr. putnička guma);
+        # poštarina se upiše iz cenovnika i može se ručno ispraviti (zahtev vlasnika 2026-12-10).
+        self.package = self.add_field("Vrsta pošiljke", wx.Choice(p))
+        self.price_info = wx.StaticText(p, label="")
+        # Pojedinačni paket: pošiljka može imati više paketa — upiše se težina, „Dodaj paket“ (ili Enter), a ispod
+        # spiska je ukupna težina (zahtev vlasnika 2026-12-10). Vidi se samo za „Pojedinačni paket“.
+        self.packages_box = wx.Panel(p)
+        box = self.packages_box
+        self.weight = wx.TextCtrl(box, size=self.FromDIP(wx.Size(80, -1)))
+        self.weight.SetHint("kg")
+        self.add_package_btn = wx.Button(box, label="Dodaj paket")
+        self.remove_package_btn = wx.Button(box, label="Ukloni")
+        self.package_list = wx.ListBox(box, size=self.FromDIP(wx.Size(-1, 74)))
+        self.total_weight = wx.StaticText(box, label="")
+        self.total_weight.SetFont(self.total_weight.GetFont().Bold())
+        entry = wx.BoxSizer(wx.HORIZONTAL)
+        entry.Add(self.weight, 0, wx.RIGHT, 6)
+        entry.Add(self.add_package_btn, 0, wx.RIGHT, 6)
+        entry.Add(self.remove_package_btn, 0)
+        column = wx.BoxSizer(wx.VERTICAL)
+        column.Add(entry, 0, wx.BOTTOM, 4)
+        column.Add(self.package_list, 0, wx.EXPAND | wx.BOTTOM, 4)
+        column.Add(self.total_weight, 0)
+        box.SetSizer(column)
+        self.add_field("Paketi (težina)", box)
+        self.packages_g: list[int] = []
         self.payer = self.add_field(
             "Poštarinu plaća", wx.RadioBox(p, choices=[PostagePayer.SENDER.label, PostagePayer.RECIPIENT.label])
         )
-        self.postage = self.add_field("Poštarina (RSD) *", wx.TextCtrl(p))
+        self.postage = wx.TextCtrl(p)
+        postage_row = wx.BoxSizer(wx.HORIZONTAL)
+        postage_row.Add(self.postage, 1, wx.RIGHT, 8)
+        postage_row.Add(self.price_info, 0, wx.ALIGN_CENTER_VERTICAL)
+        self.add_field("Poštarina (RSD) *", self.postage, postage_row)
         self.cod = self.add_field("Otkup (RSD)", wx.TextCtrl(p))
         # Za kurire sa zadatim početkom broja (City Express: 688001/002/005) bira se početak, a kuca ostatak.
         self.prefix = wx.Choice(p)
@@ -316,26 +359,216 @@ class ShipmentDialog(_FormDialog):
         self._fields.append(self.delivery)
 
         self.payer.Bind(wx.EVT_RADIOBOX, self._on_payer)
+        self.kind.Bind(wx.EVT_RADIOBOX, lambda _e: self._update_pib())
         self.picked_up.Bind(wx.EVT_CHECKBOX, self._on_picked_up)
-        self.courier.Bind(wx.EVT_CHOICE, lambda _e: self._update_prefixes())
+        self.courier.Bind(wx.EVT_CHOICE, lambda _e: self._on_courier())
+        self.package.Bind(wx.EVT_CHOICE, lambda _e: self._on_package())
+        self.weight.Bind(wx.EVT_TEXT, lambda _e: self._update_packages(price=True))
+        self.add_package_btn.Bind(wx.EVT_BUTTON, lambda _e: self.add_package())
+        self.remove_package_btn.Bind(wx.EVT_BUTTON, lambda _e: self.remove_package())
         self.address.Bind(wx.EVT_COMBOBOX, self._on_address_chosen)
         self.recipient.Bind(wx.EVT_TEXT, self._on_recipient_text)
         self.suggestions = SuggestionPopup(self.recipient, self._fetch_recipients, self._pick_recipient)
+        # Artikal po šifri ili nazivu iz spiska artikala (već od prvog znaka: šifre su često kratke).
+        self.article_suggestions = SuggestionPopup(self.article, self._fetch_articles, self.pick_article)
+        self.article_suggestions.MIN_CHARS = 1
         self.Bind(wx.EVT_WINDOW_DESTROY, self._on_destroy)
 
         if initial is not None:
             self._fill(initial)
+        else:
+            self._load_packages()
         self._update_prefixes(keep_tracking=initial.tracking_number if initial else "")
         self._on_payer(None)
         self.add_place_suggestions(self.city, db)
+        self.show_field(self.packages_box, True)  # veličina prozora računa se sa spiskom paketa
         self.finish_layout("Sačuvaj izmene" if shipment_id is not None else "Sačuvaj pošiljku", width=580)
+        self.show_field(self.packages_box, self.package_type() == pricing.PACKAGE)
+        self._update_pib()
         if initial is not None and shipment_id is None:
             self.recipient.SetFocus()
 
     def _on_destroy(self, event) -> None:
         if event.GetEventObject() is self:
             self.suggestions.destroy()
+            self.article_suggestions.destroy()
         event.Skip()
+
+    # --- vrsta pošiljke i cenovnik ------------------------------------------------
+    MANUAL = "Bez cenovnika (poštarina ručno)"
+
+    def _courier_id(self) -> int | None:
+        idx = self.courier.GetSelection()
+        return self.couriers[idx][0] if 0 <= idx < len(self.couriers) else None
+
+    def _on_courier(self) -> None:
+        self._update_prefixes()
+        self._load_packages(self.package_type())
+        self._on_package()
+
+    def _load_packages(self, keep: str = "") -> None:
+        """Vrste pošiljke iz cenovnika izabranog kurira; ranije sačuvana vrsta ostaje izabrana i kad je više nema."""
+        with self.db.session() as s:
+            options = pricing.package_options(s, self._courier_id())
+        if keep and keep not in options:
+            options.append(keep)
+        self.package.Set([self.MANUAL] + options)
+        self.package.SetSelection(options.index(keep) + 1 if keep else 0)
+        self._update_weight()
+        if not options:
+            self.price_info.SetLabel("kurir nema cenovnik")
+
+    def package_type(self) -> str:
+        idx = self.package.GetSelection()
+        return "" if idx <= 0 else self.package.GetString(idx)
+
+    def _update_weight(self) -> None:
+        """Spisak paketa se vidi samo za „Pojedinačni paket“ (za ostale vrste se prazni)."""
+        is_package = self.package_type() == pricing.PACKAGE
+        if not is_package:
+            self.weight.ChangeValue("")
+            self.packages_g = []
+        self.show_field(self.packages_box, is_package)
+        self._update_packages()
+        self.price_info.SetLabel("")
+
+    def _on_package(self) -> None:
+        self._update_weight()
+        self._apply_price()
+        if self.package_type() == pricing.PACKAGE:
+            self.weight.SetFocus()
+
+    # --- artikal iz spiska --------------------------------------------------------
+    def _fetch_articles(self, text: str) -> list[tuple[str, int]]:
+        from dnevnik.services.articles import article_label, search_articles
+
+        with self.db.session() as s:
+            return [(article_label(a), a.id) for a in search_articles(s, text, limit=8)]
+
+    def pick_article(self, article_id: int) -> None:
+        """Upisuje naziv artikla; ako artikal ima težinu, za pojedinačni paket doda paket te težine."""
+        from dnevnik.db.models import Article
+
+        with self.db.session() as s:
+            a = s.get(Article, article_id)
+            name, weight_g = a.name, a.weight_g
+        self.article.ChangeValue(name)
+        self.article.SetInsertionPointEnd()
+        if weight_g:
+            if not self.package_type() and pricing.PACKAGE in self.package.GetStrings():
+                self.package.SetStringSelection(pricing.PACKAGE)
+                self._update_weight()
+            if self.package_type() == pricing.PACKAGE and len(self.packages_g) < pricing.MAX_PACKAGES:
+                self.packages_g.append(weight_g)
+                self._update_packages(price=True)
+        self.package.SetFocus()
+
+    def _pick_exact_code(self) -> bool:
+        """Enter posle ukucane tačne šifre artikla (bez izbora iz liste) bira taj artikal."""
+        from dnevnik.services.articles import find_by_code
+
+        with self.db.session() as s:
+            article = find_by_code(s, self.article.GetValue())
+            article_id = article.id if article is not None else None
+        if article_id is None:
+            return False
+        self.article_suggestions.hide()
+        self.article_suggestions.enabled = False
+        try:
+            self.pick_article(article_id)
+        finally:
+            self.article_suggestions.enabled = True
+        return True
+
+    # --- paketi ------------------------------------------------------------------
+    def pending_weight(self) -> int | None:
+        """Težina upisana u polje, a još nije dodata u spisak (računa se kao paket; None ako je prazno/neispravno)."""
+        text = self.weight.GetValue().strip()
+        if not text:
+            return None
+        try:
+            return pricing.parse_weight(text)
+        except ValueError:
+            return None
+
+    def all_weights(self) -> list[int]:
+        pending = self.pending_weight()
+        return self.packages_g + ([pending] if pending else [])
+
+    def add_package(self) -> bool:
+        """Dodaje upisanu težinu u spisak paketa; neispravna težina se ne dodaje (poruka pored poštarine)."""
+        text = self.weight.GetValue().strip()
+        if not text:
+            return False
+        try:
+            grams = pricing.parse_weight(text)
+        except ValueError as err:
+            self.price_info.SetLabel(f"težina: {err}")
+            self.panel.Layout()
+            return False
+        if len(self.packages_g) >= pricing.MAX_PACKAGES:
+            self.price_info.SetLabel(f"najviše {pricing.MAX_PACKAGES} paketa")
+            return False
+        self.packages_g.append(grams)
+        self.weight.ChangeValue("")
+        self._update_packages(price=True)
+        self.package_list.SetSelection(len(self.packages_g) - 1)
+        self.weight.SetFocus()
+        return True
+
+    def remove_package(self) -> None:
+        """Uklanja izabrani paket (ako nijedan nije izabran — poslednji)."""
+        if not self.packages_g:
+            return
+        idx = self.package_list.GetSelection()
+        del self.packages_g[idx if 0 <= idx < len(self.packages_g) else -1]
+        self._update_packages(price=True)
+
+    def _update_packages(self, price: bool = False) -> None:
+        """Spisak paketa i ukupna težina ispod njega (paket čija težina nije upisana se ne prikazuje)."""
+        self.package_list.Set([f"{i}. paket — {pricing.format_weight(g)} kg"
+                               for i, g in enumerate(self.packages_g, start=1)])
+        weights = self.all_weights()
+        if weights:
+            count = f" ({len(weights)} paketa)" if len(weights) > 1 else ""
+            self.total_weight.SetLabel(f"Ukupna težina: {pricing.format_weight(sum(weights))} kg{count}")
+        else:
+            self.total_weight.SetLabel("Ukupna težina: —")
+        self.remove_package_btn.Enable(bool(self.packages_g))
+        self.packages_box.Layout()
+        if price:
+            self._apply_price()
+
+    def _apply_price(self) -> None:
+        """Upisuje poštarinu iz cenovnika za izabranu vrstu i pakete (zbir cena paketa; može se ručno ispraviti)."""
+        kind = self.package_type()
+        if not kind:
+            self.price_info.SetLabel("")
+            return
+        if kind == pricing.PACKAGE and self.weight.GetValue().strip() and self.pending_weight() is None:
+            self.price_info.SetLabel("neispravna težina")
+            self.panel.Layout()
+            return
+        with self.db.session() as s:
+            if kind == pricing.PACKAGE:
+                result = pricing.price_for_packages(s, self._courier_id(), self.all_weights())
+            else:
+                result = pricing.price_for(s, self._courier_id(), kind, None)
+        if result.price is not None:
+            self.postage.ChangeValue(format_amount(result.price))
+        self.price_info.SetLabel(result.message)
+        self.panel.Layout()
+
+    def take_snapshot(self) -> None:
+        super().take_snapshot()
+        self._packages_snapshot = (list(self.packages_g), self.weight.GetValue())
+
+    def is_dirty(self) -> bool:
+        return super().is_dirty() or (list(self.packages_g), self.weight.GetValue()) != self._packages_snapshot
+
+    def _update_pib(self) -> None:
+        """Polje PIB se vidi samo kada je izabrano „Pravno lice“."""
+        self.show_field(self.pib, self.kind.GetSelection() == 1)
 
     def _on_picked_up(self, _event=None) -> None:
         """„Kurir preuzeo“ upisuje današnji datum slanja (može se izmeniti); poništavanje ga briše."""
@@ -346,15 +579,23 @@ class ShipmentDialog(_FormDialog):
         cids = [c[0] for c in self.couriers]
         if d.courier_id in cids:
             self.courier.SetSelection(cids.index(d.courier_id))
+        self._load_packages(d.package_type)
         self.suggestions.enabled = False
         self.recipient.ChangeValue(d.recipient_name)
         self.suggestions.enabled = True
         self.kind.SetSelection(0 if d.recipient_kind == RecipientKind.PERSON else 1)
+        self.pib.SetValue(d.recipient_pib)
         self.phone.SetValue(d.recipient_phone)
         self.city.SetValue(d.city)
         self.article.SetValue(d.article)
         self.payer.SetSelection(0 if d.postage_payer == PostagePayer.SENDER else 1)
         self.postage.SetValue(d.postage)
+        if d.package_type == pricing.PACKAGE:
+            try:
+                self.packages_g = pricing.parse_weights(d.weights)
+            except ValueError:
+                self.packages_g = []
+            self._update_packages()
         self.cod.SetValue(d.cod_amount)
         self.note.SetValue(d.note)
         self.picked_up.SetValue(d.picked_up)
@@ -445,11 +686,13 @@ class ShipmentDialog(_FormDialog):
         """Popunjava podatke izabranog primaoca (iz liste predloga)."""
         with self.db.session() as s:
             r = s.get(Recipient, recipient_id)
-            name, kind, phone, address, city = r.name, r.kind, r.phone, r.address, r.city
+            name, kind, phone, address, city, pib = r.name, r.kind, r.phone, r.address, r.city, r.pib
         self.recipient.ChangeValue(name)
         self.recipient.SetInsertionPointEnd()
         self.recipient_id = recipient_id
         self.kind.SetSelection(0 if kind == RecipientKind.PERSON.value else 1)
+        self.pib.SetValue(pib or "")
+        self._update_pib()
         self.phone.SetValue(phone or "")
         self._load_addresses(recipient_id)
         first = self._addresses[0] if self._addresses else ("", "")
@@ -470,8 +713,18 @@ class ShipmentDialog(_FormDialog):
             self.city.ChangeValue(self._addresses[idx][1])
 
     def handle_special_key(self, key: int, focused: wx.Window) -> bool:
+        if focused is self.weight and key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            # Enter u polju težine dodaje paket; Enter u praznom polju prelazi na sledeće polje forme.
+            if not self.add_package() and not self.weight.GetValue().strip():
+                self._fields[self._fields.index(self.packages_box) + 1].SetFocus()
+            return True
         if focused is self.recipient or focused is self.suggestions.listbox:
             return self.suggestions.handle_key(key)
+        if focused is self.article or focused is self.article_suggestions.listbox:
+            if (key in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and not self.article_suggestions.has_selection()
+                    and self._pick_exact_code()):
+                return True
+            return self.article_suggestions.handle_key(key)
         return super().handle_special_key(key, focused)
 
     # --- čuvanje ---------------------------------------------------------------
@@ -496,6 +749,10 @@ class ShipmentDialog(_FormDialog):
             note=self.note.GetValue(),
             picked_up=self.picked_up.GetValue(),
             delivery_status=list(DeliveryStatus)[self.delivery.GetSelection()],
+            recipient_pib=self.pib.GetValue() if self.kind.GetSelection() == 1 else "",
+            package_type=self.package_type(),
+            weights=([pricing.format_weight(g) for g in self.packages_g] + [self.weight.GetValue()]
+                     if self.package_type() == pricing.PACKAGE else []),
         )
 
     def save(self) -> bool:
@@ -579,6 +836,47 @@ class CourierDialog(_FormDialog):
         return True
 
 
+# --- artikal -----------------------------------------------------------------
+class ArticleDialog(_FormDialog):
+    """Artikal iz spiska artikala: šifra, naziv i težina (nije obavezna)."""
+
+    def __init__(self, parent, db: Database, article_id: int | None = None):
+        super().__init__(parent, "Novi artikal" if article_id is None else "Izmena artikla")
+        from dnevnik.services.articles import article_to_input
+
+        self.db = db
+        self.article_id = article_id
+        p = self.panel
+        self.code = self.add_field("Šifra *", wx.TextCtrl(p))
+        self.name = self.add_field("Naziv *", wx.TextCtrl(p))
+        self.weight = self.add_field("Težina (kg)", wx.TextCtrl(p))
+        self.weight.SetHint("nije obavezno, npr. 2,5")
+        if article_id is not None:
+            with db.session() as s:
+                from dnevnik.db.models import Article
+
+                d = article_to_input(s.get(Article, article_id))
+            self.code.SetValue(d.code)
+            self.name.SetValue(d.name)
+            self.weight.SetValue(d.weight)
+        self.finish_layout("Sačuvaj artikal", width=460)
+
+    def save(self) -> bool:
+        from dnevnik.services.articles import ArticleInput, create_article, update_article
+
+        data = ArticleInput(self.code.GetValue(), self.name.GetValue(), self.weight.GetValue())
+        try:
+            with self.db.session() as s:
+                if self.article_id is None:
+                    self.article_id = create_article(s, data).id
+                else:
+                    update_article(s, self.article_id, data)
+        except ValidationError as err:
+            show_errors(self, err.errors)
+            return False
+        return True
+
+
 # --- primalac ----------------------------------------------------------------
 class RecipientDialog(_FormDialog):
     def __init__(self, parent, db: Database, recipient_id: int | None = None):
@@ -608,6 +906,9 @@ class RecipientDialog(_FormDialog):
                 ctrl.SetValue(value)
         self.add_place_suggestions(self.city, db)
         self.finish_layout("Sačuvaj primaoca")
+        # PIB se vidi samo za pravno lice (sakriven PIB se ne briše)
+        self.kind.Bind(wx.EVT_RADIOBOX, lambda _e: self.show_field(self.pib, self.kind.GetSelection() == 1))
+        self.show_field(self.pib, self.kind.GetSelection() == 1)
 
     def save(self) -> bool:
         data = RecipientInput(

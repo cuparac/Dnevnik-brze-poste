@@ -38,6 +38,13 @@ def icon_path() -> Path:
     return resource_dir() / "resources" / "icon.ico"
 
 
+def changelog_path() -> Path:
+    """Spisak izmena po verzijama (IZMENE.md). U zapakovanom programu je među resursima, iz izvornog koda je u
+    korenu projekta (isti fajl od kog se pravi opis izdanja na GitHub-u)."""
+    bundled = resource_dir() / "resources" / "IZMENE.md"
+    return bundled if bundled.is_file() else resource_dir().parent.parent / "IZMENE.md"
+
+
 def manual_path() -> Path:
     """Korisničko uputstvo (HTML sa slikama), isporučuje se uz program."""
     return resource_dir() / "resources" / "uputstvo" / "index.html"

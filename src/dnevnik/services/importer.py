@@ -120,6 +120,10 @@ class ImportPreview:
         return [r for r in self.rows if r.action in (ACTION_NEW, ACTION_UPDATE)]
 
 
+# Naslov zbirnog pregleda u Excel izvozu programa (od 1.1.3 „Zbirni pregled“, ranije „Zbirni finansijski pregled“).
+SUMMARY_TITLES = ("zbirni pregled", "zbirni finansijski pregled")
+
+
 class ImportFileError(ValueError):
     pass
 
@@ -236,6 +240,8 @@ def preview_import(session: Session, path: Path, default_company_id: int | None,
                 i = columns.get(key)
                 return values[i] if i is not None and i < len(values) else None
 
+            if values and _fold(values[0]) in SUMMARY_TITLES:
+                break  # zbirni pregled na kraju Excel izvoza programa: ispod njega nema pošiljaka
             if all(_text(get(c.field)) == "" for c in IMPORT_COLUMNS):
                 continue  # prazan red
             if _fold(get("recipient_name")) == "" and _fold(get("courier")) == "" and _date(get("sent_date"), []) is None:

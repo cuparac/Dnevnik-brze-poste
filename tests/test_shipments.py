@@ -252,3 +252,24 @@ def test_old_dates_kept_and_filters_use_entry_date_when_empty(session, two_compa
     assert labels == ["mart 2025.", "novembar 2026."]
     rows = list_rows(session, ShipmentFilter(), "sent_date", False)
     assert [r.id for r in rows] == [old.id, new.id] and rows[1].sent_date is None
+
+
+def test_company_pib_saved_with_recipient_and_matched(session, two_companies, city_express):
+    """PIB pravnog lica iz pošiljke ide u bazu primalaca; ista firma po imenu i PIB-u je isti primalac."""
+    from dnevnik.db.models import Recipient, RecipientKind
+    from dnevnik.services.shipments import shipment_to_input
+
+    a, _b = two_companies
+    data = ShipmentInput(a.id, city_express.id, None, "Kupac d.o.o.", postage="300",
+                         recipient_kind=RecipientKind.COMPANY, recipient_pib="101234567")
+    first = create_shipment(session, data)
+    second = create_shipment(session, ShipmentInput(a.id, city_express.id, None, "Kupac d.o.o.", postage="300",
+                                                    recipient_kind=RecipientKind.COMPANY,
+                                                    recipient_pib="101234567"))
+    assert first.recipient_id == second.recipient_id
+    assert session.get(Recipient, first.recipient_id).pib == "101234567"
+    assert shipment_to_input(session, first.id).recipient_pib == "101234567"
+    # Fizičko lice: PIB se ne upisuje
+    person = create_shipment(session, ShipmentInput(a.id, city_express.id, None, "Pera", postage="300",
+                                                    recipient_pib="101234567"))
+    assert session.get(Recipient, person.recipient_id).pib is None

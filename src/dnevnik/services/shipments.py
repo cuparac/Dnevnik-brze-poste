@@ -29,7 +29,7 @@ from dnevnik.dates import format_date
 from dnevnik.money import ZERO, MoneyError, format_amount, from_para, parse_amount
 from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.services import ValidationError
-from dnevnik.services import finance
+from dnevnik.services import finance, pricing
 from dnevnik.services.recipients import _sql_digits, phone_digits, resolve_recipient
 from dnevnik.services.tracking import compact, normalize_tracking
 
@@ -52,6 +52,9 @@ class ShipmentInput:
     city: str = ""
     note: str = ""
     picked_up: bool = False
+    recipient_pib: str = ""  # samo za pravno lice; čuva se kod primaoca (zahtev vlasnika 2026-12-10)
+    package_type: str = ""  # vrsta iz cenovnika kurira („Pojedinačni paket“ ili posebna stavka); prazno = ručno
+    weights: list[str] = field(default_factory=list)  # težine paketa u kg (tekst iz forme), za „Pojedinačni paket“
     delivery_status: DeliveryStatus = DeliveryStatus.IN_TRANSIT
 
 
@@ -117,6 +120,8 @@ class ShipmentRow:
     note: str | None
     invoice_status: str | None = None
     cod_status: str | None = None
+    package_type: str | None = None  # samo za izvoz (u tabeli se ne prikazuje)
+    weight_g: int | None = None
 
 
 @dataclass
@@ -129,6 +134,8 @@ class Totals:
     postage_invoiced: Decimal = field(default_factory=lambda: ZERO)
     cod_paid: Decimal = field(default_factory=lambda: ZERO)
     postage_recipient: Decimal = field(default_factory=lambda: ZERO)  # kada je iznos poznat
+    weight_g: int = 0  # ukupna težina pošiljaka sa upisanom težinom (grami)
+    weight_count: int = 0  # koliko pošiljaka ima upisanu težinu
 
     @property
     def postage_not_invoiced(self) -> Decimal:
@@ -203,6 +210,18 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
         errors.append("Kurirska služba je obavezna.")
     if not (data.recipient_name or "").strip():
         errors.append("Primalac je obavezan.")
+    pib = _recipient_pib(data)
+    if pib and not (pib.isdigit() and len(pib) == 9):
+        errors.append("PIB primaoca mora imati tačno 9 cifara.")
+    package_type = (data.package_type or "").strip() or None
+    weights_g: list[int] = []
+    if package_type == pricing.PACKAGE:
+        try:
+            weights_g = pricing.parse_weights(data.weights)
+            if not weights_g:
+                errors.append("Težina paketa: upišite težinu bar jednog paketa.")
+        except ValueError as err:
+            errors.append(f"Težina paketa: {err}")
     postage = _optional_amount(data.postage, "Poštarina", errors)
     cod = _optional_amount(data.cod_amount, "Otkup", errors)
     if data.postage_payer == PostagePayer.SENDER and postage is None and not errors:
@@ -222,6 +241,9 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
         recipient_name=data.recipient_name.strip(),
         recipient_phone=_clean(data.recipient_phone),
         recipient_kind=RecipientKind(data.recipient_kind).value,
+        package_type=package_type,
+        weight_g=sum(weights_g) or None,
+        package_weights=pricing.join_weights(weights_g),
         address=_clean(data.address),
         city=_clean(data.city),
         article=_clean(data.article),
@@ -233,10 +255,17 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     )
 
 
+def _recipient_pib(data: ShipmentInput) -> str:
+    """PIB važi samo za pravno lice (za fizičko lice se ne upisuje)."""
+    if RecipientKind(data.recipient_kind) != RecipientKind.COMPANY:
+        return ""
+    return (data.recipient_pib or "").strip()
+
+
 def _link_recipient(session: Session, data: ShipmentInput, values: dict) -> int:
     recipient = resolve_recipient(
         session, data.recipient_id, values["recipient_name"], values["recipient_phone"] or "",
-        RecipientKind(data.recipient_kind), values["address"] or "", values["city"] or "",
+        RecipientKind(data.recipient_kind), values["address"] or "", values["city"] or "", _recipient_pib(data),
     )
     session.flush()
     return recipient.id
@@ -309,6 +338,9 @@ def shipment_to_input(session: Session, shipment_id: int) -> ShipmentInput:
         recipient_kind=RecipientKind(s.recipient_kind or RecipientKind.PERSON.value),
         address=s.address or "", city=s.city or "", note=s.note or "",
         picked_up=bool(s.picked_up), delivery_status=DeliveryStatus(s.delivery_status),
+        recipient_pib=(s.recipient.pib or "") if s.recipient is not None else "",
+        package_type=s.package_type or "",
+        weights=[pricing.format_weight(g) for g in pricing.split_weights(s.package_weights, s.weight_g)],
     )
 
 
@@ -555,6 +587,8 @@ def list_rows(
             Shipment.note,
             Shipment.invoice_status,
             Shipment.cod_status,
+            Shipment.package_type,
+            Shipment.weight_g,
         )
         .join(Company, Shipment.company_id == Company.id)
         .join(Courier, Shipment.courier_id == Courier.id)
@@ -585,6 +619,8 @@ def totals(session: Session, flt: ShipmentFilter) -> Totals:
         select(_sum_para(InvoiceItem.amount)).join(Shipment, InvoiceItem.shipment_id == Shipment.id), flt)
     paid_stmt = _apply_filter(
         select(_sum_para(CodPayoutItem.amount)).join(Shipment, CodPayoutItem.shipment_id == Shipment.id), flt)
+    weight_g, weight_count = session.execute(_apply_filter(
+        select(func.coalesce(func.sum(Shipment.weight_g), 0), func.count(Shipment.weight_g)), flt)).one()
     return Totals(
         count=count,
         postage_sender=from_para(session.scalar(postage_stmt) or 0),
@@ -592,6 +628,8 @@ def totals(session: Session, flt: ShipmentFilter) -> Totals:
         postage_invoiced=from_para(session.scalar(invoiced_stmt) or 0),
         cod_paid=from_para(session.scalar(paid_stmt) or 0),
         postage_recipient=from_para(session.scalar(recipient_stmt) or 0),
+        weight_g=int(weight_g or 0),
+        weight_count=int(weight_count or 0),
     )
 
 

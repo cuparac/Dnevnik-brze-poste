@@ -354,13 +354,19 @@ def test_pickup_checkbox_and_group_status(frame, db, no_dialogs):
     assert frame.grid.GetCellValue(row_a, col("picked_up")) == "1"
     # datum slanja se odmah vidi u tabeli (prijava vlasnika za 1.0.1: tek posle osvežavanja)
     assert frame.grid.GetCellValue(row_a, col("sent_date")) == date.today().strftime("%d.%m.%Y.")
-    frame.toggle_pickup(row_a)
+    # Ponovni klik ne poništava preuzimanje (zahtev vlasnika 2026-12-10): poruka upućuje na Izmenu / Čeka kurira.
+    assert not frame.toggle_pickup(row_a)
+    assert frame.grid.GetCellValue(row_a, col("picked_up")) == "1"
+    assert frame.grid.GetCellValue(row_a, col("sent_date")) == date.today().strftime("%d.%m.%Y.")
+    frame.grid.SelectRow(row_a)
+    frame.set_pickup_selected(False)  # meni „Čeka kurira“ i dalje poništava
+    assert frame.grid.GetCellValue(row_a, col("picked_up")) == ""
     assert frame.grid.GetCellValue(row_a, col("sent_date")) == ""
-    frame.toggle_pickup(row_a)
+    assert frame.toggle_pickup(row_a)
     frame.change_status([a, b], None, DeliveryStatus.PROBLEM)
     assert {frame.grid.GetCellValue(r, col("delivery_status")) for r in range(2)} == {"Problem sa isporukom"}
     with db.session() as s:
-        assert len(status_history(s, a)) == 4  # tri klika na kvačicu i isporuka
+        assert len(status_history(s, a)) == 4  # kvačica, Čeka kurira, kvačica i isporuka
         assert len(status_history(s, b)) == 1
     dlg = ShipmentFinanceDialog(frame, db, a, "Prvi")
     assert dlg.count == 4 and dlg.status_list.GetItemText(0, 1) == "Isporuka"
@@ -1111,7 +1117,7 @@ def test_help_menu_items(frame):
     bar = frame.GetMenuBar()
     help_menu = bar.GetMenu(bar.FindMenu("Pomoć"))
     labels = [i.GetItemLabelText() for i in help_menu.GetMenuItems() if not i.IsSeparator()]
-    assert labels == ["Korisničko uputstvo", "Proveri ažuriranja…", "O programu…"]
+    assert labels == ["Korisničko uputstvo", "Izmene po verzijama…", "Proveri ažuriranja…", "O programu…"]
 
 
 def test_manual_opens_in_browser(frame):
@@ -1986,3 +1992,284 @@ def test_rarely_used_buttons_only_in_menu(frame):
              for m, i in (("Izveštaji", "Statistika…"), ("Izveštaji", "PDF izveštaj…"), ("Izveštaji", "Excel izvoz…"),
                           ("Datoteka", "Rezervne kopije i vraćanje baze…"))}
     assert len(items) == 4
+
+
+def test_changelog_dialog_shows_all_versions(frame):
+    """Pomoć → Izmene po verzijama: sve verzije iz IZMENE.md, najnovija prva, bez Markdown oznaka."""
+    from dnevnik import __version__
+    from dnevnik.paths import changelog_path
+    from dnevnik.ui.about import ChangelogDialog
+
+    assert changelog_path().is_file()
+    dlg = ChangelogDialog(frame)
+    assert dlg.text.startswith(f"Verzija {__version__}")
+    assert "Verzija 0.4.3" in dlg.text and "*" not in dlg.text
+    dlg.Destroy()
+
+
+def test_pib_field_only_for_company_and_saved_to_recipient(frame, db, no_dialogs):
+    """Pravno lice: u prozoru pošiljke se pojavi PIB, čuva se kod primaoca i popunjava pri sledećem izboru."""
+    from dnevnik.db.models import Recipient
+    from dnevnik.ui.dialogs import RecipientDialog
+
+    _add_company(frame, db, "Firma P")
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    assert not dlg.pib.IsShown()  # fizičko lice: bez PIB-a
+    dlg.kind.SetSelection(1)
+    dlg._update_pib()
+    assert dlg.pib.IsShown() and dlg.pib.label_ctrl.IsShown()
+    dlg.recipient.SetValue("Kupac d.o.o.")
+    dlg.postage.SetValue("300")
+    dlg.pib.SetValue("12345")
+    assert not dlg.save()  # PIB mora imati 9 cifara
+    assert no_dialogs[-1] == ["PIB primaoca mora imati tačno 9 cifara."]
+    dlg.pib.SetValue("101234567")
+    assert dlg.save()
+    dlg.Destroy()
+    with db.session() as s:
+        r = s.query(Recipient).filter_by(name="Kupac d.o.o.").one()
+        assert (r.kind, r.pib) == ("pravno", "101234567")
+        rid = r.id
+    # Sledeća pošiljka: izbor primaoca popuni PIB; izmena pošiljke prikazuje PIB primaoca.
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    dlg.pick_recipient(rid)
+    assert dlg.pib.GetValue() == "101234567" and dlg.pib.IsShown()
+    dlg.Destroy()
+    # Prozor primaoca: PIB samo za pravno lice
+    rd = RecipientDialog(frame, db, rid)
+    assert rd.pib.IsShown()
+    rd.kind.SetSelection(0)
+    rd.show_field(rd.pib, rd.kind.GetSelection() == 1)
+    assert not rd.pib.IsShown()
+    rd.Destroy()
+
+
+def test_price_list_dialog_and_postage_from_price_list(frame, db, no_dialogs, tmp_path, monkeypatch):
+    """Šifarnici → Cenovnik kurira: šablon, uvoz; pri unosu pošiljke poštarina se upiše iz cenovnika."""
+    from openpyxl import load_workbook
+
+    from dnevnik.services import pricing
+    from dnevnik.ui import dialogs as dialogs_mod
+    from dnevnik.ui.pricing import PriceListDialog
+
+    monkeypatch.setattr(dialogs_mod, "offer_open", lambda *a, **k: False)
+    _add_company(frame, db, "Firma C")
+    dlg = PriceListDialog(frame, db)
+    dlg.courier.SetStringSelection("City Express")
+    dlg.load()
+    assert dlg.list.GetItemCount() == 0
+    template = tmp_path / "cenovnik.xlsx"
+    with db.session() as s:
+        pricing.export_template(s, template)
+    wb = load_workbook(template)
+    ws = wb[pricing.SHEET]
+    ws.append(["City Express", "Paket", None, 1, 350])
+    ws.append(["City Express", "Paket", None, 5, 500])
+    ws.append(["City Express", "Posebno", "Putnička guma", None, 900])
+    wb.save(template)
+    assert dlg.import_file(template) == 3
+    assert dlg.courier.GetStringSelection() == "City Express"
+    assert [dlg.list.GetItemText(i, 1) for i in range(3)] == ["do 1 kg", "do 5 kg", "Putnička guma"]
+    dlg.Destroy()
+
+    sd = ShipmentDialog(frame, db, frame.current_company_id())
+    sd.courier.SetStringSelection("City Express")
+    sd._on_courier()
+    assert sd.package.GetStrings() == [sd.MANUAL, pricing.PACKAGE, "Putnička guma"]
+    assert not sd.packages_box.IsShown()
+    sd.package.SetStringSelection(pricing.PACKAGE)
+    sd._on_package()
+    assert sd.packages_box.IsShown() and sd.packages_box.label_ctrl.IsShown()
+    sd.weight.SetValue("2,5")  # EVT_TEXT → cena „do 5 kg“
+    sd._apply_price()
+    assert sd.postage.GetValue() == "500,00" and "do 5 kg" in sd.price_info.GetLabel()
+    sd.weight.SetValue("9")
+    sd._apply_price()
+    assert "nema cene preko 5 kg" in sd.price_info.GetLabel()
+    sd.weight.SetValue("0,8")
+    sd._apply_price()
+    assert sd.postage.GetValue() == "350,00"
+    sd.postage.SetValue("380")  # ručna ispravka ostaje
+    sd.recipient.SetValue("Kupac C")
+    assert sd.save()
+    sid = sd.saved_id
+    sd.Destroy()
+    with db.session() as s:
+        from dnevnik.db.models import Shipment
+        sh = s.get(Shipment, sid)
+        assert (sh.package_type, sh.weight_g, str(sh.postage)) == (pricing.PACKAGE, 800, "380.00")
+    from dnevnik.services.shipments import shipment_to_input
+    with db.session() as s:
+        initial = shipment_to_input(s, sid)
+    ed = ShipmentDialog(frame, db, frame.current_company_id(), shipment_id=sid, initial=initial)
+    assert ed.package_type() == pricing.PACKAGE and ed.package_list.GetStrings() == ["1. paket — 0,8 kg"]
+    assert ed.total_weight.GetLabel() == "Ukupna težina: 0,8 kg"
+    assert ed.postage.GetValue() == "380,00" and not ed.is_dirty()  # otvaranje izmene ne menja poštarinu
+    # Više paketa: Enter u polju težine dodaje paket, ispod spiska je ukupna težina, poštarina je zbir cena.
+    ed.weight.SetValue("2,5")
+    assert ed.handle_special_key(wx.WXK_RETURN, ed.weight)
+    ed.weight.SetValue("1")
+    assert ed.add_package()
+    assert ed.package_list.GetStrings() == ["1. paket — 0,8 kg", "2. paket — 2,5 kg", "3. paket — 1 kg"]
+    assert ed.total_weight.GetLabel() == "Ukupna težina: 4,3 kg (3 paketa)"
+    assert ed.postage.GetValue() == "1.200,00" and "3 paketa" in ed.price_info.GetLabel()  # 350 + 500 + 350
+    ed.weight.SetValue("abc")
+    assert not ed.add_package() and len(ed.packages_g) == 3
+    ed.weight.SetValue("")
+    ed.package_list.SetSelection(1)
+    ed.remove_package()
+    assert ed.total_weight.GetLabel() == "Ukupna težina: 1,8 kg (2 paketa)" and ed.postage.GetValue() == "700,00"
+    assert ed.handle_special_key(wx.WXK_RETURN, ed.weight)  # prazno polje: prelazi na sledeće polje
+    assert ed.is_dirty() and ed.save()
+    with db.session() as s:
+        sh = s.get(Shipment, sid)
+        assert (sh.weight_g, sh.package_weights, str(sh.postage)) == (1800, "800;1000", "700.00")
+    ed.Destroy()
+    with db.session() as s:
+        initial = shipment_to_input(s, sid)
+    ed = ShipmentDialog(frame, db, frame.current_company_id(), shipment_id=sid, initial=initial)
+    assert ed.package_list.GetCount() == 2
+    ed.package.SetStringSelection("Putnička guma")
+    ed._on_package()
+    assert ed.postage.GetValue() == "900,00" and ed.packages_g == [] and not ed.packages_box.IsShown()
+    ed.Destroy()
+
+
+def test_excel_export_has_package_type_and_weight(frame, db, tmp_path):
+    """Vrsta pošiljke i težina nisu u tabeli, a u Excel izvozu jesu (podrazumevano), odmah posle otkupa."""
+    from openpyxl import load_workbook
+
+    from dnevnik.services import pricing
+    from dnevnik.services.couriers import list_couriers
+    from dnevnik.services.exports import EXPORT_ONLY_COLUMNS
+    from dnevnik.services.shipments import ShipmentInput, create_shipment
+    from dnevnik.ui.data_io import ColumnsDialog
+
+    _add_company(frame, db, "Firma E")
+    with db.session() as s:
+        cid = next(c.id for c in list_couriers(s) if c.name == "City Express")
+        create_shipment(s, ShipmentInput(frame.current_company_id(), cid, None, "Paket Pera", postage="450",
+                                         package_type=pricing.PACKAGE, weights=["2,5"]))
+        create_shipment(s, ShipmentInput(frame.current_company_id(), cid, None, "Guma Mika", postage="900",
+                                         package_type="Putnička guma"))
+    frame.refresh()
+    # Donja traka programa: ukupna težina prikazanih pošiljaka (guma nema upisanu težinu)
+    assert frame.status.GetStatusText(2) == "Ukupna težina: 2,5 kg (1 od 2 pošiljaka)"
+    frame.search.SetValue("Paket")
+    frame.refresh()
+    assert frame.status.GetStatusText(2) == "Ukupna težina: 2,5 kg"
+    frame.search.SetValue("")
+    frame.refresh()
+    assert not any(c.key in EXPORT_ONLY_COLUMNS for c in COLUMNS)  # nisu u glavnoj tabeli
+    selected, order = frame.report_columns("xlsx")
+    assert order[order.index("cod_amount") + 1:order.index("cod_amount") + 3] == EXPORT_ONLY_COLUMNS
+    dlg = ColumnsDialog(frame, "Kolone", selected, order)
+    columns = dlg.chosen()
+    dlg.Destroy()
+    assert set(EXPORT_ONLY_COLUMNS) <= set(columns)
+    pdf_selected, _ = frame.report_columns("pdf")
+    assert not set(EXPORT_ONLY_COLUMNS) & set(pdf_selected)  # PDF: nude se, ali nisu uključene
+    path = tmp_path / "izvoz.xlsx"
+    assert frame.write_report("xlsx", path, columns)
+    ws = load_workbook(path).active
+    header = [c.value for c in ws[5]]
+    vals = {ws.cell(row=r, column=header.index("Primalac") + 1).value:
+            (ws.cell(row=r, column=header.index("Vrsta pošiljke") + 1).value,
+             ws.cell(row=r, column=header.index("Težina (kg)") + 1).value) for r in (6, 7)}
+    assert vals["Paket Pera"] == (pricing.PACKAGE, 2.5)
+    assert vals["Guma Mika"] == ("Putnička guma", None)
+
+
+def test_article_import_window_with_column_choice_and_pick_by_code(frame, db, no_dialogs, tmp_path):
+    """Uvoz artikala iz .xls drugog programa (kolone se biraju), spisak artikala i unos artikla po šifri."""
+    from pathlib import Path
+
+    from dnevnik.db.models import Shipment
+    from dnevnik.services import pricing
+    from dnevnik.services.articles import find_by_code
+    from dnevnik.ui.registers import ArticlesDialog
+    from dnevnik.ui.table_import import TableImportDialog, article_spec
+
+    dlg = TableImportDialog(frame, db, article_spec())
+    assert dlg.load(Path(__file__).parent / "fixtures" / "artikli-knjigovodstvo.xls")
+    assert dlg.columns["code"].GetStringSelection() == "Šifra artikla"
+    assert dlg.columns["weight"].GetStringSelection() == "Neto težina"
+    dlg.set_column("code", None)  # bez šifre: uvoz nije moguć
+    assert not dlg.import_button.IsEnabled() and "Šifra" in dlg.info.GetLabel()
+    dlg.set_column("code", "Rb")  # ista kolona za dva podatka nije dozvoljena
+    dlg.set_column("name", "Rb")
+    assert not dlg.import_button.IsEnabled()
+    dlg.set_column("code", "Šifra artikla")
+    dlg.set_column("name", "Naziv proizvoda")
+    assert dlg.import_button.IsEnabled() and dlg.grid.GetNumberRows() == 3
+    assert dlg.on_import() and dlg.imported == 3
+    assert dlg.grid.GetCellValue(0, 1) == "Bez izmene"  # posle upisa
+    dlg.Destroy()
+
+    lst = ArticlesDialog(frame, db)
+    assert lst.list.GetItemCount() == 3
+    lst.search.SetValue("pločice")
+    lst.reload()
+    assert lst.list.GetItemCount() == 1 and lst.list.GetItemText(0) == "A-17"
+    lst.Destroy()
+
+    # Unos pošiljke: tačna šifra + Enter upisuje naziv i dodaje paket težine artikla
+    _add_company(frame, db, "Firma A")
+    tmp = tmp_path / "c.xlsx"
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.active.title = pricing.SHEET
+    wb.active.append(pricing.COLUMNS)
+    wb.active.append(["City Express", "Paket", None, 2, 400])
+    wb.active.append(["City Express", "Paket", None, 10, 700])
+    wb.save(tmp)
+    with db.session() as s:
+        pricing.apply_price_list(s, pricing.preview_price_list(s, tmp))
+    sd = ShipmentDialog(frame, db, frame.current_company_id())
+    sd.courier.SetStringSelection("City Express")
+    sd._on_courier()
+    assert [label for label, _id in sd._fetch_articles("1001")][0] == "1001 — Guma 205/55 R16 (9,5 kg)"
+    sd.article.ChangeValue("a-17")
+    assert sd.handle_special_key(wx.WXK_RETURN, sd.article)
+    assert sd.article.GetValue() == "Kočione pločice prednje"
+    assert sd.package_type() == pricing.PACKAGE and sd.packages_g == [1250]
+    assert sd.postage.GetValue() == "400,00"
+    with db.session() as s:
+        sd.pick_article(find_by_code(s, "1001").id)  # izbor iz liste predloga
+    assert sd.packages_g == [1250, 9500] and sd.total_weight.GetLabel() == "Ukupna težina: 10,75 kg (2 paketa)"
+    with db.session() as s:
+        sd.pick_article(find_by_code(s, "2002").id)  # artikal bez težine: paket se ne dodaje
+    assert len(sd.packages_g) == 2 and sd.article.GetValue() == "Ulje 5W30 4L"
+    sd.article.ChangeValue("nepostojeća")
+    assert not sd._pick_exact_code()
+    sd.recipient.SetValue("Kupac")
+    assert sd.save()
+    with db.session() as s:
+        assert s.get(Shipment, sd.saved_id).article == "nepostojeća"  # slobodan tekst i dalje može
+    sd.Destroy()
+
+
+def test_recipient_import_from_recipients_window(frame, db, no_dialogs, tmp_path, monkeypatch):
+    from openpyxl import Workbook
+
+    from dnevnik.ui import table_import
+    from dnevnik.ui.registers import RecipientsDialog
+
+    path = tmp_path / "kupci.xlsx"
+    wb = Workbook()
+    wb.active.append(["Naziv kupca", "PIB", "Grad"])
+    wb.active.append(["Gume d.o.o.", "101234567", "Šabac"])
+    wb.save(path)
+
+    def fake_show(dlg):  # umesto klikova: izbor fajla i potvrda uvoza
+        assert dlg.load(path) and dlg.on_import()
+        return wx.ID_CLOSE
+
+    monkeypatch.setattr(table_import.TableImportDialog, "ShowModal", fake_show)
+    rd = RecipientsDialog(frame, db)
+    assert rd.on_import() == 1
+    assert rd.list.GetItemCount() == 1 and rd.list.GetItemText(0, 1) == "Pravno lice"
+    rd.Destroy()
+    labels = [i.GetItemLabelText() for i in frame.GetMenuBar().GetMenu(frame.GetMenuBar().FindMenu("Šifarnici"))
+              .GetMenuItems()]
+    assert "Artikli…" in labels
