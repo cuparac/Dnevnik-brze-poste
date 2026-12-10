@@ -85,11 +85,10 @@ isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem ra
   </tr>
   <tr>
     <td align="center"><img src="src/dnevnik/resources/uputstvo/slike/provera-statusa.png" alt="Provera statusa kod kurira" width="420"><br><sub>Provera statusa kod kurira</sub></td>
-    <td align="center"><img src="src/dnevnik/resources/uputstvo/slike/rezervne-kopije.png" alt="Rezervne kopije" width="420"><br><sub>Rezervne kopije</sub></td>
+    <td align="center"><img src=".github/slike/tamni-izgled.png" alt="Tamni izgled" width="420"><br><sub>Tamni izgled</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src=".github/slike/tamni-izgled.png" alt="Tamni izgled" width="420"><br><sub>Tamni izgled</sub></td>
-    <td align="center"><img src=".github/slike/o-programu.png" alt="O programu" width="420"><br><sub>O programu</sub></td>
+    <td align="center" colspan="2"><img src=".github/slike/o-programu.png" alt="O programu" width="420"><br><sub>O programu</sub></td>
   </tr>
 </table>
 

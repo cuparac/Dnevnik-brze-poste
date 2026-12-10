@@ -126,7 +126,7 @@ def test_manual_files_and_links():
     manual = ROOT / "src" / "dnevnik" / "resources" / "uputstvo" / "index.html"
     text = manual.read_text(encoding="utf-8")
     images = re.findall(r'src="([^"]+)"', text)
-    assert len(images) >= 6
+    assert len(images) >= 5
     for src in images:
         assert (manual.parent / src).is_file(), src
     ids = set(re.findall(r'id="([^"]+)"', text))

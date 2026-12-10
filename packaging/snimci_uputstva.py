@@ -93,7 +93,6 @@ def main() -> int:
     os.environ["DNEVNIK_DATA_DIR"] = tempfile.mkdtemp(prefix="dnevnik-snimci-")
     from dnevnik.db.session import open_database
     from dnevnik.paths import database_path
-    from dnevnik.ui.backup import BackupDialog
     from dnevnik.ui.dialogs import ShipmentDialog
     from dnevnik.ui.main_window import MainFrame
     from dnevnik.ui.stats import StatisticsDialog
@@ -138,10 +137,6 @@ def main() -> int:
 
     dlg = StatisticsDialog(frame, db, data["company"], None)
     capture(dlg, "statistika.png")
-    dlg.Destroy()
-
-    dlg = BackupDialog(frame, db, frame.set_database)
-    capture(dlg, "rezervne-kopije.png")
     dlg.Destroy()
 
     os._exit(0)
