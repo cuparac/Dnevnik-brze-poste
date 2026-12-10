@@ -102,12 +102,16 @@ nema.
 
 `.github/workflows/build.yml` (GitHub Actions):
 
-- **Push na `main`** — testovi, build i dijagnostika za Windows x86, x64 i ARM64 i macOS arm64 i Intel; za
+Build se pokreće **samo za izdanje** (tag `vX.Y.Z`) ili ručno (*Actions → Build → Run workflow*); push na
+`main` ga ne pokreće, da se ne troše minuti na GitHub-u. Zato pre slanja taga lokalno prođu testovi i macOS build
+sa dijagnostikom.
+
+- **Ručno pokretanje** — testovi, build i dijagnostika za Windows x86, x64 i ARM64 i macOS arm64 i Intel; za
   Windows i instalacija, koja se na GitHub mašini stvarno instalira, pokreće (dijagnostika instaliranog programa),
   instalira ponovo preko postojeće (stari fajlovi iz `_internal` se brišu) i uklanja (proverava se da podaci u
   `%APPDATA%` ostaju); proverava se i ažuriranje sa objavljene 1.1.1 (jedan fajl) na novu instalaciju.
   Programi su u *Actions → build → Artifacts*.
-- **Tag `vX.Y.Z`** — isto, pa pravi izdanje na stranici *Releases*, samo sa programima i instalacijama.
+- **Tag `vX.Y.Z`** — isto, pa (ako sve prođe) pravi izdanje na stranici *Releases*, samo sa programima i instalacijama.
   `v0.x.y` je razvojna verzija (pre-release), od `v1.0.0` obično izdanje.
 - Glavni rezultati (testovi, dijagnostika, memorija) prikazuju se kao obaveštenja u pregledu build-a.
 - GitHub nema 32-bitne Windows mašine: 32-bitni program se tamo proverava kao 32-bitni proces na 64-bitnom
@@ -120,7 +124,7 @@ nema.
    Od njega se pravi početak opisa izdanja, a program ga prikazuje u „Šta je novo“
    (proba: `PYTHONPATH=src python packaging/izmene.py 1.0.1`).
 3. Pokrenite testove.
-4. Commit, push na `main`, pa tag iste verzije:
+4. Commit, pa push na `main` i tag iste verzije zajedno (pokreće se jedan build — za izdanje):
 
    ```bash
    git tag -a v1.0.1 -m "v1.0.1"
