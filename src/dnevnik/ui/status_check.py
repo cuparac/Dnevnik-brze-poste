@@ -71,6 +71,13 @@ def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
     return True, copied
 
 
+def summary_text(changed: int, total: int) -> str:
+    """Poruka u donjoj traci glavnog prozora posle provere statusa."""
+    if not changed:
+        return f"Provera statusa: bez promena ({total} proverenih)." if total else "Provera statusa: nema pošiljaka."
+    return f"Provera statusa: promenjeno {changed} od {total} pošiljaka."
+
+
 SAVE_NEXT, SAVE_CLOSE = "Upiši i sledeća", "Upiši i zatvori"
 SKIP_NEXT, SKIP_CLOSE = "Sledeća bez izmene", "Zatvori bez izmene"
 

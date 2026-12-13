@@ -1540,7 +1540,8 @@ def test_checkboxes_hidden_by_default_menu_shows_and_remembers(frame, db):
 
     bar = frame.GetMenuBar()
     view = bar.GetMenu(bar.FindMenu("Prikaz"))
-    assert [i.GetItemLabelText() for i in view.GetMenuItems()] == ["Kućice za označavanje", "Prikaz po stranama"]
+    assert [i.GetItemLabelText() for i in view.GetMenuItems()] == [
+        "Pretraga", "", "Kućice za označavanje", "Prikaz po stranama"]
     assert not frame.checkboxes_shown() and not frame.checkbox_item.IsChecked()  # podrazumevano kao ranije
     frame.set_checkboxes(True)
     assert frame.checkboxes_shown() and frame.checkbox_item.IsChecked()
@@ -2498,3 +2499,65 @@ def test_settings_dialog(frame, db, no_dialogs, tmp_path, monkeypatch):
         assert u.reminder(s) is None and auto_settings(s, db.path).keep == DEFAULT_KEEP
         assert u.reminder(s, date(2000, 1, 1)) is None
     dlg.Destroy()
+
+
+def test_ctrl_f_focuses_search(frame):
+    """1.1.7: Prikaz → Pretraga (Ctrl+F) vodi u polje za pretragu i označi postojeći tekst."""
+    bar = frame.GetMenuBar()
+    view = bar.GetMenu(bar.FindMenu("Prikaz"))
+    item = next(i for i in view.GetMenuItems() if i.GetItemLabelText() == "Pretraga")
+    accel = item.GetAccel()
+    assert accel.GetKeyCode() == ord("F") and accel.GetFlags() & wx.ACCEL_CTRL
+    frame.search.ChangeValue("Ana")
+    frame.grid.SetFocus()
+    frame.ProcessEvent(wx.CommandEvent(wx.wxEVT_MENU, item.GetId()))
+    for _ in range(5):
+        wx.Yield()
+    assert frame.search.GetSelection() == (0, 3)
+
+
+def test_new_shipment_remembers_last_courier(frame, db, no_dialogs):
+    """1.1.7: nova pošiljka nudi kurira poslednje unete pošiljke; izmena i kopija zadržavaju svog kurira."""
+    _add_company(frame, db, "Firma K")
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    assert dlg.courier.GetSelection() == 0  # prvi put: prvi na spisku
+    dlg.courier.SetSelection(2)
+    dlg._on_courier()
+    chosen = dlg.courier.GetStringSelection()
+    dlg.recipient.SetValue("Ana")
+    dlg.postage.SetValue("300,00")
+    assert dlg.save()
+    first_id = dlg.saved_id
+    dlg.Destroy()
+    dlg = ShipmentDialog(frame, db, frame.current_company_id())
+    assert dlg.courier.GetStringSelection() == chosen
+    dlg.Destroy()
+    from dnevnik.services.shipments import shipment_to_input
+
+    with db.session() as s:
+        initial = shipment_to_input(s, first_id)
+    edit = ShipmentDialog(frame, db, frame.current_company_id(), initial=initial, shipment_id=first_id)
+    assert edit.courier.GetStringSelection() == chosen
+    edit.Destroy()
+
+
+def test_status_check_summary_in_status_bar(frame, db, no_dialogs, opened_pages, monkeypatch):
+    """1.1.7: posle provere statusa donja traka kaže koliko je pošiljaka promenjeno."""
+    from dnevnik.ui import status_check as status_check_ui
+
+    assert status_check_ui.summary_text(0, 3) == "Provera statusa: bez promena (3 proverenih)."
+    assert status_check_ui.summary_text(2, 3) == "Provera statusa: promenjeno 2 od 3 pošiljaka."
+    _add_company(frame, db, "Firma S3")
+    _add_shipment(frame, db, "Ana", tracking="44444444")
+    _add_shipment(frame, db, "Bojan", tracking="55555555")
+
+    def fake_modal(dlg):
+        dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
+        dlg.save_current()
+        dlg.skip()
+        return wx.ID_OK
+
+    monkeypatch.setattr(status_check_ui.StatusCheckDialog, "ShowModal", fake_modal)
+    frame.select_rows([0, 1])
+    assert len(frame.on_status_check()) == 1
+    assert frame.status.GetStatusText(0) == "Provera statusa: promenjeno 1 od 2 pošiljaka."

@@ -397,6 +397,8 @@ class MainFrame(wx.Frame):
         self._menu(m_rep, "Izvoz primalaca u Excel…", self.on_export_recipients)
         self._menu(m_rep, "Šablon za uvoz pošiljaka…", self.on_import_template)
         m_view = wx.Menu()
+        self._menu(m_view, "Pretraga\tCtrl+F", lambda e: self.focus_search())
+        m_view.AppendSeparator()
         self.checkbox_item = m_view.AppendCheckItem(wx.ID_ANY, "Kućice za označavanje")
         self.Bind(wx.EVT_MENU, lambda e: self.set_checkboxes(e.IsChecked()), self.checkbox_item)
         self.pages_item = m_view.AppendCheckItem(wx.ID_ANY, "Prikaz po stranama")
@@ -420,6 +422,11 @@ class MainFrame(wx.Frame):
         bar.Append(m_rep, "Izveštaji")
         bar.Append(m_help, "Pomoć")
         self.SetMenuBar(bar)
+
+    def focus_search(self) -> None:
+        """Prikaz → Pretraga (Ctrl+F): kursor u polje za pretragu, postojeći tekst označen (kucanjem se zamenjuje)."""
+        self.search.SetFocus()
+        self.search.SelectAll()
 
     def _menu(self, menu: wx.Menu, label: str, handler) -> wx.MenuItem:
         item = menu.Append(wx.ID_ANY, label)
@@ -1065,8 +1072,11 @@ class MainFrame(wx.Frame):
         with status_check_ui.StatusCheckDialog(self, self.db, ids) as dlg:
             dlg.ShowModal()
             changed = dlg.changed_ids
+            total = len(dlg.items)
         if changed:
             self.refresh(ids)
+        # posle osvežavanja (ono upisuje broj pošiljaka u isto polje donje trake)
+        self.status.SetStatusText(status_check_ui.summary_text(len(set(changed)), total), 0)
         return changed
 
     def after_change(self, select_ids: list[int]) -> None:

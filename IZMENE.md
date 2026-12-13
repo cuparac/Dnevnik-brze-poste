@@ -5,6 +5,12 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.1.7 — 13.12.2026.
+
+- `Ctrl+F` (ili *Prikaz → Pretraga*) vodi pravo u polje za pretragu.
+- Nova pošiljka nudi kurira koga ste izabrali za poslednju unetu pošiljku (ranije uvek prvog sa spiska).
+- Posle provere statusa kod kurira donja traka kaže koliko je pošiljaka promenjeno.
+
 ## 1.1.6 — 13.12.2026.
 
 - Provera statusa kod kurira: kod poslednje pošiljke na spisku dugmad glase *Upiši i zatvori* i *Zatvori bez

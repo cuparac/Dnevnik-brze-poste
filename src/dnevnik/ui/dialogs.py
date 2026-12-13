@@ -29,6 +29,7 @@ from dnevnik.services.recipients import (
     update_recipient,
 )
 from dnevnik.services.places import suggest_places
+from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.shipments import ShipmentInput, create_shipment, update_shipment
 from dnevnik.services.tracking import compact, format_digit_count
 from dnevnik.ui.widgets import DateField, SuggestionPopup, date_row, screen_area
@@ -287,7 +288,10 @@ class ShipmentDialog(_FormDialog):
         wanted = keep_company if initial else active_company_id
         self.company.SetSelection(ids.index(wanted) if wanted in ids else 0)
         self.courier = self.add_field("Kurirska služba *", wx.Choice(p, choices=[c[1] for c in self.couriers]))
-        self.courier.SetSelection(0)
+        # Nova pošiljka: poslednji kurir koji je korisnik izabrao (1.1.7), inače prvi na spisku.
+        last = None if initial else _last_courier(db)
+        courier_ids = [c[0] for c in self.couriers]
+        self.courier.SetSelection(courier_ids.index(last) if last in courier_ids else 0)
         # Datum slanja = kada je kurir preuzeo: prazan pri unosu, upisuje se uz „Kurir preuzeo“ (može i ručno).
         self.sent = DateField(p, initial.sent_date if initial else None, allow_empty=True)
         self.sent.SetHint("upisuje se kad kurir preuzme")
@@ -808,12 +812,22 @@ class ShipmentDialog(_FormDialog):
             with self.db.session() as s:
                 if self.shipment_id is None:
                     self.saved_id = create_shipment(s, data).id
+                    set_setting(s, LAST_COURIER_SETTING, str(data.courier_id))
                 else:
                     self.saved_id = update_shipment(s, self.shipment_id, data).id
         except ValidationError as err:
             show_errors(self, err.errors)
             return False
         return True
+
+
+LAST_COURIER_SETTING = "posiljka.poslednji_kurir"  # id kurira poslednje unete pošiljke
+
+
+def _last_courier(db: Database) -> int | None:
+    with db.session() as s:
+        value = get_setting(s, LAST_COURIER_SETTING, "") or ""
+    return int(value) if value.isdigit() else None
 
 
 # --- kurirska služba ---------------------------------------------------------

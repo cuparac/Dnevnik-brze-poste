@@ -228,7 +228,8 @@
   <p>Dugme <em>Nova pošiljka</em>, meni <span class="meni">Pošiljke → Nova pošiljka</span> ili
      <kbd>Ctrl</kbd>+<kbd>N</kbd>. Polja sa zvezdicom (*) su obavezna.</p>
   <ul>
-    <li><strong>Firma pošiljalac i kurirska služba.</strong></li>
+    <li><strong>Firma pošiljalac i kurirska služba.</strong> Firma je ona izabrana u glavnom prozoru, a kurir je
+        onaj koga ste izabrali za poslednju unetu pošiljku (prvi put prvi sa spiska).</li>
     <li><strong>Datum slanja</strong> je datum kada je kurir preuzeo pošiljku, pa je pri unosu prazan (datum unosa
         program pamti sam — kolona „Kreirano“). Kada označite <em>Kurir preuzeo</em>, upisuje se današnji datum; ako
         ste zaboravili da ga označite na vreme, datum ispravite ručno. Datum se kuca kao cifre — tačke se dodaju same
@@ -361,7 +362,9 @@
     <li>Stranicu kurira ne morate ponovo da otvarate: ostavite je otvorenu u pregledaču i za svaku sledeću pošiljku
         kliknite <em>Kopiraj broj</em> (ako je u međuvremenu kopirano nešto drugo), pa nalepite broj na stranici.</li>
   </ol>
-  <p>Svaka promena se upisuje u istoriju sa izvorom „Provera statusa kod kurira“.</p>
+  <p>Svaka promena se upisuje u istoriju sa izvorom „Provera statusa kod kurira“. Posle zatvaranja prozora donja
+     traka glavnog prozora kaže koliko je pošiljaka promenjeno (npr. „Provera statusa: promenjeno 4 od 10
+     pošiljaka.“).</p>
   <div class="napomena">Ako se pojavi poruka „Clipboard je zauzet“, neki drugi program je trenutno zauzeo clipboard —
     prepišite broj ručno ili pokušajte ponovo.</div>
 </section>
@@ -369,7 +372,8 @@
 <section id="pretraga">
   <h2>9. Pretraga, filteri i pregledi</h2>
   <ul>
-    <li><strong>Pretraga</strong> traži po primaocu, telefonu, adresi, mestu, artiklu, napomeni i broju pošiljke.
+    <li><strong>Pretraga</strong> (<kbd>Ctrl</kbd>+<kbd>F</kbd> ili <span class="meni">Prikaz → Pretraga</span>
+        vodi pravo u polje) traži po primaocu, telefonu, adresi, mestu, artiklu, napomeni i broju pošiljke.
         Broj se nalazi bez obzira na razmake i kose crte (<code>688001/123…</code> = <code>688 001 123…</code>);
         telefon bez obzira na razmake i crtice. Velika i mala slova i kvačice se ne razlikuju: „sabac“ nalazi
         „Šabac“, „cacak“ nalazi „Čačak“, a „djordje“ i „dorde“ nalaze „Đorđe“.</li>
@@ -650,6 +654,8 @@
     <tr><th>Taster</th><th>Radnja</th></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>Nova pošiljka</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Kopiraj označenu pošiljku</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Pretraga (kursor u polje za pretragu)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Podešavanja</td></tr>
     <tr><td><kbd>Enter</kbd> / dvoklik (u tabeli)</td><td>Izmeni označenu pošiljku</td></tr>
     <tr><td><kbd>Delete</kbd> (u tabeli)</td><td>Obriši označene pošiljke (uz potvrdu)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> (u tabeli)</td><td>Kopiraj broj označenih pošiljaka</td></tr>
