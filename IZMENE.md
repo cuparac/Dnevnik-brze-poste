@@ -5,6 +5,11 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.1.6 — 13.12.2026.
+
+- Provera statusa kod kurira: kod poslednje pošiljke na spisku dugmad glase *Upiši i zatvori* i *Zatvori bez
+  izmene*, i prozor se posle njih zatvara sam (ranije je ostajao otvoren).
+
 ## 1.1.5 — 11.12.2026.
 
 - Pri svakom pokretanju program (u pozadini, bez čekanja) proveri da li postoji nova verzija. Ako postoji, nudi

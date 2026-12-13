@@ -71,6 +71,9 @@ def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
     return True, copied
 
 
+SAVE_NEXT, SAVE_CLOSE = "Upiši i sledeća", "Upiši i zatvori"
+SKIP_NEXT, SKIP_CLOSE = "Sledeća bez izmene", "Zatvori bez izmene"
+
 COLUMNS = [("Datum slanja", 95), ("Primalac", 190), ("Kurir", 110), ("Broj pošiljke", 150),
            ("Preuzimanje", 110), ("Isporuka", 150)]
 
@@ -105,10 +108,10 @@ class StatusCheckDialog(wx.Dialog):
         self.picked_up = wx.CheckBox(sb, label=PickupStatus.PICKED_UP.label)
         self.delivery = wx.RadioBox(sb, label="Isporuka", choices=[s.label for s in DeliveryStatus],
                                     majorDimension=2, style=wx.RA_SPECIFY_COLS)
-        self.save_button = wx.Button(sb, label="Upiši i sledeća")
+        self.save_button = wx.Button(sb, label=SAVE_NEXT)
         self.save_button.SetDefault()
         self.save_button.Bind(wx.EVT_BUTTON, lambda e: self.save_current())
-        self.skip_button = wx.Button(sb, label="Sledeća bez izmene")
+        self.skip_button = wx.Button(sb, label=SKIP_NEXT)
         self.skip_button.Bind(wx.EVT_BUTTON, lambda e: self.skip())
         top = wx.BoxSizer(wx.HORIZONTAL)
         top.Add(self.title, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
@@ -201,6 +204,10 @@ class StatusCheckDialog(wx.Dialog):
         else:
             copied = copy_to_clipboard(item.page_number)
             self.hint.SetLabel(copied_text(item.page_number, copied, item.page_prefix))
+        # Poslednja na spisku: posle upisa (ili preskakanja) prozor se zatvara (zahtev vlasnika, 1.1.6).
+        last = idx == len(self.items) - 1
+        self.save_button.SetLabel(SAVE_CLOSE if last else SAVE_NEXT)
+        self.skip_button.SetLabel(SKIP_CLOSE if last else SKIP_NEXT)
         self.picked_up.SetValue(item.picked_up)
         self.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus(item.delivery_status)))
         self.Layout()
@@ -225,10 +232,18 @@ class StatusCheckDialog(wx.Dialog):
         return copied
 
     def next(self) -> None:
+        """Sledeća pošiljka; posle poslednje se prozor zatvara."""
         if self.index + 1 < len(self.items):
             self.select(self.index + 1)
         else:
-            self.hint.SetLabel("Provera je završena — ovo je poslednja pošiljka na spisku.")
+            self.finish()
+
+    def finish(self) -> None:
+        if self.IsModal():
+            self.EndModal(wx.ID_OK)
+        else:  # prozor nije otvoren modalno (testovi)
+            self.SetReturnCode(wx.ID_OK)
+            self.Hide()
 
     def skip(self) -> None:
         self.next()

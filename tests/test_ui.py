@@ -950,21 +950,31 @@ def test_status_check_dialog_walks_through_shipments(frame, db, no_dialogs, open
     first = _add_shipment(frame, db, "Ana", tracking="11111111")
     second = _add_shipment(frame, db, "Bojan", tracking="22222222")
     dlg = StatusCheckDialog(frame, db, [first, second])
+    dlg.Show()
     assert dlg.index == 0 and _clipboard_text() == "11111111"  # broj prve se kopira odmah
+    assert dlg.save_button.GetLabel() == "Upiši i sledeća"
     assert dlg.open_page() and opened_pages == ["https://www.cityexpress.rs/pracenje-posiljke"]
     dlg.picked_up.SetValue(True)
     dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
     assert dlg.save_current() == 2
     assert dlg.index == 1 and _clipboard_text() == "22222222"  # prelazi na sledeću i kopira njen broj
     assert dlg.list.GetItemText(0, 5) == "Isporučena"
-    dlg.skip()  # poslednja: ostaje na njoj
-    assert dlg.index == 1 and "završena" in dlg.hint.GetLabel()
+    assert (dlg.save_button.GetLabel(), dlg.skip_button.GetLabel()) == ("Upiši i zatvori", "Zatvori bez izmene")
+    dlg.skip()  # poslednja: prozor se zatvara
+    assert not dlg.IsShown() and dlg.GetReturnCode() == wx.ID_OK
     assert dlg.changed_ids == [first]
+    dlg.select(0)  # izbor ranije pošiljke vraća obične nazive dugmadi
+    assert dlg.save_button.GetLabel() == "Upiši i sledeća"
+    dlg.select(1)
+    dlg.Show()
+    dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.RETURNED))
+    assert dlg.save_current() == 1  # upis poslednje takođe zatvara prozor
+    assert not dlg.IsShown() and dlg.changed_ids == [first, second]
     dlg.Destroy()
     with db.session() as s:
         sources = {h.source for h in status_history(s, first)}
         assert "Provera statusa kod kurira" in sources
-        assert not any(h.source == "Provera statusa kod kurira" for h in status_history(s, second))
+        assert any(h.source == "Provera statusa kod kurira" for h in status_history(s, second))
 
 
 def test_status_check_from_main_window_refreshes(frame, db, no_dialogs, opened_pages, monkeypatch):
