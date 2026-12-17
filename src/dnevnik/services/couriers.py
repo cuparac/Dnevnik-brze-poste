@@ -26,8 +26,12 @@ class CourierInput:
     tracking_url: str = ""  # zvanična stranica za praćenje
 
 
+OTHER_COURIER = "Ostalo"
+
+
 def list_couriers(session: Session, only_active: bool = True) -> list[Courier]:
-    stmt = select(Courier).order_by(Courier.id)
+    # „Ostalo“ je uvek poslednje, i kad se posle njega dodaju novi kuriri (1.1.8).
+    stmt = select(Courier).order_by(Courier.name == OTHER_COURIER, Courier.id)
     if only_active:
         stmt = stmt.where(Courier.is_active.is_(True))
     return list(session.scalars(stmt))

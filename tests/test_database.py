@@ -19,14 +19,17 @@ def test_database_is_created_on_first_start(tmp_path):
             tables = {r[0] for r in con.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
             version = con.execute(text("SELECT version_num FROM alembic_version")).scalar()
         assert {"company", "courier", "shipment", "alembic_version"} <= tables
-        assert version == "0009"
+        assert version == "0010"
     finally:
         db.close()
 
 
 def test_initial_couriers_from_specification(session):
     names = [c.name for c in list_couriers(session)]
-    assert names == ["City Express", "BEX", "Post Express", "D Express", "AKS", "Ostalo"]
+    assert names == ["City Express", "BEX", "Post Express", "D Express", "AKS", "X Express", "GLS", "M-ONE",
+                     "DHL Express", "Ostalo"]
+    x = next(c for c in list_couriers(session) if c.name == "X Express")
+    assert x.tracking_url.startswith("https://www.x-express.rs/") and x.example == "26-0001234567"
 
 
 def test_data_survives_reopen(tmp_path, today):
@@ -48,7 +51,7 @@ def test_data_survives_reopen(tmp_path, today):
     try:
         with db2.session() as s:
             assert [c.name for c in list_companies(s)] == ["Trajna firma"]
-            assert len(list_couriers(s)) == 6
+            assert len(list_couriers(s)) == 10
     finally:
         db2.close()
 
@@ -179,7 +182,7 @@ def test_upgrade_0008_keeps_data_and_allows_empty_sent_date(tmp_path):
             new = create_shipment(s, ShipmentInput(old.company_id, old.courier_id, None, "Bojan", postage="200"))
             assert new.sent_date is None
         with db.engine.connect() as con2:
-            assert con2.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0009"
+            assert con2.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0010"
             assert con2.execute(text("PRAGMA foreign_key_check")).fetchall() == []
             indexes = {r[1] for r in con2.execute(text("PRAGMA index_list('shipment')"))}
             assert {"ix_shipment_sent", "ix_shipment_company_sent", "ix_shipment_tracking"} <= indexes
@@ -219,3 +222,38 @@ def test_database_at_head_opens_without_alembic(tmp_path):
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(src)})
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "False"
+
+
+def test_new_couriers_not_duplicated(tmp_path):
+    """0010: kurir koga je korisnik već sam dodao (npr. „Xexpress“) ne dobija duplikat; njegova podešavanja ostaju."""
+    import sqlite3
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine
+
+    from dnevnik.db.session import migrations_dir
+
+    path = tmp_path / "stara.sqlite3"
+    cfg = Config()
+    cfg.set_main_option("script_location", str(migrations_dir()))
+    engine = create_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:  # baza kakva je bila u 1.1.7 (šema 0009)
+        cfg.attributes["connection"] = connection
+        command.upgrade(cfg, "0009")
+    engine.dispose()
+    con = sqlite3.connect(path)
+    con.execute("INSERT INTO courier (name, is_active, digits_only, tracking_url) VALUES ('Xexpress', 1, 0, 'moja')")
+    con.execute("INSERT INTO courier (name, is_active, digits_only) VALUES ('gls srbija', 1, 0)")
+    con.commit()
+    con.close()
+    db = open_database(path)
+    try:
+        with db.session() as s:
+            names = [c.name for c in list_couriers(s)]
+            assert names.count("Xexpress") == 1 and "X Express" not in names
+            assert "GLS" not in names and "gls srbija" in names  # „GLS Srbija“ je isti kurir
+            assert "M-ONE" in names and "DHL Express" in names and names[-1] == "Ostalo"
+            assert next(c for c in list_couriers(s) if c.name == "Xexpress").tracking_url == "moja"
+    finally:
+        db.close()

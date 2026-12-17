@@ -18,9 +18,9 @@
 </div>
 
 Dnevnik brze pošte je desktop program za **jednog korisnika na jednom računaru**. Vodi pošiljke koje šaljete
-preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS i drugih): ko je primalac, šta je
-poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je isporučena, šta je fakturisano i šta je
-isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
+preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Express, GLS, M-ONE, DHL Express i
+drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
+isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
 > **Stanje:** verzija 1.1.8 — provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
 > ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po

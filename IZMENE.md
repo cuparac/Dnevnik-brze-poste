@@ -9,6 +9,8 @@ Izdanje se ne pravi ako za verziju nema odeljka.
 
 - Program se na računaru pokreće samo jednom: ako je već otvoren, drugo pokretanje to javi i ne otvara se (da dva
   programa ne menjaju istu bazu u isto vreme). Posle ažuriranja nova verzija sačeka da se stara zatvori.
+- Novi kuriri u spisku: X Express, GLS, M-ONE i DHL Express, sa zvaničnim stranicama za praćenje. Kurir koga ste
+  već sami dodali (i pod sličnim nazivom) se ne dodaje ponovo; „Ostalo“ je uvek poslednje.
 
 ## 1.1.7 — 13.12.2026.
 
