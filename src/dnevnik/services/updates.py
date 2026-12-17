@@ -421,6 +421,7 @@ def remove_downloaded_installers(folder: Path | None = None, attempts: int = 120
 
 
 REMOVE_OLD_ARG = "--obrisi-staru"
+AFTER_UPDATE_ARG = "--posle-azuriranja"  # 1.1.8: nova verzija sačeka da se stara zatvori (jedno pokretanje)
 
 
 def replaces_program(downloaded: Path, exe: Path | None = None) -> bool:
@@ -469,5 +470,5 @@ def launch_command(exe: Path, remove_old: Path | None = None) -> tuple[list[str]
         kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
     if is_installer(exe):  # instalacija nove verzije radi bez pitanja; posle nje se program sam pokreće
         return [str(exe), *INSTALLER_ARGS], kwargs
-    command = [str(exe)] + ([REMOVE_OLD_ARG, str(remove_old)] if remove_old else [])
+    command = [str(exe)] + ([REMOVE_OLD_ARG, str(remove_old)] if remove_old else [AFTER_UPDATE_ARG])
     return command, kwargs

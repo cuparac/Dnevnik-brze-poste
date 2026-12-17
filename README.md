@@ -22,7 +22,7 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS i drugi
 poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je isporučena, šta je fakturisano i šta je
 isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.1.7 — provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
+> **Stanje:** verzija 1.1.8 — provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
 > ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
 > verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
 
@@ -221,6 +221,13 @@ Ne. Program otvara zvaničnu stranicu za praćenje kurira i kopira broj pošiljk
 Instalirana verzija: *Podešavanja → Aplikacije → Dnevnik brze pošte → Deinstaliraj*. Portable: obrišite `.exe`.
 Baza i rezervne kopije u `%APPDATA%\DnevnikBrzePoste` se **ne brišu** — ako ih više ne želite, obrišite taj folder
 ručno (pre toga napravite kopiju).
+</details>
+
+<details>
+<summary><b>Može li program da se otvori dva puta?</b></summary>
+
+Ne. Program se na računaru pokreće samo jednom, da dva otvorena programa ne bi menjala istu bazu u isto vreme. Ako
+ga pokrenete ponovo dok je otvoren, javi da je već otvoren — pređite na njegov prozor (traka zadataka, Dock).
 </details>
 
 <details>

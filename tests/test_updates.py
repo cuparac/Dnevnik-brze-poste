@@ -191,7 +191,7 @@ def test_launch_command_resets_pyinstaller_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("_PYI_APPLICATION_HOME_DIR", "C:/Temp/_MEI123")
     exe = tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe"
     command, kwargs = u.launch_command(exe)
-    assert command == [str(exe)] and kwargs["cwd"] == str(tmp_path)
+    assert command == [str(exe), "--posle-azuriranja"] and kwargs["cwd"] == str(tmp_path)
     assert kwargs["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert "_PYI_APPLICATION_HOME_DIR" not in kwargs["env"]
     assert ("creationflags" in kwargs) == (sys.platform == "win32")
@@ -286,10 +286,12 @@ def test_main_passes_old_program_to_new_version(monkeypatch, tmp_path):
 
     seen = []
     monkeypatch.setattr(entry, "run_app",
-                        lambda remove_old=None, measure=None, db_path=None: seen.append(remove_old) or 0)
+                        lambda remove_old=None, measure=None, db_path=None, after_update=False:
+                        seen.append((remove_old, after_update)) or 0)
     assert entry.main(["--obrisi-staru", str(tmp_path / "stara.exe")]) == 0
     assert entry.main([]) == 0
-    assert seen == [tmp_path / "stara.exe", None]
+    assert entry.main(["--posle-azuriranja"]) == 0
+    assert seen == [(tmp_path / "stara.exe", False), (None, False), (None, True)]
 
 
 def test_startup_measure_only_with_test_database(monkeypatch, tmp_path):
@@ -300,7 +302,7 @@ def test_startup_measure_only_with_test_database(monkeypatch, tmp_path):
     from dnevnik.diagnostics import startup_command
 
     seen = []
-    monkeypatch.setattr(entry, "run_app", lambda remove_old=None, measure=None, db_path=None:
+    monkeypatch.setattr(entry, "run_app", lambda remove_old=None, measure=None, db_path=None, after_update=False:
                         seen.append((measure, db_path)) or 0)
     with pytest.raises(SystemExit):
         entry.main(["--meri-pokretanje", str(tmp_path / "m.json")])
@@ -427,3 +429,54 @@ def test_reminder_and_clear(session):
     assert u.reminder(session, date(2026, 12, 14)) is None  # rok je došao: više nije odloženo
     u.clear_reminder(session)
     assert u.reminder(session, today) is None
+
+
+
+HOLD_LOCK = """
+import sys, time, wx
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from dnevnik import single_instance as si
+app = wx.App(False)
+lock = si.acquire(Path(sys.argv[2]), 0)
+print("drzi" if lock else "zauzeto", flush=True)
+time.sleep(float(sys.argv[3]))
+"""
+
+
+def test_single_instance_lock(tmp_path):
+    """1.1.8: dok drugi proces drži bravu za istu bazu, program se ne pokreće (ni posle čekanja); druga baza može;
+    kad se taj proces zatvori, brava je slobodna (i za čekanje posle ažuriranja)."""
+    import subprocess
+    import time
+    from pathlib import Path
+
+    import wx
+
+    from dnevnik import single_instance as si
+
+    src = str(Path(si.__file__).resolve().parents[1])
+    db = tmp_path / "dnevnik.sqlite3"
+    name = si.lock_name(db)
+    assert name.startswith("DnevnikBrzePoste-") and not set(name) & set("/\\ :")
+    assert si.lock_name(tmp_path / "." / "dnevnik.sqlite3") == name
+    assert si.lock_name(tmp_path / "druga.sqlite3") != name
+    app = wx.App(False) if not wx.GetApp() else None
+    holder = subprocess.Popen([sys.executable, "-c", HOLD_LOCK, src, str(db), "3"], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "drzi"
+        waits = []
+        assert si.acquire(db, 0.6, sleep=lambda s: (waits.append(s), time.sleep(s))) is None
+        assert waits and set(waits) == {si.POLL_S}
+        other = si.acquire(tmp_path / "druga.sqlite3", 0)
+        assert other is not None
+        del other
+        start = time.monotonic()
+        mine = si.acquire(db, 30)  # kao posle ažuriranja: čeka da se drugi proces zatvori
+        assert mine is not None and time.monotonic() - start < 15
+        del mine
+    finally:
+        holder.kill()
+        holder.wait()
+        if app:
+            app.Destroy()

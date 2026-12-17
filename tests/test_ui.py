@@ -1384,7 +1384,7 @@ def test_update_restart_keeps_old_when_downloaded_elsewhere(frame, tmp_path, mon
     (tmp_path / "program").mkdir()
     frame.program_path = tmp_path / "program" / "DnevnikBrzePoste-0.4.1-windows-x86.exe"
     frame._launch_new_version(tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe")  # npr. u Preuzimanja
-    assert calls == [[str(tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe")]]
+    assert calls == [[str(tmp_path / "DnevnikBrzePoste-0.5.0-windows-x86.exe"), "--posle-azuriranja"]]
 
 
 def test_download_progress_fixed_width_and_abort(app, frame):

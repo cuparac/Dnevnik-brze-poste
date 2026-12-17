@@ -37,7 +37,8 @@ def _finish_measure(path: Path, marks: dict, db) -> None:
     os._exit(0)
 
 
-def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path: Path | None = None) -> int:
+def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path: Path | None = None,
+            after_update: bool = False) -> int:
     marks: dict[str, float] = {"start": 0.0}
     import wx
 
@@ -51,6 +52,16 @@ def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path
     app = wx.App(False)
     configure_app(app)
     db_path = db_path or database_path()
+    instance = None
+    if measure is None:  # merenje dijagnostike radi nad svojom test bazom i samo se zatvara
+        from dnevnik import single_instance
+
+        # Posle ažuriranja stara verzija se još zatvara: sačekati je.
+        wait = single_instance.UPDATE_WAIT_S if (remove_old or after_update) else single_instance.NORMAL_WAIT_S
+        instance = single_instance.acquire(db_path, wait)
+        if instance is None:
+            wx.MessageBox(single_instance.ALREADY_RUNNING, APP_NAME, wx.OK | wx.ICON_INFORMATION)
+            return 0
     from dnevnik import errorlog
 
     errorlog.install(Path(db_path).parent)  # neočekivane greške → greske.log pored baze + prozor
@@ -84,6 +95,7 @@ def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path
         frame.start_update_check()  # u pozadini, posle otvaranja prozora (može se isključiti u meniju Pomoć)
     app.MainLoop()
     db.close()
+    del instance  # brava se pušta tek posle zatvaranja baze
     return 0
 
 
@@ -95,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
                         help=argparse.SUPPRESS)  # broj test pošiljaka u dijagnostici (GitHub: i 200.000)
     parser.add_argument("--obrisi-staru", metavar="EXE", type=Path, dest="remove_old",
                         help=argparse.SUPPRESS)  # stara verzija posle ažuriranja (zadaje je sam program)
+    parser.add_argument("--posle-azuriranja", action="store_true", dest="after_update",
+                        help=argparse.SUPPRESS)  # nova verzija čeka da se stara zatvori (jedno pokretanje)
     # Merenje pokretanja (koristi ga dijagnostika, samo nad svojom test bazom).
     parser.add_argument("--meri-pokretanje", metavar="FAJL", type=Path, dest="measure", help=argparse.SUPPRESS)
     parser.add_argument("--baza", metavar="FAJL", type=Path, dest="db_path", help=argparse.SUPPRESS)
@@ -105,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_diagnostics(args.dijagnostika, *([args.zapisa] if args.zapisa else []))
     if args.measure and not args.db_path:
         parser.error("--meri-pokretanje traži --baza (merenje nikad ne radi nad korisničkom bazom)")
-    return run_app(args.remove_old, args.measure, args.db_path)
+    return run_app(args.remove_old, args.measure, args.db_path, args.after_update)
 
 
 if __name__ == "__main__":

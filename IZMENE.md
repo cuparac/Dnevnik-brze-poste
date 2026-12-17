@@ -5,6 +5,11 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.1.8 — 17.12.2026.
+
+- Program se na računaru pokreće samo jednom: ako je već otvoren, drugo pokretanje to javi i ne otvara se (da dva
+  programa ne menjaju istu bazu u isto vreme). Posle ažuriranja nova verzija sačeka da se stara zatvori.
+
 ## 1.1.7 — 13.12.2026.
 
 - `Ctrl+F` (ili *Prikaz → Pretraga*) vodi pravo u polje za pretragu.
