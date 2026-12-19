@@ -5,6 +5,11 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.1 — 19.12.2026.
+
+- Korisničko uputstvo i na engleskom, sa slikama prozora na engleskom. Kada je program na engleskom, *Help → User
+  manual* (F1) otvara englesko uputstvo, a na srpskom i dalje srpsko. Spisak izmena ostaje samo na srpskom.
+
 ## 1.2.0 — 19.12.2026.
 
 - Engleski jezik: *Datoteka → Podešavanja… → Jezik / Language*. Na engleskom su prozori, meniji, poruke, PDF i Excel

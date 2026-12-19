@@ -119,11 +119,12 @@ def test_release_contains_only_programs():
     assert "packaging/pokreni-dijagnostiku.bat" in workflow  # link za tehničku proveru ostaje u opisu izdanja
 
 
-def test_manual_files_and_links():
+@pytest.mark.parametrize("name,rights", [("index.html", "Sva prava zadržana"), ("index-en.html", "All rights reserved")])
+def test_manual_files_and_links(name, rights):
     """Uputstvo: slike postoje, unutrašnji linkovi vode na postojeća poglavlja, autor i prava su navedeni."""
     import re
 
-    manual = ROOT / "src" / "dnevnik" / "resources" / "uputstvo" / "index.html"
+    manual = ROOT / "src" / "dnevnik" / "resources" / "uputstvo" / name
     text = manual.read_text(encoding="utf-8")
     images = re.findall(r'src="([^"]+)"', text)
     assert len(images) >= 5
@@ -132,8 +133,27 @@ def test_manual_files_and_links():
     ids = set(re.findall(r'id="([^"]+)"', text))
     for anchor in re.findall(r'href="#([^"]+)"', text):
         assert anchor in ids, anchor
-    assert "Milan Janković" in text and "Sva prava zadržana" in text
+    assert "Milan Janković" in text and rights in text
     assert "http://" not in text  # spoljni linkovi samo preko https
+
+
+def test_english_manual_matches_serbian():
+    """Ista poglavlja, linkovi, tabele, prečice i fajlovi kao u srpskom, a nazivi iz menija postoje u prevodu."""
+    import re
+
+    from dnevnik.lang_en import EN
+
+    folder = ROOT / "src" / "dnevnik" / "resources" / "uputstvo"
+    sr, en = ((folder / name).read_text(encoding="utf-8") for name in ("index.html", "index-en.html"))
+    assert re.findall(r'id="([^"]+)"', sr) == re.findall(r'id="([^"]+)"', en)
+    for tag in ("<section", "<h2", "<h3", "<table", "<tr", "<li", "<figure", "<nav"):
+        assert sr.count(tag) == en.count(tag), tag
+    assert set(re.findall(r'href="([^"]+)"', sr)) == set(re.findall(r'href="([^"]+)"', en))
+    assert [s for s in re.findall(r'src="([^"]+)"', en) if not s.endswith(("-en.png", "ikona.png"))] == []
+    names = {v.split("\t")[0] for v in EN.values()}
+    for path in re.findall(r'<span class="meni">([^<]*)</span>', en):
+        for part in path.split("→"):
+            assert part.strip() in names, path
 
 
 def test_manual_is_packaged():
@@ -144,10 +164,10 @@ def test_manual_is_packaged():
 def test_check_manual(monkeypatch, tmp_path):
     from dnevnik import paths
 
-    assert diagnostics.check_manual().startswith("uputstvo i ")
+    assert diagnostics.check_manual().startswith("uputstvo (srpski i engleski) i 9 slika")
     fake = tmp_path / "index.html"
     fake.write_text('<img src="slike/nema.png">', encoding="utf-8")
-    monkeypatch.setattr(paths, "manual_path", lambda: fake)
+    monkeypatch.setattr(paths, "manual_path", lambda *a: fake)
     with pytest.raises(AssertionError, match="nema.png"):
         diagnostics.check_manual()
 

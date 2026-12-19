@@ -1314,7 +1314,7 @@ EN = {
     "Prikaz":
         "View",
     "Korisničko uputstvo\tF1":
-        "User manual (in Serbian)\tF1",
+        "User manual\tF1",
     "Izmene po verzijama…":
         "Version history (in Serbian)…",
     "Proveri ažuriranja…":

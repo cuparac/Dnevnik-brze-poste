@@ -120,18 +120,24 @@ def check_https_certificates() -> str:
 
 
 def check_manual() -> str:
-    """Korisničko uputstvo (Pomoć → Korisničko uputstvo) mora biti u programu, sa slikama."""
+    """Korisničko uputstvo (Pomoć → Korisničko uputstvo) mora biti u programu, sa slikama, na oba jezika."""
     import re
 
+    from dnevnik import i18n
     from dnevnik.paths import manual_path
 
-    path = manual_path()
-    if not path.is_file():
-        raise AssertionError(f"uputstvo nije u programu: {path}")
-    images = re.findall(r'src="([^"]+)"', path.read_text(encoding="utf-8"))
-    missing = [src for src in images if not (path.parent / src).is_file()]
-    if missing:
-        raise AssertionError("nedostaju slike uputstva: " + ", ".join(missing))
+    pages = [manual_path(i18n.SERBIAN), manual_path(i18n.ENGLISH)]
+    images = set()
+    for path in pages:
+        if not path.is_file():
+            raise AssertionError(f"uputstvo nije u programu: {path}")
+        found = re.findall(r'src="([^"]+)"', path.read_text(encoding="utf-8"))
+        missing = [src for src in found if not (path.parent / src).is_file()]
+        if missing:
+            raise AssertionError("nedostaju slike uputstva: " + ", ".join(missing))
+        images.update(found)
+    if pages[0] == pages[1]:
+        raise AssertionError("englesko uputstvo nije u programu")
     # Pomoć → Izmene po verzijama: spisak izmena mora biti u programu i počinjati trenutnom verzijom.
     from dnevnik import __version__
     from dnevnik.paths import changelog_path
@@ -142,7 +148,7 @@ def check_manual() -> str:
         raise AssertionError(f"spisak izmena nije u programu: {changes}")
     if not all_changes_text(changes.read_text(encoding="utf-8")).startswith(f"Verzija {__version__}"):
         raise AssertionError(f"spisak izmena ne počinje verzijom {__version__}")
-    return f"uputstvo i {len(images)} slika, spisak izmena"
+    return f"uputstvo (srpski i engleski) i {len(images)} slika, spisak izmena"
 
 
 

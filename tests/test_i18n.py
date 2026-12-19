@@ -193,3 +193,37 @@ assert d.GetTitle() == 'Settings'
 d.Destroy()
 f.Destroy()
 """, tmp_path)
+
+
+def test_manual_in_program_language(tmp_path):
+    """F1 otvara englesko uputstvo, a svaka putanja „Menu → Item“ iz njega postoji u meniju programa."""
+    pytest.importorskip("wx")
+    _run("en", """
+import html, re, wx
+app = wx.App(False)
+from dnevnik.paths import manual_path
+from dnevnik.ui.main_window import MainFrame
+f = MainFrame(db)
+opened = []
+f.launch_manual = lambda url: opened.append(url) or True
+assert f.on_manual() and opened[0].endswith('/index-en.html')
+assert manual_path('sr').name == 'index.html'
+bar = f.GetMenuBar()
+menus = {bar.GetMenuLabelText(i): [m.GetItemLabelText() for m in bar.GetMenu(i).GetMenuItems()]
+         for i in range(bar.GetMenuCount())}
+text = manual_path().read_text(encoding='utf-8')
+paths = [html.unescape(m) for m in re.findall('<span class="meni">([^<]*→[^<]*)</span>', text)]
+assert len(paths) > 20
+for path in paths:
+    menu, item = [part.strip() for part in path.split('→')]
+    assert item in menus[menu], path
+f.Destroy()
+""", tmp_path)
+    _run("sr", "from dnevnik.paths import manual_path\nassert manual_path().name == 'index.html'\n", tmp_path)
+
+
+def test_manual_falls_back_to_serbian(tmp_path, monkeypatch):
+    from dnevnik import paths
+
+    monkeypatch.setattr(paths, "resource_dir", lambda: tmp_path)
+    assert paths.manual_path("en").name == "index.html"

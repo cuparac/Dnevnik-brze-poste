@@ -5,6 +5,7 @@ Pravi privremenu bazu sa izmišljenim test podacima (nijedan stvaran primalac), 
 ekran, pa na slici ne može biti ništa drugo sa računara.
 
 Pokretanje: PYTHONPATH=src .venv/bin/python packaging/snimci_uputstva.py
+Snimci za englesko uputstvo (`…-en.png`, program na engleskom): ... packaging/snimci_uputstva.py --en
 Samo dodatni snimci za README (`.github/slike/`): ... packaging/snimci_uputstva.py --samo-readme
 """
 
@@ -129,6 +130,12 @@ def main() -> int:
         return 1
     OUT.mkdir(parents=True, exist_ok=True)
     os.environ["DNEVNIK_DATA_DIR"] = tempfile.mkdtemp(prefix="dnevnik-snimci-")
+    from dnevnik import i18n
+
+    english = "--en" in sys.argv
+    if english:
+        i18n.set_language(i18n.ENGLISH)  # pre uvoza ostalih modula (kao u programu)
+    suffix = "-en" if english else ""
     from dnevnik.db.session import open_database
     from dnevnik.paths import database_path
     from dnevnik.ui.dialogs import ShipmentDialog
@@ -144,8 +151,9 @@ def main() -> int:
         readme_shots(app, db, data, MainFrame)
         os._exit(0)
 
-    image = wx.Image(str(ROOT / "src" / "dnevnik" / "resources" / "icon.png"))
-    image.Rescale(144, 144, wx.IMAGE_QUALITY_HIGH).SaveFile(str(OUT / "ikona.png"), wx.BITMAP_TYPE_PNG)
+    if not english:
+        image = wx.Image(str(ROOT / "src" / "dnevnik" / "resources" / "icon.png"))
+        image.Rescale(144, 144, wx.IMAGE_QUALITY_HIGH).SaveFile(str(OUT / "ikona.png"), wx.BITMAP_TYPE_PNG)
 
     frame = MainFrame(db)
     frame.Maximize(False)
@@ -153,7 +161,7 @@ def main() -> int:
     frame.Centre()
     frame.reload_choices(select_company_id=data["company"])
     frame.refresh()
-    capture(frame, "glavni-prozor.png")
+    capture(frame, f"glavni-prozor{suffix}.png")
 
     dlg = ShipmentDialog(frame, db, data["company"])
     dlg.courier.SetStringSelection("City Express")
@@ -163,24 +171,24 @@ def main() -> int:
     dlg.address.SetValue("Bulevar oslobođenja 10")
     dlg.city.SetValue("Novi Sad")
     dlg.article.ChangeValue("Majica")
-    dlg.package.SetStringSelection("Pojedinačni paket")
+    dlg.package.SetStringSelection(i18n.tr("Pojedinačni paket"))
     dlg._on_package()
     for weight in ("1,5", "4"):
         dlg.weight.SetValue(weight)
         dlg.add_package()
     dlg.cod.SetValue("2.300,00")
     dlg.tracking.SetValue("12345678")
-    capture(dlg, "nova-posiljka.png")
+    capture(dlg, f"nova-posiljka{suffix}.png")
     dlg.Destroy()
 
     import dnevnik.ui.status_check as sc
     sc.copy_to_clipboard = lambda text: True  # snimak ne dira clipboard
     dlg = StatusCheckDialog(frame, db, data["ids"][:6])
-    capture(dlg, "provera-statusa.png")
+    capture(dlg, f"provera-statusa{suffix}.png")
     dlg.Destroy()
 
     dlg = StatisticsDialog(frame, db, data["company"], None)
-    capture(dlg, "statistika.png")
+    capture(dlg, f"statistika{suffix}.png")
     dlg.Destroy()
 
     os._exit(0)

@@ -22,7 +22,7 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.0 — srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
+> **Stanje:** verzija 1.2.1 — srpski i engleski jezik (i uputstvo); provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
 > ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
 > verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
 
@@ -39,7 +39,8 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 - **Switch to English:** the program starts in Serbian. Open *Datoteka → Podešavanja… → Jezik / Language*, choose
   *English*, click *Sačuvaj* and then *Pokreni ponovo / Restart* (version 1.2.0 or later). On a Mac, *Podešavanja…*
   is in the application menu.
-- The user manual, the version history and the rest of this page are in Serbian only.
+- The user manual is in English too (*Help → User manual*, F1; version 1.2.1 or later). The version history and the rest
+  of this page are in Serbian only.
 
 ## Sadržaj
 
@@ -93,7 +94,8 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 - Automatska rezervna kopija pri svakom zatvaranju, ručna kopija i vraćanje baze iz kopije.
 - Svetli i tamni izgled; sva podešavanja na jednom mestu (*Datoteka → Podešavanja…*), uz vraćanje
   podrazumevanih.
-- Program na srpskom ili engleskom jeziku (*Datoteka → Podešavanja… → Jezik / Language*); uputstvo je na srpskom.
+- Program na srpskom ili engleskom jeziku (*Datoteka → Podešavanja… → Jezik / Language*); i korisničko
+  uputstvo je na oba jezika.
 - Ugrađeno korisničko uputstvo (<kbd>F1</kbd>); pri pokretanju program proveri da li postoji nova verzija i pita
   da li da je instalira odmah ili kasnije (provera se može isključiti).
 

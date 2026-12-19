@@ -45,6 +45,13 @@ def changelog_path() -> Path:
     return bundled if bundled.is_file() else resource_dir().parent.parent / "IZMENE.md"
 
 
-def manual_path() -> Path:
-    """Korisničko uputstvo (HTML sa slikama), isporučuje se uz program."""
-    return resource_dir() / "resources" / "uputstvo" / "index.html"
+def manual_path(language: str | None = None) -> Path:
+    """Korisničko uputstvo (HTML sa slikama), isporučuje se uz program — na jeziku programa ili na zadatom jeziku.
+    Ako engleskog nema, vraća srpsko."""
+    from dnevnik import i18n
+
+    folder = resource_dir() / "resources" / "uputstvo"
+    english = folder / "index-en.html"
+    if (language or i18n.language()) == i18n.ENGLISH and english.is_file():
+        return english
+    return folder / "index.html"

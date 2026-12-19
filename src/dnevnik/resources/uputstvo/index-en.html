@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dnevnik brze pošte — user manual</title>
+<style>
+  :root {
+    --plava: #1f3a5f; --plava-svetla: #e8eef6; --tekst: #1d2733; --siva: #5b6675; --linija: #d9e0e8;
+    --napomena: #fff7e0; --napomena-ivica: #e0b84a; --savet: #e9f6ec; --savet-ivica: #4a9c5d;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+         font-size: 16px; line-height: 1.6; color: var(--tekst); background: #f5f7fa; }
+  header { background: var(--plava); color: #fff; padding: 28px 24px; }
+  header .unutra { max-width: 1000px; margin: 0 auto; display: flex; align-items: center; gap: 20px; }
+  header img { width: 72px; height: 72px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  header h1 { margin: 0; font-size: 30px; }
+  header p { margin: 4px 0 0; opacity: .85; }
+  .okvir { max-width: 1000px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 250px 1fr; gap: 28px; }
+  nav { position: sticky; top: 16px; align-self: start; background: #fff; border: 1px solid var(--linija);
+        border-radius: 10px; padding: 14px 16px; font-size: 14px; max-height: calc(100vh - 32px); overflow: auto; }
+  nav strong { display: block; margin-bottom: 6px; color: var(--plava); }
+  nav ol { margin: 0; padding-left: 20px; }
+  nav li { margin: 3px 0; }
+  nav a { color: var(--tekst); text-decoration: none; }
+  nav a:hover { color: var(--plava); text-decoration: underline; }
+  main { min-width: 0; }
+  section { background: #fff; border: 1px solid var(--linija); border-radius: 10px; padding: 8px 28px 20px;
+            margin-bottom: 22px; }
+  h2 { color: var(--plava); border-bottom: 2px solid var(--plava-svetla); padding-bottom: 6px; margin-top: 22px; }
+  h3 { margin-bottom: 6px; }
+  a { color: #1d5fa8; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 15px; }
+  th, td { border: 1px solid var(--linija); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--plava-svetla); }
+  kbd { background: #f0f2f5; border: 1px solid #c4ccd6; border-bottom-width: 2px; border-radius: 4px;
+        padding: 1px 6px; font-family: inherit; font-size: 14px; white-space: nowrap; }
+  .meni { font-weight: 600; color: var(--plava); white-space: nowrap; }
+  .napomena, .savet { border-left: 4px solid; border-radius: 6px; padding: 10px 14px; margin: 14px 0; }
+  .napomena { background: var(--napomena); border-color: var(--napomena-ivica); }
+  .savet { background: var(--savet); border-color: var(--savet-ivica); }
+  figure { margin: 16px 0; }
+  figure img { max-width: 100%; border: 1px solid var(--linija); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  figcaption { color: var(--siva); font-size: 14px; margin-top: 4px; }
+  footer { text-align: center; color: var(--siva); font-size: 14px; padding: 10px 24px 30px; }
+  @media (max-width: 800px) { .okvir { grid-template-columns: 1fr; } nav { position: static; max-height: none; } }
+  @media print { nav { display: none; } .okvir { display: block; } body { background: #fff; }
+                 section { border: none; page-break-inside: avoid; } header { background: #fff; color: var(--plava); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="unutra">
+    <img src="slike/ikona.png" alt="Program icon">
+    <div>
+      <h1>Dnevnik brze pošte</h1>
+      <p>User manual — a journal of courier shipments for one or more companies</p>
+    </div>
+  </div>
+</header>
+
+<div class="okvir">
+<nav>
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#pocetak">Installation and first start</a></li>
+    <li><a href="#prozor">Main window</a></li>
+    <li><a href="#firme">Companies</a></li>
+    <li><a href="#kuriri">Couriers</a></li>
+    <li><a href="#unos">Entering a shipment</a></li>
+    <li><a href="#primaoci">Recipients</a></li>
+    <li><a href="#statusi">Statuses and history</a></li>
+    <li><a href="#pracenje">Tracking with the courier</a></li>
+    <li><a href="#pretraga">Search, filters, views</a></li>
+    <li><a href="#tabela">Working with the table</a></li>
+    <li><a href="#finansije">Invoices and COD payouts</a></li>
+    <li><a href="#statistika">Statistics</a></li>
+    <li><a href="#izvestaji">Reports (PDF and Excel)</a></li>
+    <li><a href="#uvoz">Import from Excel</a></li>
+    <li><a href="#brisanje">Deleting and restoring</a></li>
+    <li><a href="#kopije">Backups</a></li>
+    <li><a href="#azuriranja">Updates</a></li>
+    <li><a href="#izgled">Settings; light and dark appearance</a></li>
+    <li><a href="#precice">Keyboard shortcuts</a></li>
+    <li><a href="#pitanja">Frequently asked questions</a></li>
+  </ol>
+</nav>
+
+<main>
+<section id="pocetak">
+  <h2>1. Installation and first start</h2>
+  <p>Download the file for your computer from the releases page
+     (<a href="https://github.com/cuparac/Dnevnik-brze-poste/releases">github.com/cuparac/Dnevnik-brze-poste/releases</a>).
+     On Windows you choose either the <strong>installer</strong> (recommended: the program starts faster) or the
+     <strong>portable</strong> program (a single file, no installation).</p>
+  <table>
+    <tr><th>Computer</th><th>Installer</th><th>Portable</th></tr>
+    <tr><td>Windows 32-bit (also works on 64-bit)</td><td><code>…-windows-x86-setup.exe</code></td><td><code>…-windows-x86.exe</code></td></tr>
+    <tr><td>Windows 64-bit</td><td><code>…-windows-x64-setup.exe</code></td><td><code>…-windows-x64.exe</code></td></tr>
+    <tr><td>Windows on an ARM processor (e.g. Snapdragon)</td><td><code>…-windows-arm64-setup.exe</code></td><td><code>…-windows-arm64.exe</code></td></tr>
+    <tr><td>Mac with an Apple processor (M1 and later)</td><td>—</td><td><code>…-macos-arm64.zip</code></td></tr>
+    <tr><td>Mac with an Intel processor</td><td>—</td><td><code>…-macos-x64.zip</code></td></tr>
+  </table>
+  <h3>Installing on Windows</h3>
+  <ul>
+    <li>Double-click <code>…-setup.exe</code>. The installer does not need administrator rights: the program is installed
+        for your user account (<code>%LOCALAPPDATA%\Programs\Dnevnik brze poste</code>). In the first step you can also
+        choose to install it for all users of the computer (Windows then asks for administrator permission).</li>
+    <li>A shortcut is created in the Start menu and, if you leave the box ticked, on the desktop. At the end you can
+        start the program right away.</li>
+    <li><strong>Uninstalling:</strong> <em>Settings → Apps → Dnevnik brze pošte → Uninstall</em> in Windows. The
+        database and backups are <strong>not deleted</strong> (they stay in <code>%APPDATA%\DnevnikBrzePoste</code>), so
+        all your data is there again if you reinstall the program.</li>
+    <li>If the program is open when you start the installer or uninstaller, a message asks you to close it: close the
+        program in the usual way (your data is saved and a backup is made), then click <em>OK</em>. <em>Cancel</em>
+        stops without changing anything.</li>
+    <li>The installed and the portable program use the same database. If you have been using the portable
+        <code>.exe</code>, you can delete it after installing — your data stays.</li>
+  </ul>
+  <p>Save the <strong>portable</strong> program to a folder (e.g. Documents) and double-click it to start.</p>
+  <div class="napomena"><strong>Warning at the first start.</strong> The program is not digitally signed, so Windows may
+    show the message “Windows protected your PC”: click <em>More info</em>, then <em>Run anyway</em>. On a Mac, unpack
+    the zip and open the program for the first time with a right-click → <em>Open</em>; if a newer version of macOS
+    still does not allow it, open <em>System Settings → Privacy &amp; Security</em> and click <em>Open Anyway</em>.</div>
+  <p>At the first start the program creates its database. The portable program on Windows unpacks itself every time it
+     starts, so starting can take a few seconds; the installed program is already unpacked in its folder and starts
+     faster.</p>
+  <p><strong>Language:</strong> the program starts in Serbian. To switch to English, open <em>Datoteka →
+     Podešavanja…</em> (<kbd>Ctrl</kbd>+<kbd>,</kbd>; on a Mac in the program's menu), choose <em>English</em> under <em>Jezik / Language</em>, click
+     <em>Sačuvaj</em> and then <em>Pokreni ponovo / Restart</em>.</p>
+  <h3 id="podaci">Where your data is</h3>
+  <ul>
+    <li><strong>Windows:</strong> <code>%APPDATA%\DnevnikBrzePoste\dnevnik.sqlite3</code>
+        (usually <code>C:\Users\<em>user</em>\AppData\Roaming\DnevnikBrzePoste</code>)</li>
+    <li><strong>Mac:</strong> <code>~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3</code></li>
+  </ul>
+  <p>The exact path of the database is shown in the bottom right corner of the main window and in
+     <span class="meni">Help → About…</span>. Your data is not sent anywhere — everything stays on your computer.</p>
+  <h3>First steps</h3>
+  <ol>
+    <li>Add your company: <span class="meni">Lists → Companies…</span> → <em>New company…</em> (chapter 3).</li>
+    <li>Check the couriers: <span class="meni">Lists → Couriers…</span> — City Express, BEX, Post Express, D Express,
+        AKS, X Express, GLS, M-ONE, DHL Express, Speedy Express, Pakster and “Ostalo” (“Other”) are already there
+        (chapter 4).</li>
+    <li>Enter the first shipment: the <em>New shipment</em> button or <kbd>Ctrl</kbd>+<kbd>N</kbd> (chapter 5).</li>
+  </ol>
+  <div class="savet"><strong>Serbian terms:</strong> <strong>PIB</strong> is the Serbian tax identification number
+    (9 digits) and the <strong>registration number</strong> (<em>matični broj</em>) has 8 digits. <strong>COD</strong>
+    (cash on delivery, <em>otkup</em>) is the amount the courier collects from the recipient and later pays out to you.
+    Amounts are in dinars (RSD).</div>
+</section>
+
+<section id="prozor">
+  <h2>2. Main window</h2>
+  <figure><img src="slike/glavni-prozor-en.png" alt="Main window">
+    <figcaption>The main window with test data.</figcaption></figure>
+  <ul>
+    <li><strong>Menu</strong> (File, Shipments, Finance, Lists, View, Reports, Help) — all the program's actions.</li>
+    <li><strong>Buttons</strong> for the most common actions: New shipment, Edit, Copy shipment, Delete, Change status…,
+        History, Invoice…, COD payout…. Less common actions are in the menu:
+        <span class="meni">Reports → Statistics…</span>, <span class="meni">Reports → PDF report…</span>,
+        <span class="meni">Reports → Excel export…</span> and
+        <span class="meni">File → Backups and database restore…</span>.</li>
+    <li><strong>Filters</strong>: company, year, view, search, courier, statuses, who pays, COD, dates (chapter 9).</li>
+    <li><strong>Shipment table</strong> — one shipment per row.</li>
+    <li><strong>Status bar</strong> at the bottom: the number of shipments shown; the total postage paid by the sender
+        and how much of it is not invoiced; the total COD and how much is not paid out; the <strong>total weight</strong>
+        (the program adds up the package weights; if some shipments have no weight, it says how many do, e.g. “10 of 30
+        shipments”); the path of the database. The totals cover the shipments currently shown (after filtering).</li>
+  </ul>
+  <p>On a smaller screen the buttons and filters move to the next row, and the window opens over the whole screen.</p>
+</section>
+
+<section id="firme">
+  <h2>3. Companies</h2>
+  <p>The program keeps shipments for one or more sender companies. <span class="meni">Lists → Companies…</span> opens
+     the list of companies: <em>New company…</em>, <em>Edit…</em> (or double-click) and <em>Archive</em>.</p>
+  <p>Company details: name (required), PIB, registration number, address, city, phone, e-mail, note.</p>
+  <p>An <strong>archived company</strong> is no longer offered for new shipments, but its existing shipments stay in the
+     records and can be seen in the filter (marked “archived”). The <em>Restore from archive</em> button makes it active
+     again.</p>
+  <p>The <strong>active company</strong> is chosen in the <em>Company</em> field of the main window; “All companies”
+     shows the shipments of every company. The program remembers the last company you chose and offers it when you enter
+     a new shipment.</p>
+</section>
+
+<section id="kuriri">
+  <h2>4. Couriers</h2>
+  <p><span class="meni">Lists → Couriers…</span> shows the couriers and their tracking number rules. For each courier
+     you can set:</p>
+  <table>
+    <tr><th>Field</th><th>Meaning</th></tr>
+    <tr><td>Number prefixes</td><td>The beginning that the number always has (e.g. City Express <code>688001</code>,
+        <code>688002</code>, <code>688005</code>; Post Express <code>PE</code>). When entering a shipment you choose the
+        prefix from a list and type only the rest.</td></tr>
+    <tr><td>Number format</td><td>How the number is displayed (e.g. City Express <code>688 001/12345678</code>).</td></tr>
+    <tr><td>Minimum / Maximum length, Digits only</td><td>Checks on the number when no format is set.</td></tr>
+    <tr><td>Sample number</td><td>Shown as a hint in the empty number field.</td></tr>
+    <tr><td>Tracking page</td><td>The courier's official tracking page (chapter 8).</td></tr>
+    <tr><td>Active</td><td>An inactive courier is not offered for new shipments.</td></tr>
+  </table>
+  <p>D Express, AKS, X Express, GLS, M-ONE, DHL Express, Speedy Express and Pakster have no published number rule, so the
+     program does not check it — enter the number as the courier gave it to you (for X Express and Pakster the hint shows
+     the sample from their page: <code>26-0001234567</code> and <code>KS-A7F93KD1</code>). DHL Express is mainly for
+     shipments abroad. Switch off any courier you do not use (<em>Active</em>) and it will not be offered.</p>
+  <p>If you had already added X Express, GLS, M-ONE, DHL Express, Speedy Express or Pakster yourself (even under a
+     similar name, e.g. “Xexpress” or “GLS Srbija”), the program does not add it again when it is updated — yours stays
+     as it is.</p>
+  <h3 id="cenovnik">Courier price list</h3>
+  <p><span class="meni">Lists → Courier price list…</span> shows the prices of the selected courier. You can add entries
+     <strong>in the program</strong>, or prepare the whole price list in Excel and import it.</p>
+  <p><strong>In the program:</strong> <em>Add entry…</em> — choose <em>Package by weight</em> (enter <em>Weight up to (kg)</em>
+     and the price, e.g. up to 2 kg — 400) or <em>Special entry</em> (a name and a price, e.g. Pallet — 3.000). For the
+     name the program offers the basic types (Document / envelope, Bulky shipment, Pallet, Car tyre, Other), but you can
+     type any other name. <em>Edit entry…</em> (or double-click) and <em>Delete entry</em> work with the selected entry.
+     The same weight limit or the same name cannot be entered twice.</p>
+  <p><strong>From Excel:</strong></p>
+  <ol>
+    <li><em>Save Excel template…</em> — a template with the columns <em>Courier, Type, Name, Weight up to (kg), Price
+        (RSD)</em> (if the courier already has prices, they are in the template and you only need to correct them). The
+        “Instructions” sheet explains the columns.</li>
+    <li>Fill in one row per price:
+      <ul>
+        <li><strong>Package</strong> — a single package, priced by weight: e.g. “up to 1 kg — 350”, “up to 5 kg — 500”. A
+            2,5 kg package gets the price of the first row it fits in (“up to 5 kg”).</li>
+        <li><strong>Special</strong> — an entry with a fixed price, whatever the weight (e.g. <em>Car tyre</em> — 900).
+            The name is chosen when entering a shipment.</li>
+      </ul></li>
+    <li><em>Import price list…</em> — the program checks every row and shows how many prices each courier has. If a row
+        is not correct, nothing is changed and the program names the row and the error. The import replaces the whole
+        price list of the couriers in the file; the other couriers keep theirs.</li>
+  </ol>
+  <p><em>Delete courier price list</em> deletes the prices of the selected courier; shipments already entered stay as
+     they are.</p>
+</section>
+
+<section id="unos">
+  <h2>5. Entering a shipment</h2>
+  <figure><img src="slike/nova-posiljka-en.png" alt="New shipment window">
+    <figcaption>The “New shipment” window: single packages, total weight and postage from the price list.</figcaption></figure>
+  <p>The <em>New shipment</em> button, the menu <span class="meni">Shipments → New shipment</span> or
+     <kbd>Ctrl</kbd>+<kbd>N</kbd>. Fields marked with an asterisk (*) are required.</p>
+  <ul>
+    <li><strong>Sender company and courier.</strong> The company is the one selected in the main window, and the courier
+        is the one you chose for the last shipment you entered (the first time, the first on the list).</li>
+    <li><strong>Ship date</strong> is the date when the courier picked up the shipment, so it is empty for a new one (the
+        program remembers the entry date itself — the “Created” column). When you tick <em>Picked up</em>, today's date is
+        filled in; if you forgot to tick it in time, correct the date by hand. Type the date as day, month and year,
+        digits only — the dots are added automatically (<code>05122026</code> → <code>05.12.2026.</code>, 5 December);
+        the <em>Calendar…</em> button opens a calendar.</li>
+    <li><strong>Recipient.</strong> As you type a name, phone or PIB, the program suggests earlier recipients; choosing
+        one fills in the phone, address and city. If the recipient has several addresses from earlier shipments, you
+        choose one in the <em>Address</em> field. A new recipient is added to the recipient database automatically when
+        the shipment is saved.</li>
+    <li><strong>City.</strong> As you type a postal code or the name of a place (at least 2 characters, accents are not
+        needed), the program suggests places: “160” or “lesk” → “16000 Leskovac”. Choose a suggestion with the arrow keys
+        and press <kbd>Enter</kbd> (or click it). Places you have already entered come first, followed by postal codes from
+        the Pošta Srbije list of post offices. That list contains the codes of post offices, so for some cities the
+        general code is missing (e.g. for Novi Sad there are 21101, 21102…, but not 21000) — once you have typed it
+        yourself, the program suggests it afterwards. The recipient window works the same way.</li>
+    <li><strong>Article.</strong> Type a <strong>code</strong> or a name — the program suggests articles from the
+        <a href="#artikli">list of articles</a> (“1001 — Guma 205/55 R16 (9,5 kg)”). An exact code and <kbd>Enter</kbd>
+        fill in the article name at once. If the article has a weight, a package of that weight is added for a single
+        package (with the postage from the price list). You can still type any text in the field.</li>
+    <li><strong>Recipient type</strong> (individual or legal entity), phone, address, city. For a legal entity the
+        <strong>PIB</strong> field appears (9 digits); the PIB is saved with the recipient and filled in automatically the
+        next time you choose that recipient from the suggestions.</li>
+    <li><strong>Shipment type</strong> — <em>Single package</em>, the special entries from the courier's
+        <a href="#cenovnik">price list</a> and the basic types: <em>Document / envelope, Bulky shipment, Pallet, Car tyre,
+        Other</em> — even when the courier has no price list. If the price list has a price for the chosen type, the
+        program fills in the postage; if not, “not in the price list — enter manually” is shown next to the postage.
+        <ul>
+          <li><strong>Packages:</strong> for a single package enter the weight in kg (e.g. <code>2,5</code>) and press
+              <em>Add package</em> or <kbd>Enter</kbd>; add every package of the shipment this way. The <strong>total
+              weight</strong> (the sum of the package weights) is shown below the list, and the postage is the sum of the
+              prices of all packages in the price list. <em>Remove</em> deletes the selected package. <kbd>Enter</kbd> in
+              the empty field moves to the next field. A weight typed in the field but not added to the list also counts
+              as a package.</li>
+        </ul>
+        <em>Not specified</em> means a shipment without a type; you enter the postage yourself.
+        <strong>Manual postage:</strong> you can always enter or correct the postage yourself. It applies only to that
+        shipment — the price list does not change — and from then on the program does not change it (not even when you add
+        a package); “manual; from the price list: …” is shown next to the field, and the <em>Reset</em> button fills in the
+        price from the price list. If you delete the postage, the program calculates it again. When you open an existing
+        shipment with <em>Edit</em>, the saved postage stays as it was even if the price list has changed in the meantime.
+        The type and weight are shown in the <em>Edit</em> window (double-click the shipment) and in the Excel export (the
+        columns <em>Shipment type</em> and <em>Weight (kg)</em>), but not in the table.</li>
+    <li><strong>Postage paid by</strong> the sender or the recipient. When the sender pays, the postage amount is
+        required; when the recipient pays, it is entered only if it is known.</li>
+    <li><strong>COD</strong> — the amount the courier collects from the recipient (empty or 0 = no COD). Amounts are typed
+        with a comma for decimals (e.g. <code>1.250,50</code> is one thousand two hundred and fifty dinars and 50
+        paras).</li>
+    <li><strong>Tracking number.</strong> For couriers with set prefixes (e.g. City Express) you choose the prefix on the
+        left and type the rest; the empty field shows how many digits are expected and a sample.</li>
+    <li><strong>Note</strong> and <strong>status</strong> (picked up, delivery) — can be set right away.</li>
+  </ul>
+  <div class="savet"><strong>Fast entry:</strong> <kbd>Enter</kbd> moves to the next field, and in the last field it saves
+    the shipment. <kbd>Esc</kbd> closes the window (if there is unsaved data, the program asks first).</div>
+  <h3>Editing and copying</h3>
+  <ul>
+    <li><strong>Editing:</strong> select a shipment and click <em>Edit</em>, press <kbd>Enter</kbd> or double-click the
+        row.</li>
+    <li><strong>Copying</strong> (<em>Copy shipment</em>, <kbd>Ctrl</kbd>+<kbd>D</kbd>): a new shipment with the data of
+        the selected one — handy when you send to the same recipient or with the same data again. The copy has no ship date
+        and no tracking number.</li>
+  </ul>
+  <h3 id="artikli">List of articles</h3>
+  <p><span class="meni">Lists → Articles…</span> — articles with a code, name and weight (the weight is optional), with a
+     search by code and name: <em>New article…</em>, editing (double-click), <em>Delete</em> and
+     <em>Import from file…</em> (<a href="#uvoz-sifarnika">importing articles</a>). Deleting an article does not change
+     shipments already entered.</p>
+</section>
+
+<section id="primaoci">
+  <h2>6. Recipients</h2>
+  <p><span class="meni">Lists → Recipients…</span> — the recipient database with a search (name, phone, PIB):
+     <em>New recipient…</em>, editing (double-click) and <em>Recipient's shipments…</em> (all earlier shipments of that
+     recipient, from all companies and years).</p>
+  <p>Details: full name or company name, type, PIB, registration number, phone, second phone, address, city, note.</p>
+  <p>The PIB field is shown only for a legal entity.</p>
+  <p>When you enter a shipment without choosing from the suggestions, the program looks for a recipient with the same name
+     <em>and</em> the same phone (for a legal entity, also with the same name and PIB); if there is none, it creates a new
+     one. The same name with a different phone stays a separate recipient.</p>
+  <p><span class="meni">Reports → Export recipients to Excel…</span> saves the list of all recipients to an Excel file, and
+     <em>Import from file…</em> in the recipients window (or
+     <span class="meni">File → Import recipients (partners)…</span>) imports recipients from an Excel or CSV file
+     (<a href="#uvoz-sifarnika">chapter 14</a>).</p>
+</section>
+
+<section id="statusi">
+  <h2>7. Statuses and history</h2>
+  <table>
+    <tr><th>Status</th><th>Values</th></tr>
+    <tr><td>Pickup</td><td>Waiting for courier · Picked up</td></tr>
+    <tr><td>Delivery</td><td>In transit · Delivered · Returned · Delivery problem</td></tr>
+    <tr><td>Invoicing</td><td>Not invoiced · Partly invoiced · Invoiced (calculated automatically, chapter 11)</td></tr>
+    <tr><td>COD payout</td><td>Not paid out · Partly paid out · Paid out (calculated automatically, chapter 11)</td></tr>
+  </table>
+  <ul>
+    <li><strong>The tick in the “Picked up” column:</strong> one click marks that the courier has picked up the shipment.
+        The tick cannot be removed with a click (so that it does not happen by accident) — if it is a mistake, correct it
+        in the shipment window (<em>Edit</em>) or with <span class="meni">Shipments → Waiting for courier</span>.</li>
+    <li><span class="meni">Shipments → Picked up</span> / <span class="meni">Waiting for courier</span> — for all selected
+        shipments.</li>
+    <li>When a shipment is marked as <em>Picked up</em> (with the tick, from the menu, with <em>Change status…</em> or in
+        the courier status check), the ship date becomes today's date; going back to <em>Waiting for courier</em> clears
+        the ship date. You can always correct the date in the shipment window.</li>
+    <li><em>Change status…</em> — pickup and/or delivery for one or more selected shipments (“— do not change —” leaves
+        the existing value).</li>
+    <li><em>History</em> (<span class="meni">Shipments → Shipment history</span>) — all status changes with the date, time
+        and source (manual, Excel import, courier status check, invoice, COD payout, shipment edit), financial changes, and
+        the invoices and payouts the shipment is on. The description of a financial change stays in the language the
+        program was using at the time.</li>
+  </ul>
+</section>
+
+<section id="pracenje">
+  <h2>8. Tracking and checking the status with the courier</h2>
+  <p>The program does not read the couriers' pages and does not use any tracking service. It opens the
+     <strong>courier's official page</strong> and copies the tracking number, and you enter the status you see.</p>
+  <ul>
+    <li><span class="meni">Shipments → Copy tracking number</span> (<kbd>Ctrl</kbd>+<kbd>C</kbd> in the table) — copies the
+        number (or numbers) of the selected shipments.</li>
+    <li><span class="meni">Shipments → Open tracking page</span> — copies the number of the selected shipment and opens the
+        courier's page in the browser; paste it there (<kbd>Ctrl</kbd>+<kbd>V</kbd>).</li>
+  </ul>
+  <div class="napomena">City Express: on the courier's page you choose the beginning of the number (688001, 688002 or
+    688005) from a drop-down menu, so for tracking the program copies only the rest of the number (e.g. for
+    <code>688 001/12345678</code> it copies <code>12345678</code>) and the message says which prefix to choose.
+    <em>Copy tracking number</em> in the <em>Shipments</em> menu still copies the whole number.</div>
+  <h3>Checking several shipments in a row</h3>
+  <figure><img src="slike/provera-statusa-en.png" alt="Courier status check window">
+    <figcaption>The “Courier status check” window.</figcaption></figure>
+  <ol>
+    <li>Select the shipments (e.g. choose the view “Not delivered”, then select rows with the mouse and <kbd>Shift</kbd> or
+        <kbd>Ctrl</kbd>).</li>
+    <li><span class="meni">Shipments → Courier status check…</span> (or right-click in the table).</li>
+    <li>The number of the selected shipment is already copied: click <em>Open tracking page</em> and paste the number on
+        the page.</li>
+    <li>Mark what the page says (picked up, delivery) and click <em>Save and next</em>; or <em>Next without change</em>.
+        The number of the next shipment is copied automatically. For the last shipment on the list the buttons are
+        <em>Save and close</em> and <em>Close without change</em> — after them the window closes by itself.</li>
+    <li>You do not have to open the courier's page again: leave it open in the browser and for each next shipment click
+        <em>Copy number</em> (if something else has been copied in the meantime), then paste the number on the page.</li>
+  </ol>
+  <p>Every change is written to the history with the source “Courier status check”. After the window closes, the bar at the
+     bottom of the main window says how many shipments were changed (e.g. “Status check: 4 of 10 shipments changed.”).</p>
+  <div class="napomena">If the message “The clipboard is busy” appears, another program is using the clipboard at that
+    moment — type the number in by hand or try again.</div>
+</section>
+
+<section id="pretraga">
+  <h2>9. Search, filters and views</h2>
+  <ul>
+    <li><strong>Search</strong> (<kbd>Ctrl</kbd>+<kbd>F</kbd> or <span class="meni">View → Search</span> goes straight to
+        the field) looks in the recipient, phone, address, city, article, note and tracking number. A number is found
+        regardless of spaces and slashes (<code>688001/123…</code> = <code>688 001 123…</code>), and a phone regardless of
+        spaces and dashes. Upper and lower case and accents make no difference: “sabac” finds “Šabac”, “cacak” finds
+        “Čačak”, and both “djordje” and “dorde” find “Đorđe”.</li>
+    <li><strong>Company</strong> and <strong>Year</strong>, <strong>From / To</strong> date (by ship date; a shipment the
+        courier has not picked up yet is counted by its entry date — the same goes for the monthly statistics) — type the
+        digits or click the calendar icon next to the field (an invalid date is coloured red and is not applied until it is
+        corrected).</li>
+    <li><strong>Courier, Pickup, Delivery, Paid by, COD, Invoicing, COD payout.</strong> Under Invoicing, “Not or partly
+        invoiced” shows both kinds at once, while “Not invoiced” shows only those that are not on any invoice; the same goes
+        for “Not or partly paid out” under COD payout.</li>
+    <li><strong>View</strong> — ready-made choices: All shipments, Waiting for pickup, In transit, Not delivered, Not
+        invoiced, COD not paid out. When you change the status filters yourself, the view becomes “Custom view”.</li>
+    <li><em>Clear filters</em> resets all filters except the selected company.</li>
+  </ul>
+</section>
+
+<section id="tabela">
+  <h2>10. Working with the table</h2>
+  <ul>
+    <li><strong>Window size:</strong> the program remembers the size and position of the main window and whether it was
+        maximized, so next time (also after an update) it opens the same way.</li>
+    <li><strong>Sorting:</strong> click a column heading — ascending, click again for descending.</li>
+    <li><strong>Column order:</strong> drag a column heading to another place. The program remembers the order (also for
+        reports).</li>
+    <li><strong>Column widths:</strong> drag the edge between column headings. The program remembers the width of every
+        column (including hidden ones and the “All” checkbox column). Right-click the headings → “Default column widths”
+        restores the original widths.</li>
+    <li><strong>Visible columns:</strong> right-click the column headings — switch columns on or off; “Default column order”
+        restores the original layout.</li>
+    <li><strong>Right-click a shipment</strong> to open a menu with the actions for the selected shipments.</li>
+    <li><strong>Several shipments</strong> are selected with the mouse and <kbd>Shift</kbd> (a range) or <kbd>Ctrl</kbd>
+        (one by one).</li>
+    <li><strong>Selection checkboxes</strong> (<span class="meni">View → Selection checkboxes</span>, off by default; the
+        program remembers your choice): a column with checkboxes appears before the row number.
+        <ul>
+          <li>Clicking a checkbox selects or clears only that row — the others stay selected, without <kbd>Ctrl</kbd>.</li>
+          <li>When at least two shipments are ticked, an ordinary click on a row (outside the checkbox) does not clear them —
+              it only moves the cursor. Use the checkboxes, the <em>All</em> heading or a click with
+              <kbd>Ctrl</kbd>/<kbd>Shift</kbd> to change the selection. The same goes for the arrow keys,
+              <kbd>PgUp</kbd>/<kbd>PgDn</kbd> and <kbd>Home</kbd>/<kbd>End</kbd>: they move the cursor, and the ticked
+              shipments stay ticked.</li>
+          <li><kbd>Space</kbd> ticks the row the cursor is on.</li>
+          <li>Clicking the <em>All</em> column heading selects all shipments in the view; clicking again clears them all.</li>
+          <li>Ticked shipments are the same as selected ones: all actions (status, invoicing, deleting, status check…) apply
+              to them. Selecting with the mouse and <kbd>Shift</kbd>/<kbd>Ctrl</kbd> still works.</li>
+        </ul>
+    </li>
+    <li><strong>Show in pages</strong> (<span class="meni">View → Show in pages</span>, off by default; the program
+        remembers your choice). Without this option all shipments are in one table that you scroll through. With it, a page
+        holds as many shipments as fit in the table, and below the table are the buttons <em>« First</em>,
+        <em>‹ Previous</em>, <em>Next ›</em> and <em>Last »</em> and a label such as “Page 2 of 8 · shipments 8–14 of 50”.
+        <ul>
+          <li>When you resize the window, the number of shipments on a page changes too.</li>
+          <li>The row number continues from page to page.</li>
+          <li>The selection (and checkboxes) applies to the page shown; <em>All</em> selects the shipments on that page.</li>
+          <li>After entering or editing, the page with that shipment is shown.</li>
+          <li>The totals in the status bar, the statistics and the reports (PDF, Excel) cover all shipments in the view, not
+              just the page.</li>
+        </ul>
+    </li>
+  </ul>
+</section>
+
+<section id="finansije">
+  <h2>11. Courier invoices and COD payouts</h2>
+  <h3>Courier invoice for postage</h3>
+  <ol>
+    <li>Select shipments of the same company and the same courier (e.g. the view “Not invoiced”).</li>
+    <li><em>Invoice…</em> (<span class="meni">Finance → Invoice selected shipments…</span>).</li>
+    <li>Enter the invoice number and date. The amount of each entry is the remaining postage that is not invoiced; a lower
+        amount means partly invoiced.</li>
+  </ol>
+  <p>Only shipments whose postage is paid by the sender, and which have a postage amount, can be on an invoice.</p>
+  <h3>COD payout</h3>
+  <p>The same, with the <em>COD payout…</em> button: enter the payout date and (optionally) the statement or order number.
+     The amount is the part of the COD paid out with that payment; a lower amount means a partial payout. Only shipments with
+     COD can be included.</p>
+  <h3>Lists</h3>
+  <p><span class="meni">Finance → Invoices…</span> and <span class="meni">Finance → COD payouts…</span> show the documents of
+     the selected company and year: <em>Edit…</em>, <em>Delete…</em> (the shipments become not invoiced or not paid out again)
+     and <em>PDF for printing…</em>.</p>
+  <p>The “Invoicing” and “COD payout” statuses are calculated from the documents. A shipment that is on an invoice or payout
+     cannot be deleted until it is removed from the document.</p>
+</section>
+
+<section id="statistika">
+  <h2>12. Statistics</h2>
+  <figure><img src="slike/statistika-en.png" alt="Statistics window">
+    <figcaption>The “Statistics” window.</figcaption></figure>
+  <p><span class="meni">Reports → Statistics…</span>. Choose the company and year at the top. Totals: total shipments,
+     delivered, not delivered, waiting for pickup, postage (paid by sender), postage not invoiced, total COD, COD paid out and
+     COD not paid out.</p>
+  <p><em>Show by</em>: courier, company, year, month, delivery status, pickup status, invoicing status or COD payout
+     status.</p>
+  <p><strong>Clicking a total</strong> or <strong>double-clicking a row</strong> (or <em>Show shipments</em>) closes the
+     statistics and shows exactly those shipments in the main table.</p>
+</section>
+
+<section id="izvestaji">
+  <h2>13. Reports (PDF and Excel)</h2>
+  <p><span class="meni">Reports → PDF report…</span> and <span class="meni">Reports → Excel export…</span> make a report of
+     the shipments currently shown in the table (after filtering), with a summary at the end. Before saving you choose the
+     columns (by default the ones visible in the table, in the same order; the buttons <em>All</em> and <em>None</em>); the
+     row number is always first. The columns <em>Shipment type</em> and <em>Weight (kg)</em> are not in the table but are
+     offered here (they are on in the Excel export; tick them for the PDF if you want them).</p>
+  <ul>
+    <li><strong>Summary</strong>: number of shipments, <strong>total weight</strong> (the program adds up the shipment
+        weights; if some have none, it says for how many shipments the weight is entered), postage and COD.</li>
+    <li><strong>PDF</strong> picks the font size and column widths to suit the text: words are not broken, amounts and dates
+        are on one line, and longer text (address, note) wraps to the next line. The fewer columns you choose, the larger the
+        text.</li>
+    <li><strong>Excel</strong>: column widths follow the content; dates, amounts and weights are numbers, so you can add them
+        up and filter them in Excel.</li>
+  </ul>
+  <p>When the report is saved, the program asks whether you want to open it (<em>Yes</em> opens it in your PDF program or in
+     Excel). The same question appears after exporting recipients, saving an import template and making an invoice PDF.</p>
+  <p>Reports are made in the language the program is using. An invoice or COD payout can be printed as a PDF from the list of
+     documents (chapter 11).</p>
+</section>
+
+<section id="uvoz">
+  <h2>14. Importing shipments from Excel</h2>
+  <ol>
+    <li><span class="meni">Reports → Shipment import template…</span> saves an Excel template with all the columns and
+        explanations (the instructions sheet).</li>
+    <li>Fill in the file. Required columns: <strong>Courier, Recipient</strong>. The others: Ship date (empty = not picked up
+        yet), Company, Recipient type, Phone, Address, City, Article, Postage paid by, Postage, COD, Tracking number, Note,
+        Picked up, Delivery. The program also recognizes common alternative column names, in Serbian too.</li>
+    <li><span class="meni">File → Import shipments from Excel…</span> → <em>Choose file…</em>. If the company is not in the
+        file, you choose one company for all rows.</li>
+    <li>The program shows <strong>every row</strong> before writing: new, change, duplicate or error with a message.</li>
+    <li><em>Import</em> — the data is written only after you confirm, and it is all or nothing.</li>
+  </ol>
+  <p>Existing shipments (same courier and tracking number) are changed only if “Update existing shipments” is ticked.</p>
+  <h3 id="uvoz-sifarnika">Importing recipients (partners) and articles</h3>
+  <p><span class="meni">File → Import recipients (partners)…</span> and
+     <span class="meni">File → Import articles…</span> (also the <em>Import from file…</em> button in the recipients and
+     articles windows):</p>
+  <ol>
+    <li><em>Choose file…</em> — the program's template (<em>Save template…</em> in the same window) or <strong>any Excel
+        (.xlsx, .xls) or CSV file</strong>, e.g. a list of customers or goods from accounting software. The program finds the
+        row with the column names (even when there is a title above the table).</li>
+    <li>The program guesses which file column matches which field (e.g. “Article code” → Code). If it guessed wrong, choose
+        the file column for each field, or “— do not import —”. Required: for articles the code and name, for recipients the
+        name / full name.</li>
+    <li>The program shows <strong>every row</strong> before writing: new, change/fill in, no change or error with a message.
+        <em>Import</em> writes the data only after you confirm.</li>
+  </ol>
+  <ul>
+    <li><strong>Articles:</strong> an article whose code already exists gets its name and weight from the file. If no weight
+        column is chosen, the weight of the existing article stays.</li>
+    <li><strong>Recipients:</strong> a recipient that already exists (same PIB, or same name and phone) is not duplicated —
+        only the empty fields are filled in, and what is already in the program stays. Type: from the “Type” column, and if
+        there is none — legal entity when a PIB is entered.</li>
+    <li>A number from Excel is read as text (1001 stays 1001). If a phone is entered in Excel as a number, Excel has already
+        removed the leading zero — correct such phones in the file or in the program.</li>
+  </ul>
+</section>
+
+<section id="brisanje">
+  <h2>15. Deleting and restoring shipments</h2>
+  <p><em>Delete</em> (or the <kbd>Delete</kbd> key) deletes the selected shipments after you confirm. Deleted shipments are
+     not lost: <span class="meni">Shipments → Deleted shipments…</span> shows them, and <em>Restore selected</em> brings them
+     back. Deleting and restoring are written to the history.</p>
+</section>
+
+<section id="kopije">
+  <h2>16. Backups and database restore</h2>
+  <p>Opened from the menu <span class="meni">File → Backups and database restore…</span>.</p>
+  <ul>
+    <li>An <strong>automatic backup</strong> is made every time the program closes (on from the start). The last 7 backups are
+        kept (you can set 1–100), in the <code>rezervne-kopije</code> folder next to the database or in a folder you
+        choose.</li>
+    <li><em>Back up now…</em> — a manual backup to a folder you choose (e.g. a USB drive). Every backup is checked.</li>
+    <li><em>Restore database from backup…</em> — replaces all current data with the data from the backup. Before that the
+        program makes a backup of the current database, so the restore can be undone too. An older backup is upgraded to the
+        new version of the program automatically.</li>
+    <li><em>Compact and check database…</em> — checks that the database is OK and shrinks the database file (useful after
+        deleting many shipments). The program first makes a backup in the automatic backup folder
+        (<code>dnevnik_pre_sazimanja_…</code>). If the check finds that the database is not OK, the database is not changed and
+        the program suggests restoring the last good backup.</li>
+    <li>The log shows all backups and restores with the result. Restoring the database does not change the log: earlier
+        entries stay, and the backup before the restore and the restore itself are added.</li>
+    <li>Only the data is restored (shipments, companies, recipients, invoices…). The program settings stay as they were:
+        appearance, columns (order, width, hidden), checkboxes, paging, window size and the automatic backup settings.</li>
+  </ul>
+  <div class="savet">Choose a folder on another disk or a USB drive for the automatic backups — a backup on the same disk does
+    not help if the disk fails.</div>
+</section>
+
+<section id="azuriranja">
+  <h2>17. Updates</h2>
+  <p><strong>Every time it starts</strong>, a few seconds after the window opens and without making you wait, the program
+     checks GitHub for a newer version. It does not send any personal data (only the name and version of the program). If there
+     is no new version or no internet connection, nothing is shown. If there is one, a window opens with the list of changes
+     (in Serbian) and these choices:</p>
+  <ul>
+    <li><em>Download and install</em> / <em>Download and run</em> / <em>Open releases page</em> — update now, as described
+        below;</li>
+    <li><em>Remind me in</em> 1, 3, 7, 14 or 30 days — until that day the program does not ask about that version (if an even
+        newer one comes out in the meantime, it asks right away);</li>
+    <li><em>Not now</em> (or closing the window) — the program asks again at the next start.</li>
+  </ul>
+  <p>The check at startup is switched off with the <em>Check for a new version every time the program starts</em> box in that
+     window or in the menu <span class="meni">Help → Check for updates at startup</span> (where you can also switch it back
+     on).</p>
+  <p><span class="meni">Help → Check for updates…</span> checks right away (also when the check at startup is off or you chose
+     “Remind me in…”):</p>
+  <ul>
+    <li>If you have the latest version, the program says so.</li>
+    <li>If there is a newer one, it shows the version and the list of changes (<em>What's new</em>) — if you skipped some
+        versions, the changes of all newer versions are shown, newest first.</li>
+    <li><strong>Installed version</strong> (Windows): <em>Download and install</em> downloads the installer of the new version
+        (with a progress window) and checks that the file is correct; after you confirm, it closes the old version — with an
+        automatic backup — and the new version installs itself without questions and starts. The shortcuts stay the same; the
+        downloaded installer is deleted afterwards.</li>
+    <li><strong>Portable</strong> program (Windows): <em>Download and run</em>:
+      <ol>
+        <li>downloads the program for your computer (with a progress window you can cancel) and checks that the file is correct
+            (size and SHA-256 checksum);</li>
+        <li>saves it next to the existing program (or in the Downloads folder);</li>
+        <li>after you confirm, it closes the old version — with an automatic backup — and starts the new one, which deletes the
+            old program file as soon as the old version has closed.</li>
+      </ol>
+    </li>
+    <li>The database stays the same; the new version upgrades it automatically. If the new version had to be saved in the
+        Downloads folder (writing to the program's folder is not allowed), the old program stays where it is and you can delete
+        it. Create the desktop shortcut again for the new file, because the file name contains the version number.</li>
+    <li>On a Mac the releases page opens, where you download and unpack the new zip.</li>
+  </ul>
+  <p><span class="meni">Help → About…</span> shows the version, the author and where the database and backups are (clicking a
+     path opens that folder); <span class="meni">Help → User manual</span> (<kbd>F1</kbd>) opens this manual;
+     <span class="meni">Help → Version history (in Serbian)…</span> shows what is new in each version (it also works without
+     the internet).</p>
+</section>
+
+<section id="izgled">
+  <h2>18. Settings; light and dark appearance</h2>
+  <h3 id="podesavanja">Settings</h3>
+  <p><span class="meni">File → Settings…</span> (<kbd>Ctrl</kbd>+<kbd>,</kbd>; on a Mac in the program's menu
+     <em>Dnevnik brze pošte → Settings…</em>, <kbd>⌘</kbd>+<kbd>,</kbd>) keeps the settings in one place:</p>
+  <ul>
+    <li><strong>Jezik / Language:</strong> Serbian or English. After <em>Save</em> the program offers to restart itself
+        (<em>Restart</em>); if you choose <em>Later</em>, the language changes at the next start. It applies to the windows,
+        messages, reports, Excel templates and this manual; the data you entered stays the same, and dates and amounts are
+        written the same way in both languages. The version history is in Serbian only. An Excel file made in one language can
+        be imported in the other.</li>
+    <li><strong>Appearance and view:</strong> appearance (see below), selection checkboxes, showing shipments in pages.</li>
+    <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many backups are kept
+        (the same as in the <a href="#kopije">Backups</a> window).</li>
+    <li><strong>Updates:</strong> the check for a new version at startup; if you chose “Remind me in…”, you can see for which
+        version and until which day, and <em>Cancel reminder</em> deletes it (the program asks at the next start).</li>
+  </ul>
+  <p>The changes apply only after <em>Save</em>. If you close the window (<em>Cancel</em>, X or <kbd>Esc</kbd>) after changing
+     something, the program asks: <em>Save</em>, <em>Don't save</em> (everything stays as it was) or <em>Go back</em> (the
+     window stays open). Without changes the window closes without asking.</p>
+  <p><em>Restore default settings</em> fills the window with the original values (the original appearance, no checkboxes or
+     pages, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, update check on, no
+     reminder); this too is saved only with <em>Save</em>. The layout and widths of the table columns and the language are not
+     changed here.</p>
+  <p>The same settings are also available in the menus (Appearance, View, Help) and in the Backups window — whatever you change
+     in one place is changed in the other.</p>
+  <h3>Light and dark appearance</h3>
+  <p><span class="meni">File → Appearance</span> offers three choices:</p>
+  <ul>
+    <li><strong>System (same as the operating system)</strong> — light or dark, as set in Windows or macOS.</li>
+    <li><strong>Light</strong> — always light.</li>
+    <li><strong>Dark</strong> — always dark.</li>
+  </ul>
+  <p>Your choice is remembered. Until you choose, the program is light on Windows and follows the system on a Mac.</p>
+  <div class="napomena"><strong>Windows:</strong> the program has to restart to change the appearance, so it offers to do that
+    right away (<em>Restart</em> or <em>Later</em>). The dark appearance on Windows is experimental: some parts, such as file
+    dialogs and messages, follow the settings of Windows itself. If something does not suit you, choose “Light”. On a Mac the
+    appearance changes at once.</div>
+</section>
+
+<section id="precice">
+  <h2>19. Keyboard shortcuts</h2>
+  <p>On a Mac use <kbd>⌘ Cmd</kbd> instead of <kbd>Ctrl</kbd>.</p>
+  <table>
+    <tr><th>Key</th><th>Action</th></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>New shipment</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Copy the selected shipment</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search (cursor in the search field)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Settings</td></tr>
+    <tr><td><kbd>Enter</kbd> / double-click (in the table)</td><td>Edit the selected shipment</td></tr>
+    <tr><td><kbd>Delete</kbd> (in the table)</td><td>Delete the selected shipments (asks first)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> (in the table)</td><td>Copy the numbers of the selected shipments</td></tr>
+    <tr><td><kbd>Space</kbd> (in the table, with checkboxes on)</td><td>Tick or clear the row</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>User manual (this document)</td></tr>
+    <tr><td><kbd>Enter</kbd> (in a form)</td><td>Next field; in the last field it saves</td></tr>
+    <tr><td><kbd>Esc</kbd> (in a form)</td><td>Close the form (asks if there is unsaved data)</td></tr>
+  </table>
+</section>
+
+<section id="pitanja">
+  <h2>20. Frequently asked questions</h2>
+  <h3>The program says it is “already open”</h3>
+  <p>The program runs only once on a computer (the installed and the portable version use the same database), so that two open
+     programs do not change the same data at the same time. If you start it again while it is open, it shows a message and does
+     not open a second time — switch to the open window (the taskbar on Windows, the Dock on a Mac). After an update the new
+     version waits for the old one to close. If the program has crashed, you can start it again right away.</p>
+  <h3>How do I move my data to another computer?</h3>
+  <p>Make a manual backup (<span class="meni">File → Backups and database restore…</span> → <em>Back up now…</em>) to a USB
+     drive, start the program on the other computer and choose <em>Restore database from backup…</em>.</p>
+  <h3>I deleted a shipment by mistake.</h3>
+  <p><span class="meni">Shipments → Deleted shipments…</span> → select it → <em>Restore selected</em>.</p>
+  <h3>A shipment cannot be deleted.</h3>
+  <p>It is on an invoice or a COD payout. Remove it from the document first (<span class="meni">Finance → Invoices…</span> or
+     <span class="meni">COD payouts…</span> → <em>Edit…</em> → <em>Remove selected entry</em>).</p>
+  <h3>I cannot see a shipment.</h3>
+  <p>Check the filters — the selected company, year and view. <em>Clear filters</em> resets everything except the company; for
+     all companies choose “All companies”.</p>
+  <h3>The program says the tracking number is not correct.</h3>
+  <p>The number does not match the courier's rule (length, format, prefix). The rules are changed in
+     <span class="meni">Lists → Couriers…</span>; for a courier without rules the number is not checked.</p>
+  <h3>The update check reports an error.</h3>
+  <p>Check your internet connection and try again. GitHub allows a limited number of checks per hour from one network — if it
+     says so, try later. You can always download the new version from the releases page too
+     (<a href="https://github.com/cuparac/Dnevnik-brze-poste/releases">github.com/cuparac/Dnevnik-brze-poste/releases</a>).</p>
+  <h3>The program said “An unexpected error occurred”.</h3>
+  <p>The program wrote a description of the error to the error log — the file <code>greske.log</code> in the data folder, next
+     to the database (see <a href="#podaci">Where your data is</a>). The <em>Open folder</em> button in the message opens that
+     folder. The log contains only a technical description in Serbian (the time, the program version, the system and the place in
+     the program where the error occurred), not the values from your shipments, and its size is limited. The program does not send
+     it to anyone; if the error keeps happening, send it to the author.</p>
+  <h3>How do I report a problem?</h3>
+  <p>Write to the author at <a href="mailto:crazy.cuparac@gmail.com">crazy.cuparac@gmail.com</a> (the address is also in
+     <span class="meni">Help → About…</span>). Describe what you were doing and what happened; if possible, attach a screenshot,
+     the file <code>greske.log</code> (if it exists) and the result of the technical check (put
+     <a href="https://github.com/cuparac/Dnevnik-brze-poste/raw/main/packaging/pokreni-dijagnostiku.bat">pokreni-dijagnostiku.bat</a>
+     in the same folder as the program and double-click it; it checks a separate test database, your data is not touched).</p>
+</section>
+</main>
+</div>
+
+<footer>
+  Dnevnik brze pošte · Author: Milan Janković · Contact: crazy.cuparac@gmail.com · © 2026 Milan Janković. All rights reserved.
+</footer>
+</body>
+</html>
