@@ -14,6 +14,7 @@ from dnevnik import APP_NAME, __version__
 from dnevnik.dates import DateError, format_date
 from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PickupStatus, PostagePayer, Shipment
 from dnevnik.db.session import Database
+from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError
 from dnevnik.services.backup import BackupError, auto_backup
@@ -61,9 +62,9 @@ from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, SELECT_COL, create
 from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, set_app_icon
 
 HEADER_BG = wx.Colour(31, 58, 95)  # tamnoplava poslovna boja
-ALL_COMPANIES = "Sve firme"
-ALL_YEARS = "Sve godine"
-CUSTOM_VIEW = "Prilagođen pregled"
+ALL_COMPANIES = tr("Sve firme")
+ALL_YEARS = tr("Sve godine")
+CUSTOM_VIEW = tr("Prilagođen pregled")
 PAGES_SETTING = "prikaz_po_stranama"  # Prikaz → Prikaz po stranama ("1" = uključeno)
 WINDOW_SETTING = "prozor"  # položaj i veličina glavnog prozora: "x,y,širina,visina,uvećan(0/1)"
 NAV_KEYS = {wx.WXK_UP, wx.WXK_DOWN, wx.WXK_LEFT, wx.WXK_RIGHT, wx.WXK_PAGEUP, wx.WXK_PAGEDOWN, wx.WXK_HOME,
@@ -73,13 +74,13 @@ CHECKBOX_SETTING = "kucice_za_oznacavanje"
 WIDTHS_SETTING = "column_widths"  # širine kolona: "ključ:širina|..." (samo one koje se razlikuju od podrazumevanih)
 MIN_COL_WIDTH = 20  # Prikaz → Kućice za označavanje ("1" = uključeno)
 
-PICKUP_CHOICES = [("Svi", None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
-DELIVERY_CHOICES = [("Sve", None), ("Nisu isporučene", NOT_DELIVERED)] + [(s.label, s.value) for s in DeliveryStatus]
-PAYER_CHOICES = [("Svi", None), (PostagePayer.SENDER.label, PostagePayer.SENDER.value),
+PICKUP_CHOICES = [(tr("Svi"), None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
+DELIVERY_CHOICES = [(tr("Sve"), None), (tr("Nisu isporučene"), NOT_DELIVERED)] + [(s.label, s.value) for s in DeliveryStatus]
+PAYER_CHOICES = [(tr("Svi"), None), (PostagePayer.SENDER.label, PostagePayer.SENDER.value),
                  (PostagePayer.RECIPIENT.label, PostagePayer.RECIPIENT.value)]
-COD_CHOICES = [("Sve", None), ("Sa otkupom", True), ("Bez otkupa", False)]
-INVOICE_CHOICES = [("Sve", None), ("Nije ili delimično fakturisano", NOT_INVOICED_ANY)] + [(s.label, s.value) for s in InvoiceStatus]
-COD_PAID_CHOICES = [("Sve", None), ("Nije ili delimično isplaćen", NOT_PAID_ANY)] + [(s.label, s.value) for s in CodStatus]
+COD_CHOICES = [(tr("Sve"), None), (tr("Sa otkupom"), True), (tr("Bez otkupa"), False)]
+INVOICE_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično fakturisano"), NOT_INVOICED_ANY)] + [(s.label, s.value) for s in InvoiceStatus]
+COD_PAID_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično isplaćen"), NOT_PAID_ANY)] + [(s.label, s.value) for s in CodStatus]
 # Filteri koje postavljaju unapred definisani pregledi: ključ u ShipmentFilter → (polje u prozoru, izbori).
 VIEW_FILTERS = {
     "picked_up": ("pickup_choice", PICKUP_CHOICES),
@@ -94,9 +95,9 @@ def weight_status(t) -> str:
     """Donja traka: ukupna težina prikazanih pošiljaka (zbir upisanih težina) i za koliko njih je težina upisana."""
     from dnevnik.services.pricing import format_weight
 
-    text = f"Ukupna težina: {format_weight(t.weight_g) or '0'} kg"
+    text = tr("Ukupna težina: {0} kg", format_weight(t.weight_g) or '0')
     if 0 < t.weight_count < t.count:
-        text += f" ({t.weight_count} od {t.count} pošiljaka)"
+        text += tr(" ({0} od {1} pošiljaka)", t.weight_count, t.count)
     return text
 
 class MainFrame(wx.Frame):
@@ -137,12 +138,12 @@ class MainFrame(wx.Frame):
         # WrapSizer: na užem prozoru (manji monitor) dugmad i filteri prelaze u sledeći red.
         a_sizer = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         for key, label, handler in (
-            ("new", "Nova pošiljka", self.on_new_shipment),
-            ("edit", "Izmeni", self.on_edit),
-            ("copy", "Kopiraj pošiljku", self.on_copy),
-            ("delete", "Obriši", self.on_delete),
-            ("status", "Promeni status…", self.on_status),
-            ("history", "Istorija", self.on_history),
+            ("new", tr("Nova pošiljka"), self.on_new_shipment),
+            ("edit", tr("Izmeni"), self.on_edit),
+            ("copy", tr("Kopiraj pošiljku"), self.on_copy),
+            ("delete", tr("Obriši"), self.on_delete),
+            ("status", tr("Promeni status…"), self.on_status),
+            ("history", tr("Istorija"), self.on_history),
         ):
             b = wx.Button(actions, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
@@ -150,8 +151,8 @@ class MainFrame(wx.Frame):
             a_sizer.Add(b, 0, wx.RIGHT | wx.BOTTOM, 6)
         a_sizer.Add((18, 0))
         for key, label, handler in (
-            ("invoice", "Fakturiši…", self.on_invoice),
-            ("payout", "Isplata otkupa…", self.on_payout),
+            ("invoice", tr("Fakturiši…"), self.on_invoice),
+            ("payout", tr("Isplata otkupa…"), self.on_payout),
         ):
             b = wx.Button(actions, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
@@ -164,10 +165,12 @@ class MainFrame(wx.Frame):
         filters = root
         self.company_choice = wx.Choice(filters)
         self.year_choice = wx.Choice(filters)
+        for choice in (self.company_choice, self.year_choice):
+            choice.SetMinSize(self.FromDIP(wx.Size(135, -1)))  # „Sve firme“ / „Sve godine“ u celosti
         self.view_choice = wx.Choice(filters, choices=[name for name, _f in PRESET_VIEWS] + [CUSTOM_VIEW])
         self.view_choice.SetSelection(0)
         self.search = wx.SearchCtrl(filters, size=self.FromDIP(wx.Size(300, -1)))
-        self.search.SetDescriptiveText("Pretraga: primalac, telefon, adresa, artikal, broj")
+        self.search.SetDescriptiveText(tr("Pretraga: primalac, telefon, adresa, artikal, broj"))
         self.search.ShowCancelButton(True)
         self.courier_choice = wx.Choice(filters)
         self.pickup_choice = wx.Choice(filters, choices=[c[0] for c in PICKUP_CHOICES])
@@ -181,7 +184,7 @@ class MainFrame(wx.Frame):
             c.SetSelection(0)
         self.date_from = DateField(filters, allow_empty=True, size=self.FromDIP(wx.Size(105, -1)))
         self.date_to = DateField(filters, allow_empty=True, size=self.FromDIP(wx.Size(105, -1)))
-        reset = wx.Button(filters, label="Poništi filtere")
+        reset = wx.Button(filters, label=tr("Poništi filtere"))
         reset.Bind(wx.EVT_BUTTON, lambda e: self.reset_filters())
         self.buttons["reset"] = reset
 
@@ -194,32 +197,32 @@ class MainFrame(wx.Frame):
             pair.Add(ctrl, 0, wx.ALIGN_CENTER_VERTICAL)
             f_sizer.Add(pair, 0, wx.RIGHT | wx.BOTTOM, gap)
 
-        labeled("Firma:", self.company_choice)
-        labeled("Godina:", self.year_choice)
-        labeled("Pregled:", self.view_choice)
+        labeled(tr("Firma:"), self.company_choice)
+        labeled(tr("Godina:"), self.year_choice)
+        labeled(tr("Pregled:"), self.view_choice)
         f_sizer.Add(self.search, 0, wx.RIGHT | wx.BOTTOM, 14)
-        labeled("Kurir:", self.courier_choice)
-        labeled("Preuzimanje:", self.pickup_choice)
-        labeled("Isporuka:", self.delivery_choice)
-        labeled("Plaća:", self.payer_choice)
-        labeled("Otkup:", self.cod_choice)
-        labeled("Fakturisanje:", self.invoice_choice)
-        labeled("Isplata otkupa:", self.cod_paid_choice)
+        labeled(tr("Kurir:"), self.courier_choice)
+        labeled(tr("Preuzimanje:"), self.pickup_choice)
+        labeled(tr("Isporuka:"), self.delivery_choice)
+        labeled(tr("Plaća:"), self.payer_choice)
+        labeled(tr("Otkup:"), self.cod_choice)
+        labeled(tr("Fakturisanje:"), self.invoice_choice)
+        labeled(tr("Isplata otkupa:"), self.cod_paid_choice)
         # Datum se kuca ili bira u kalendaru (sličica kalendara pored polja).
-        labeled("Od:", date_row(filters, self.date_from, lambda: self.check_date_filter(self.date_from), True), 6)
-        labeled("Do:", date_row(filters, self.date_to, lambda: self.check_date_filter(self.date_to), True))
+        labeled(tr("Od:"), date_row(filters, self.date_from, lambda: self.check_date_filter(self.date_from), True), 6)
+        labeled(tr("Do:"), date_row(filters, self.date_to, lambda: self.check_date_filter(self.date_to), True))
         f_sizer.Add(reset, 0, wx.BOTTOM, 6)
 
         self.grid, self.table = create_shipment_grid(root)
 
         # Prikaz po stranama (Prikaz → Prikaz po stranama): na strani je onoliko pošiljaka koliko stane u tabelu.
         self.pager = wx.Panel(root)
-        self.first_button = wx.Button(self.pager, label="« Prva")
-        self.prev_button = wx.Button(self.pager, label="‹ Prethodna")
+        self.first_button = wx.Button(self.pager, label=tr("« Prva"))
+        self.prev_button = wx.Button(self.pager, label=tr("‹ Prethodna"))
         self.page_label = wx.StaticText(self.pager, label="", style=wx.ALIGN_CENTRE_HORIZONTAL | wx.ST_NO_AUTORESIZE)
         self.page_label.SetMinSize(self.FromDIP(wx.Size(330, -1)))
-        self.next_button = wx.Button(self.pager, label="Sledeća ›")
-        self.last_button = wx.Button(self.pager, label="Poslednja »")
+        self.next_button = wx.Button(self.pager, label=tr("Sledeća ›"))
+        self.last_button = wx.Button(self.pager, label=tr("Poslednja »"))
         p_sizer = wx.BoxSizer(wx.HORIZONTAL)
         p_sizer.AddStretchSpacer()
         for ctrl in (self.first_button, self.prev_button):
@@ -342,11 +345,11 @@ class MainFrame(wx.Frame):
     def _build_menu(self) -> None:
         bar = wx.MenuBar()
         m_file = wx.Menu()
-        self._menu(m_file, "Uvoz pošiljaka iz Excel-a…", self.on_import)
-        self._menu(m_file, "Uvoz primalaca (partnera)…", lambda e: self.on_table_import("primaoci"))
-        self._menu(m_file, "Uvoz artikala…", lambda e: self.on_table_import("artikli"))
+        self._menu(m_file, tr("Uvoz pošiljaka iz Excel-a…"), self.on_import)
+        self._menu(m_file, tr("Uvoz primalaca (partnera)…"), lambda e: self.on_table_import("primaoci"))
+        self._menu(m_file, tr("Uvoz artikala…"), lambda e: self.on_table_import("artikli"))
         m_file.AppendSeparator()
-        self._menu(m_file, "Rezervne kopije i vraćanje baze…", self.on_backup)
+        self._menu(m_file, tr("Rezervne kopije i vraćanje baze…"), self.on_backup)
         m_file.AppendSeparator()
         m_look = wx.Menu()
         self.appearance_items: dict[str, wx.MenuItem] = {}
@@ -354,73 +357,73 @@ class MainFrame(wx.Frame):
             look = m_look.AppendRadioItem(wx.ID_ANY, label)
             self.Bind(wx.EVT_MENU, lambda e, v=value: self.set_appearance(v), look)
             self.appearance_items[value] = look
-        m_file.AppendSubMenu(m_look, "Izgled")
+        m_file.AppendSubMenu(m_look, tr("Izgled"))
         # Podešavanja na jednom mestu (1.1.5); na macOS-u wx ovu stavku sam premešta u meni programa (⌘,).
-        self.settings_item = m_file.Append(wx.ID_PREFERENCES, "Podešavanja…\tCtrl+,")
+        self.settings_item = m_file.Append(wx.ID_PREFERENCES, tr("Podešavanja…\tCtrl+,"))
         self.Bind(wx.EVT_MENU, lambda e: self.on_settings(), self.settings_item)
         m_file.AppendSeparator()
-        item = m_file.Append(wx.ID_EXIT, "Izlaz")
+        item = m_file.Append(wx.ID_EXIT, tr("Izlaz"))
         self.Bind(wx.EVT_MENU, lambda e: self.Close(), item)
         m_ship = wx.Menu()
-        self._menu(m_ship, "Nova pošiljka\tCtrl+N", self.on_new_shipment)
-        self._menu(m_ship, "Izmeni pošiljku", self.on_edit)
-        self._menu(m_ship, "Kopiraj pošiljku\tCtrl+D", self.on_copy)
-        self._menu(m_ship, "Obriši pošiljku", self.on_delete)
-        self._menu(m_ship, "Obrisane pošiljke…", self.on_deleted)
+        self._menu(m_ship, tr("Nova pošiljka\tCtrl+N"), self.on_new_shipment)
+        self._menu(m_ship, tr("Izmeni pošiljku"), self.on_edit)
+        self._menu(m_ship, tr("Kopiraj pošiljku\tCtrl+D"), self.on_copy)
+        self._menu(m_ship, tr("Obriši pošiljku"), self.on_delete)
+        self._menu(m_ship, tr("Obrisane pošiljke…"), self.on_deleted)
         m_ship.AppendSeparator()
-        self._menu(m_ship, "Kurir preuzeo", lambda e: self.set_pickup_selected(True))
-        self._menu(m_ship, "Čeka kurira", lambda e: self.set_pickup_selected(False))
-        self._menu(m_ship, "Promeni status…", self.on_status)
-        self._menu(m_ship, "Istorija pošiljke", self.on_history)
+        self._menu(m_ship, tr("Kurir preuzeo"), lambda e: self.set_pickup_selected(True))
+        self._menu(m_ship, tr("Čeka kurira"), lambda e: self.set_pickup_selected(False))
+        self._menu(m_ship, tr("Promeni status…"), self.on_status)
+        self._menu(m_ship, tr("Istorija pošiljke"), self.on_history)
         m_ship.AppendSeparator()
-        self._menu(m_ship, "Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers())
-        self._menu(m_ship, "Otvori stranicu za praćenje", lambda e: self.open_tracking_page())
-        self._menu(m_ship, "Provera statusa kod kurira…", lambda e: self.on_status_check())
+        self._menu(m_ship, tr("Kopiraj broj pošiljke"), lambda e: self.copy_tracking_numbers())
+        self._menu(m_ship, tr("Otvori stranicu za praćenje"), lambda e: self.open_tracking_page())
+        self._menu(m_ship, tr("Provera statusa kod kurira…"), lambda e: self.on_status_check())
         m_reg = wx.Menu()
-        self._menu(m_reg, "Firme…", self.on_companies)
-        self._menu(m_reg, "Primaoci…", self.on_recipients)
-        self._menu(m_reg, "Artikli…", lambda e: self.on_articles())
-        self._menu(m_reg, "Kurirske službe…", self.on_couriers)
-        self._menu(m_reg, "Cenovnik kurira…", lambda e: self.on_price_list())
+        self._menu(m_reg, tr("Firme…"), self.on_companies)
+        self._menu(m_reg, tr("Primaoci…"), self.on_recipients)
+        self._menu(m_reg, tr("Artikli…"), lambda e: self.on_articles())
+        self._menu(m_reg, tr("Kurirske službe…"), self.on_couriers)
+        self._menu(m_reg, tr("Cenovnik kurira…"), lambda e: self.on_price_list())
         m_fin = wx.Menu()
-        self._menu(m_fin, "Fakturiši označene pošiljke…", self.on_invoice)
-        self._menu(m_fin, "Isplata otkupa za označene pošiljke…", self.on_payout)
+        self._menu(m_fin, tr("Fakturiši označene pošiljke…"), self.on_invoice)
+        self._menu(m_fin, tr("Isplata otkupa za označene pošiljke…"), self.on_payout)
         m_fin.AppendSeparator()
-        self._menu(m_fin, "Fakture…", lambda e: self.show_documents(True))
-        self._menu(m_fin, "Isplate otkupa…", lambda e: self.show_documents(False))
+        self._menu(m_fin, tr("Fakture…"), lambda e: self.show_documents(True))
+        self._menu(m_fin, tr("Isplate otkupa…"), lambda e: self.show_documents(False))
         m_rep = wx.Menu()
-        self._menu(m_rep, "Statistika…", self.on_statistics)
+        self._menu(m_rep, tr("Statistika…"), self.on_statistics)
         m_rep.AppendSeparator()
-        self._menu(m_rep, "PDF izveštaj…", lambda e: self._export("pdf"))
-        self._menu(m_rep, "Excel izvoz…", lambda e: self._export("xlsx"))
+        self._menu(m_rep, tr("PDF izveštaj…"), lambda e: self._export("pdf"))
+        self._menu(m_rep, tr("Excel izvoz…"), lambda e: self._export("xlsx"))
         m_rep.AppendSeparator()
-        self._menu(m_rep, "Izvoz primalaca u Excel…", self.on_export_recipients)
-        self._menu(m_rep, "Šablon za uvoz pošiljaka…", self.on_import_template)
+        self._menu(m_rep, tr("Izvoz primalaca u Excel…"), self.on_export_recipients)
+        self._menu(m_rep, tr("Šablon za uvoz pošiljaka…"), self.on_import_template)
         m_view = wx.Menu()
-        self._menu(m_view, "Pretraga\tCtrl+F", lambda e: self.focus_search())
+        self._menu(m_view, tr("Pretraga\tCtrl+F"), lambda e: self.focus_search())
         m_view.AppendSeparator()
-        self.checkbox_item = m_view.AppendCheckItem(wx.ID_ANY, "Kućice za označavanje")
+        self.checkbox_item = m_view.AppendCheckItem(wx.ID_ANY, tr("Kućice za označavanje"))
         self.Bind(wx.EVT_MENU, lambda e: self.set_checkboxes(e.IsChecked()), self.checkbox_item)
-        self.pages_item = m_view.AppendCheckItem(wx.ID_ANY, "Prikaz po stranama")
+        self.pages_item = m_view.AppendCheckItem(wx.ID_ANY, tr("Prikaz po stranama"))
         self.Bind(wx.EVT_MENU, lambda e: self.set_paged(e.IsChecked()), self.pages_item)
-        bar.Append(m_file, "Datoteka")
-        bar.Append(m_ship, "Pošiljke")
-        bar.Append(m_fin, "Finansije")
-        bar.Append(m_reg, "Šifarnici")
-        bar.Append(m_view, "Prikaz")
+        bar.Append(m_file, tr("Datoteka"))
+        bar.Append(m_ship, tr("Pošiljke"))
+        bar.Append(m_fin, tr("Finansije"))
+        bar.Append(m_reg, tr("Šifarnici"))
+        bar.Append(m_view, tr("Prikaz"))
         m_help = wx.Menu()
-        self._menu(m_help, "Korisničko uputstvo\tF1", lambda e: self.on_manual())
+        self._menu(m_help, tr("Korisničko uputstvo\tF1"), lambda e: self.on_manual())
         m_help.AppendSeparator()
-        self._menu(m_help, "Izmene po verzijama…", lambda e: self.on_changelog())
-        self._menu(m_help, "Proveri ažuriranja…", lambda e: self.on_check_updates())
-        self.auto_update_item = m_help.AppendCheckItem(wx.ID_ANY, "Proveravaj ažuriranja pri pokretanju")
+        self._menu(m_help, tr("Izmene po verzijama…"), lambda e: self.on_changelog())
+        self._menu(m_help, tr("Proveri ažuriranja…"), lambda e: self.on_check_updates())
+        self.auto_update_item = m_help.AppendCheckItem(wx.ID_ANY, tr("Proveravaj ažuriranja pri pokretanju"))
         self.Bind(wx.EVT_MENU, lambda e: self.set_auto_update(e.IsChecked()), self.auto_update_item)
         with self.db.session() as s:
             self.auto_update_item.Check(updates_service.auto_check_enabled(s))
         m_help.AppendSeparator()
-        self._menu(m_help, "O programu…", lambda e: self.on_about())
-        bar.Append(m_rep, "Izveštaji")
-        bar.Append(m_help, "Pomoć")
+        self._menu(m_help, tr("O programu…"), lambda e: self.on_about())
+        bar.Append(m_rep, tr("Izveštaji"))
+        bar.Append(m_help, tr("Pomoć"))
         self.SetMenuBar(bar)
 
     def focus_search(self) -> None:
@@ -451,8 +454,8 @@ class MainFrame(wx.Frame):
             self.Refresh()
         else:
             label = dict(appearance_ui.CHOICES)[value]
-            wx.MessageBox(f"Izgled „{label}“ je sačuvan i važiće od sledećeg pokretanja programa.",
-                          "Izgled", wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Izgled „{0}“ je sačuvan i važiće od sledećeg pokretanja programa.", label),
+                          tr("Izgled"), wx.OK | wx.ICON_INFORMATION, self)
         return result
 
     def _restore_settings(self) -> None:
@@ -729,10 +732,10 @@ class MainFrame(wx.Frame):
             years = set(years_with_data(s)) | {date.today().year}
         self.company_ids = [None] + [c.id for c in companies]
         self.company_choice.SetItems(
-            [ALL_COMPANIES] + [c.name + (" (arhivirana)" if c.is_archived else "") for c in companies])
+            [ALL_COMPANIES] + [c.name + (tr(" (arhivirana)") if c.is_archived else "") for c in companies])
         self.company_choice.SetSelection(self.company_ids.index(keep_company) if keep_company in self.company_ids else 0)
         self.courier_ids = [None] + [c.id for c in couriers]
-        self.courier_choice.SetItems(["Svi kuriri"] + [c.name for c in couriers])
+        self.courier_choice.SetItems([tr("Svi kuriri")] + [c.name for c in couriers])
         self.courier_choice.SetSelection(self.courier_ids.index(keep_courier) if keep_courier in self.courier_ids else 0)
         self.years = [None] + sorted(years, reverse=True)
         self.year_choice.SetItems([ALL_YEARS] + [str(y) for y in self.years[1:]])
@@ -760,15 +763,14 @@ class MainFrame(wx.Frame):
             if index is not None:
                 self.page = index // self.page_size()
         self._show_rows(select_ids)
-        self.status.SetStatusText(f"Pošiljaka: {t.count}", 0)
+        self.status.SetStatusText(tr("Pošiljaka: {0}", t.count), 0)
         self.status.SetStatusText(
-            f"Poštarina (plaća pošiljalac): {format_amount(t.postage_sender)} RSD, "
-            f"nefakturisano {format_amount(t.postage_not_invoiced)}   ·   "
-            f"Otkup: {format_amount(t.cod_total)} RSD, neisplaćeno {format_amount(t.cod_unpaid)}",
+            tr("Poštarina (plaća pošiljalac): {0} RSD, nefakturisano {1}   ·   Otkup: {2} "
+               "RSD, neisplaćeno {3}", format_amount(t.postage_sender), format_amount(t.postage_not_invoiced), format_amount(t.cod_total), format_amount(t.cod_unpaid)),
             1,
         )
         self.status.SetStatusText(weight_status(t), 2)
-        self.status.SetStatusText(f"Baza: {self.db.path}", 3)
+        self.status.SetStatusText(tr("Baza: {0}", self.db.path), 3)
 
     # --- prikaz po stranama ------------------------------------------------------
     def page_size(self) -> int:
@@ -844,8 +846,8 @@ class MainFrame(wx.Frame):
     def _update_pager(self, start: int, shown: int) -> None:
         total = len(self.all_rows)
         pages = self.page_count()
-        span = f"pošiljke {start + 1}–{start + shown} od {total}" if total else "nema pošiljaka"
-        self.page_label.SetLabel(f"Strana {self.page + 1} od {pages}  ·  {span}")
+        span = tr("pošiljke {0}–{1} od {2}", start + 1, start + shown, total) if total else tr("nema pošiljaka")
+        self.page_label.SetLabel(tr("Strana {0} od {1}  ·  {2}", self.page + 1, pages, span))
         self.first_button.Enable(self.page > 0)
         self.prev_button.Enable(self.page > 0)
         self.next_button.Enable(self.page < pages - 1)
@@ -874,10 +876,10 @@ class MainFrame(wx.Frame):
     def _need_selection(self, single: bool = False) -> list[int] | None:
         ids = self.selected_ids()
         if not ids:
-            wx.MessageBox("Označite pošiljku u tabeli.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Označite pošiljku u tabeli."), APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return None
         if single and len(ids) > 1:
-            wx.MessageBox("Za ovu radnju označite samo jednu pošiljku.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Za ovu radnju označite samo jednu pošiljku."), APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return None
         return ids
 
@@ -886,7 +888,7 @@ class MainFrame(wx.Frame):
         with self.db.session() as s:
             has_company = bool(list_companies(s))
         if not has_company:
-            wx.MessageBox("Prvo dodajte firmu (Šifarnici → Firme).", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Prvo dodajte firmu (Šifarnici → Firme)."), APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return
         with ShipmentDialog(self, self.db, self.current_company_id()) as dlg:
             if dlg.ShowModal() == wx.ID_OK:
@@ -920,11 +922,10 @@ class MainFrame(wx.Frame):
             return
         if len(ids) == 1:
             row = self.table.rows[self.selected_rows()[0]]
-            text = (f"Obrisati pošiljku za „{row.recipient_name}“ od "
-                    f"{format_date(row.sent_date or row.created_at.date())}?")
+            text = (tr("Obrisati pošiljku za „{0}“ od {1}?", row.recipient_name, format_date(row.sent_date or row.created_at.date())))
         else:
-            text = f"Obrisati {len(ids)} označenih pošiljaka?"
-        if not confirm(self, text, "Brisanje pošiljke"):
+            text = tr("Obrisati {0} označenih pošiljaka?", len(ids))
+        if not confirm(self, text, tr("Brisanje pošiljke")):
             return
         self.delete(ids)
 
@@ -969,7 +970,7 @@ class MainFrame(wx.Frame):
         if not ids:
             return
         if len(ids) > 1 and not confirm(
-            self, f"Postaviti „{PickupStatus.from_bool(picked_up).label}“ za {len(ids)} pošiljaka?"
+            self, tr("Postaviti „{0}“ za {1} pošiljaka?", PickupStatus.from_bool(picked_up).label, len(ids))
         ):
             return
         self.change_status(ids, picked_up, None)
@@ -980,9 +981,9 @@ class MainFrame(wx.Frame):
         pošiljke ili meni „Čeka kurira“. Vraća True ako je status promenjen."""
         r = self.table.rows[row]
         if r.picked_up:
-            wx.MessageBox("Pošiljka je već označena kao preuzeta od kurira.\n\nAko je to greška, ispravite je kroz "
-                          "Izmenu pošiljke (dvoklik na red) ili meni Pošiljke → Čeka kurira.",
-                          "Preuzeto", wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Pošiljka je već označena kao preuzeta od kurira.\n\nAko je to greška, ispravite je kroz "
+                          "Izmenu pošiljke (dvoklik na red) ili meni Pošiljke → Čeka kurira."),
+                          tr("Preuzeto"), wx.OK | wx.ICON_INFORMATION, self)
             return False
         with self.db.session() as s:
             set_picked_up(s, [r.id], True)
@@ -1041,12 +1042,12 @@ class MainFrame(wx.Frame):
         numbers = [self.table.rows[r].tracking_number for r in self.selected_rows()]
         text = "\n".join(n for n in numbers if n)
         if not text:
-            wx.MessageBox("Označene pošiljke nemaju broj pošiljke.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Označene pošiljke nemaju broj pošiljke."), APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return ""
         if not status_check_ui.copy_to_clipboard(text):
-            self.status.SetStatusText("Clipboard je zauzet, broj nije kopiran — pokušajte ponovo.", 0)
+            self.status.SetStatusText(tr("Clipboard je zauzet, broj nije kopiran — pokušajte ponovo."), 0)
             return ""
-        self.status.SetStatusText("Broj pošiljke je kopiran." if "\n" not in text else "Brojevi su kopirani.", 0)
+        self.status.SetStatusText(tr("Broj pošiljke je kopiran.") if "\n" not in text else tr("Brojevi su kopirani."), 0)
         return text
 
     # --- praćenje (FAZA 3) ------------------------------------------------------
@@ -1176,9 +1177,9 @@ class MainFrame(wx.Frame):
             item.Check(self.grid.IsColShown(idx))
             self.Bind(wx.EVT_MENU, lambda e, i=idx: self.set_column_visible(i, e.IsChecked()), item)
         menu.AppendSeparator()
-        item = menu.Append(wx.ID_ANY, "Podrazumevani redosled kolona")
+        item = menu.Append(wx.ID_ANY, tr("Podrazumevani redosled kolona"))
         self.Bind(wx.EVT_MENU, lambda e: self.reset_column_order(), item)
-        item = menu.Append(wx.ID_ANY, "Podrazumevana širina kolona")
+        item = menu.Append(wx.ID_ANY, tr("Podrazumevana širina kolona"))
         self.Bind(wx.EVT_MENU, lambda e: self.reset_column_widths(), item)
         self.PopupMenu(menu)
         menu.Destroy()
@@ -1254,15 +1255,15 @@ class MainFrame(wx.Frame):
             self.select_rows([row])
         menu = wx.Menu()
         for label, handler in (
-            ("Izmeni…", self.on_edit), ("Kopiraj pošiljku…", self.on_copy),
-            ("Kopiraj broj pošiljke", lambda e: self.copy_tracking_numbers()),
-            ("Otvori stranicu za praćenje", lambda e: self.open_tracking_page()),
-            ("Provera statusa kod kurira…", lambda e: self.on_status_check()), (None, None),
-            ("Kurir preuzeo", lambda e: self.set_pickup_selected(True)),
-            ("Čeka kurira", lambda e: self.set_pickup_selected(False)),
-            ("Promeni status…", self.on_status), ("Istorija pošiljke", self.on_history), (None, None),
-            ("Fakturiši…", self.on_invoice), ("Isplata otkupa…", self.on_payout), (None, None),
-            ("Obriši…", self.on_delete),
+            (tr("Izmeni…"), self.on_edit), (tr("Kopiraj pošiljku…"), self.on_copy),
+            (tr("Kopiraj broj pošiljke"), lambda e: self.copy_tracking_numbers()),
+            (tr("Otvori stranicu za praćenje"), lambda e: self.open_tracking_page()),
+            (tr("Provera statusa kod kurira…"), lambda e: self.on_status_check()), (None, None),
+            (tr("Kurir preuzeo"), lambda e: self.set_pickup_selected(True)),
+            (tr("Čeka kurira"), lambda e: self.set_pickup_selected(False)),
+            (tr("Promeni status…"), self.on_status), (tr("Istorija pošiljke"), self.on_history), (None, None),
+            (tr("Fakturiši…"), self.on_invoice), (tr("Isplata otkupa…"), self.on_payout), (None, None),
+            (tr("Obriši…"), self.on_delete),
         ):
             if label is None:
                 menu.AppendSeparator()
@@ -1298,13 +1299,13 @@ class MainFrame(wx.Frame):
         else:
             period = str(flt.year) if flt.year else ALL_YEARS
         return ReportInfo(
-            title="Pregled pošiljaka",
+            title=tr("Pregled pošiljaka"),
             company_label=self.company_choice.GetStringSelection() or ALL_COMPANIES,
             period_label=period,
         )
 
     def _ask_save_path(self, wildcard: str, default_name: str) -> Path | None:
-        with wx.FileDialog(self, "Sačuvaj kao", defaultFile=default_name, wildcard=wildcard,
+        with wx.FileDialog(self, tr("Sačuvaj kao"), defaultFile=default_name, wildcard=wildcard,
                            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
             return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
 
@@ -1328,11 +1329,11 @@ class MainFrame(wx.Frame):
 
     def _export(self, kind: str) -> None:
         if not self.all_rows:
-            wx.MessageBox("Nema pošiljaka za izvoz u trenutnom prikazu.", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Nema pošiljaka za izvoz u trenutnom prikazu."), APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return
         # Ponuđene su kolone koje su vidljive u tabeli; mogu se promeniti pre izvoza.
         selected, order = self.report_columns(kind)
-        with ColumnsDialog(self, "PDF izveštaj — kolone" if kind == "pdf" else "Excel izvoz — kolone",
+        with ColumnsDialog(self, tr("PDF izveštaj — kolone") if kind == "pdf" else tr("Excel izvoz — kolone"),
                            selected, order) as dlg:
             if dlg.ShowModal() != wx.ID_OK:
                 return
@@ -1349,7 +1350,7 @@ class MainFrame(wx.Frame):
     def write_report(self, kind: str, path: Path, columns: list[str] | None = None) -> bool:
         flt = self.current_filter()
         try:
-            with wx.BusyInfo("Pravim izveštaj..."):
+            with wx.BusyInfo(tr("Pravim izveštaj...")):
                 with self.db.session() as s:
                     t = totals(s, flt)
                 if kind == "pdf":
@@ -1357,9 +1358,9 @@ class MainFrame(wx.Frame):
                 else:
                     export_xlsx(self.all_rows, t, self._report_info(), path, columns)
         except (OSError, FontNotFoundError) as err:
-            wx.MessageBox(f"Izvoz nije uspeo:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(tr("Izvoz nije uspeo:\n{0}", err), APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return False
-        dialogs.offer_open(self, path, "PDF izveštaj je sačuvan:" if kind == "pdf" else "Excel izvoz je sačuvan:",
+        dialogs.offer_open(self, path, tr("PDF izveštaj je sačuvan:") if kind == "pdf" else tr("Excel izvoz je sačuvan:"),
                            APP_NAME)
         return True
 
@@ -1371,9 +1372,9 @@ class MainFrame(wx.Frame):
             with self.db.session() as s:
                 count = export_recipients_xlsx(s, path)
         except OSError as err:
-            wx.MessageBox(f"Izvoz nije uspeo:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(tr("Izvoz nije uspeo:\n{0}", err), APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return
-        dialogs.offer_open(self, path, f"Izvezeno primalaca: {count}", APP_NAME)
+        dialogs.offer_open(self, path, tr("Izvezeno primalaca: {0}", count), APP_NAME)
 
     def on_import_template(self, _event) -> None:
         path = self._ask_save_path("Excel (*.xlsx)|*.xlsx", "sablon_uvoz_posiljaka.xlsx")
@@ -1383,15 +1384,15 @@ class MainFrame(wx.Frame):
             with self.db.session() as s:
                 export_import_template(s, path)
         except OSError as err:
-            wx.MessageBox(f"Šablon nije sačuvan:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(tr("Šablon nije sačuvan:\n{0}", err), APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return
-        dialogs.offer_open(self, path, "Šablon je sačuvan:", APP_NAME)
+        dialogs.offer_open(self, path, tr("Šablon je sačuvan:"), APP_NAME)
 
     def on_import(self, _event) -> None:
         with self.db.session() as s:
             has_company = bool(list_companies(s))
         if not has_company:
-            wx.MessageBox("Prvo dodajte firmu (Šifarnici → Firme).", APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Prvo dodajte firmu (Šifarnici → Firme)."), APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return
         with ImportDialog(self, self.db, self.current_company_id()) as dlg:
             dlg.ShowModal()
@@ -1415,11 +1416,11 @@ class MainFrame(wx.Frame):
     def close_with_backup(self) -> bool:
         """Automatska kopija pri zatvaranju (ako je uključena). Vraća False ako korisnik odustane od zatvaranja."""
         try:
-            with wx.BusyInfo("Pravim automatsku rezervnu kopiju..."):
+            with wx.BusyInfo(tr("Pravim automatsku rezervnu kopiju...")):
                 auto_backup(self.db)
         except BackupError as err:
-            return confirm(self, f"Automatska rezervna kopija nije napravljena:\n{err}\n\n"
-                                 "Zatvoriti program bez kopije?", "Rezervna kopija")
+            return confirm(self, tr("Automatska rezervna kopija nije napravljena:\n{0}\n\nZatvoriti program bez "
+                                    "kopije?", err), tr("Rezervna kopija"))
         return True
 
     def _on_close(self, event: wx.CloseEvent) -> None:
@@ -1459,8 +1460,8 @@ class MainFrame(wx.Frame):
         if info is None:
             return
         if not info.available:
-            latest = f" (poslednja objavljena: {info.latest.version_text})" if info.latest else ""
-            wx.MessageBox(f"Imate najnoviju verziju programa: {__version__}{latest}.", "Provera ažuriranja",
+            latest = tr(" (poslednja objavljena: {0})", info.latest.version_text) if info.latest else ""
+            wx.MessageBox(tr("Imate najnoviju verziju programa: {0}{1}.", __version__, latest), tr("Provera ažuriranja"),
                           wx.OK | wx.ICON_INFORMATION, self)
             return
         with updates_ui.UpdateDialog(self, info, updates_service.can_self_update()) as dlg:
@@ -1515,9 +1516,8 @@ class MainFrame(wx.Frame):
         if choice == updates_ui.ID_REMIND:
             with self.db.session() as s:
                 when = updates_service.remind_later(s, info.latest.version_text, days)
-            wx.MessageBox(f"Program će vas ponovo podsetiti na verziju {info.latest.version_text} od "
-                          f"{format_date(when)} (pri pokretanju). Ranije je možete preuzeti preko "
-                          "Pomoć → Proveri ažuriranja…", "Nova verzija", wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Program će vas ponovo podsetiti na verziju {0} od {1} (pri pokretanju). "
+                             "Ranije je možete preuzeti preko Pomoć → Proveri ažuriranja…", info.latest.version_text, format_date(when)), tr("Nova verzija"), wx.OK | wx.ICON_INFORMATION, self)
             return "podseti"
         if choice in (updates_ui.ID_PAGE, updates_ui.ID_DOWNLOAD):
             self._update_choice(info, choice)
@@ -1542,24 +1542,24 @@ class MainFrame(wx.Frame):
 
     def offer_restart(self, path: Path) -> bool:
         if updates_service.is_installer(path):
-            question = (f"Instalacija nove verzije je preuzeta i proverena:\n{path}\n\nZatvoriti ovu verziju i "
-                        "instalirati novu? Pre zatvaranja se pravi automatska rezervna kopija (ako je uključena). "
-                        "Instalacija radi sama, a zatim se nova verzija pokreće.")
-            if not confirm(self, question, "Nova verzija"):
-                wx.MessageBox(f"Novu verziju možete instalirati kasnije pokretanjem fajla:\n{path}", "Nova verzija",
+            question = (tr("Instalacija nove verzije je preuzeta i proverena:\n{0}\n\nZatvoriti ovu verziju "
+                           "i instalirati novu? Pre zatvaranja se pravi automatska rezervna kopija (ako "
+                           "je uključena). Instalacija radi sama, a zatim se nova verzija pokreće.", path))
+            if not confirm(self, question, tr("Nova verzija")):
+                wx.MessageBox(tr("Novu verziju možete instalirati kasnije pokretanjem fajla:\n{0}", path), tr("Nova verzija"),
                               wx.OK | wx.ICON_INFORMATION, self)
                 return False
             self.launch_after_close = path
             self.Close()
             return True
         old = self._old_program(path)
-        after = ("Stara verzija se briše sa diska čim se zatvori." if old else
-                 "Stari program ostaje gde je (nova je preuzeta u drugi folder) i možete ga obrisati.")
-        if not confirm(self, f"Nova verzija je preuzeta i proverena:\n{path}\n\n"
-                             "Zatvoriti ovu verziju i pokrenuti novu? Pre zatvaranja se pravi automatska "
-                             f"rezervna kopija (ako je uključena). {after}",
-                       "Nova verzija"):
-            wx.MessageBox(f"Novu verziju možete pokrenuti kasnije:\n{path}", "Nova verzija",
+        after = (tr("Stara verzija se briše sa diska čim se zatvori.") if old else
+                 tr("Stari program ostaje gde je (nova je preuzeta u drugi folder) i možete ga obrisati."))
+        if not confirm(self, tr("Nova verzija je preuzeta i proverena:\n{0}\n\nZatvoriti ovu verziju i pokrenuti "
+                                "novu? Pre zatvaranja se pravi automatska rezervna kopija (ako je uključena). "
+                                "{1}", path, after),
+                       tr("Nova verzija")):
+            wx.MessageBox(tr("Novu verziju možete pokrenuti kasnije:\n{0}", path), tr("Nova verzija"),
                           wx.OK | wx.ICON_INFORMATION, self)
             return False
         self.launch_after_close = path
@@ -1573,7 +1573,7 @@ class MainFrame(wx.Frame):
             self.popen(command, **kwargs)
             return True
         except OSError as err:
-            what = "Instalacija nove verzije" if updates_service.is_installer(path) else "Nova verzija"
-            wx.MessageBox(f"{what} nije mogla da se pokrene:\n{path}\n{err}\n\nPokrenite je ručno.",
-                          "Nova verzija", wx.OK | wx.ICON_WARNING, self)
+            what = tr("Instalacija nove verzije") if updates_service.is_installer(path) else tr("Nova verzija")
+            wx.MessageBox(tr("{0} nije mogla da se pokrene:\n{1}\n{2}\n\nPokrenite je ručno.", what, path, err),
+                          tr("Nova verzija"), wx.OK | wx.ICON_WARNING, self)
             return False

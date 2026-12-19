@@ -11,6 +11,7 @@ import wx
 from dnevnik.dates import format_date
 from dnevnik.db.models import DeliveryStatus, PickupStatus
 from dnevnik.db.session import Database
+from dnevnik.i18n import tr
 from dnevnik.services.status_check import CheckItem, apply_check, check_items
 from dnevnik.ui.widgets import fit_to_screen
 
@@ -49,23 +50,23 @@ def copy_to_clipboard(text: str) -> bool:
 
 def copied_text(number: str, ok: bool, prefix: str = "") -> str:
     """Poruka posle kopiranja; `prefix` = početak broja koji se bira na stranici (City Express)."""
-    choose = f"na stranici kurira izaberite {prefix}, pa " if prefix else ""
+    choose = tr("na stranici kurira izaberite {0}, pa ", prefix) if prefix else ""
     if ok:
-        return (f"Broj {number} je kopiran — {choose}nalepite ga" + ("" if prefix else " na stranici kurira")
-                + " (Ctrl+V).")
-    return f"Clipboard je zauzet, broj nije kopiran — {choose}prepišite ga ručno: {number}"
+        return (tr("Broj {0} je kopiran — {1}nalepite ga", number, choose) + ("" if prefix else tr(" na stranici kurira"))
+                + tr(" (Ctrl+V)."))
+    return tr("Clipboard je zauzet, broj nije kopiran — {0}prepišite ga ručno: {1}", choose, number)
 
 
 def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
     """Kopira broj pošiljke i otvara zvaničnu stranicu kurira; vraća (otvorena, kopiran broj)."""
     problem = item.page_problem()
     if problem:
-        wx.MessageBox(problem, "Stranica za praćenje", wx.OK | wx.ICON_INFORMATION, parent)
+        wx.MessageBox(problem, tr("Stranica za praćenje"), wx.OK | wx.ICON_INFORMATION, parent)
         return False, False
     copied = copy_to_clipboard(item.page_number)
     if not launch_browser(item.tracking_url):
-        wx.MessageBox(f"Pregledač nije mogao da se otvori.\nAdresa: {item.tracking_url}\n"
-                      + copied_text(item.page_number, copied, item.page_prefix), "Stranica za praćenje",
+        wx.MessageBox(tr("Pregledač nije mogao da se otvori.\nAdresa: {0}\n", item.tracking_url)
+                      + copied_text(item.page_number, copied, item.page_prefix), tr("Stranica za praćenje"),
                       wx.OK | wx.ICON_WARNING, parent)
         return False, copied
     return True, copied
@@ -74,22 +75,22 @@ def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
 def summary_text(changed: int, total: int) -> str:
     """Poruka u donjoj traci glavnog prozora posle provere statusa."""
     if not changed:
-        return f"Provera statusa: bez promena ({total} proverenih)." if total else "Provera statusa: nema pošiljaka."
-    return f"Provera statusa: promenjeno {changed} od {total} pošiljaka."
+        return tr("Provera statusa: bez promena ({0} proverenih).", total) if total else tr("Provera statusa: nema pošiljaka.")
+    return tr("Provera statusa: promenjeno {0} od {1} pošiljaka.", changed, total)
 
 
-SAVE_NEXT, SAVE_CLOSE = "Upiši i sledeća", "Upiši i zatvori"
-SKIP_NEXT, SKIP_CLOSE = "Sledeća bez izmene", "Zatvori bez izmene"
+SAVE_NEXT, SAVE_CLOSE = tr("Upiši i sledeća"), tr("Upiši i zatvori")
+SKIP_NEXT, SKIP_CLOSE = tr("Sledeća bez izmene"), tr("Zatvori bez izmene")
 
-COLUMNS = [("Datum slanja", 95), ("Primalac", 190), ("Kurir", 110), ("Broj pošiljke", 150),
-           ("Preuzimanje", 110), ("Isporuka", 150)]
+COLUMNS = [(tr("Datum slanja"), 95), (tr("Primalac"), 190), (tr("Kurir"), 110), (tr("Broj pošiljke"), 150),
+           (tr("Preuzimanje"), 110), (tr("Isporuka"), 150)]
 
 
 class StatusCheckDialog(wx.Dialog):
     """Provera označenih pošiljaka jedna po jedna: stranica kurira → upis statusa → sledeća."""
 
     def __init__(self, parent, db: Database, shipment_ids: list[int]):
-        super().__init__(parent, title="Provera statusa kod kurira", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Provera statusa kod kurira"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         fit_to_screen(self, 900, 600)
         self.db = db
         with db.session() as s:
@@ -102,18 +103,18 @@ class StatusCheckDialog(wx.Dialog):
             self.list.InsertColumn(i, label, width=self.FromDIP(width))
         self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, self._on_list_select)
 
-        box = wx.StaticBoxSizer(wx.VERTICAL, self, "Izabrana pošiljka")
+        box = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Izabrana pošiljka"))
         sb = box.GetStaticBox()
         self.title = wx.StaticText(sb)
         self.title.SetFont(self.title.GetFont().Bold())
         self.hint = wx.StaticText(sb)
-        self.open_button = wx.Button(sb, label="Otvori stranicu za praćenje")
+        self.open_button = wx.Button(sb, label=tr("Otvori stranicu za praćenje"))
         self.open_button.Bind(wx.EVT_BUTTON, lambda e: self.open_page())
         # Zahtev vlasnika (4d): broj se kopira i bez ponovnog otvaranja stranice (više pošiljaka istog kurira).
-        self.copy_button = wx.Button(sb, label="Kopiraj broj")
+        self.copy_button = wx.Button(sb, label=tr("Kopiraj broj"))
         self.copy_button.Bind(wx.EVT_BUTTON, lambda e: self.copy_number())
         self.picked_up = wx.CheckBox(sb, label=PickupStatus.PICKED_UP.label)
-        self.delivery = wx.RadioBox(sb, label="Isporuka", choices=[s.label for s in DeliveryStatus],
+        self.delivery = wx.RadioBox(sb, label=tr("Isporuka"), choices=[s.label for s in DeliveryStatus],
                                     majorDimension=2, style=wx.RA_SPECIFY_COLS)
         self.save_button = wx.Button(sb, label=SAVE_NEXT)
         self.save_button.SetDefault()
@@ -136,7 +137,7 @@ class StatusCheckDialog(wx.Dialog):
         box.Add(actions, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         self.info = wx.StaticText(self)
-        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
+        close = wx.Button(self, wx.ID_CLOSE, tr("Zatvori"))
         close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         self.SetEscapeId(wx.ID_CLOSE)
         bottom = wx.BoxSizer(wx.HORIZONTAL)
@@ -144,9 +145,9 @@ class StatusCheckDialog(wx.Dialog):
         bottom.Add(close, 0)
 
         intro = wx.StaticText(self, label=(
-            "Program otvara zvaničnu stranicu kurira i kopira broj pošiljke — na stranici ga nalepite (Ctrl+V).\n"
+            tr("Program otvara zvaničnu stranicu kurira i kopira broj pošiljke — na stranici ga nalepite (Ctrl+V).\n"
             "Za sledeću pošiljku stranica ne mora ponovo da se otvara: „Kopiraj broj“ (broj se kopira i pri izboru).\n"
-            "Status koji vidite na stranici označite ovde i kliknite „Upiši i sledeća“. Promena se upisuje u istoriju."))
+            "Status koji vidite na stranici označite ovde i kliknite „Upiši i sledeća“. Promena se upisuje u istoriju.")))
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(intro, 0, wx.ALL, 12)
         sizer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
@@ -161,7 +162,7 @@ class StatusCheckDialog(wx.Dialog):
             self.select(0)
         else:
             self._enable(False)
-            self.title.SetLabel("Nema pošiljaka za proveru.")
+            self.title.SetLabel(tr("Nema pošiljaka za proveru."))
         self._update_info()
         self.CentreOnParent()
 
@@ -179,7 +180,7 @@ class StatusCheckDialog(wx.Dialog):
             ctrl.Enable(on)
 
     def _update_info(self) -> None:
-        self.info.SetLabel(f"Pošiljaka: {len(self.items)} | promenjeno: {len(set(self.changed_ids))}")
+        self.info.SetLabel(tr("Pošiljaka: {0} | promenjeno: {1}", len(self.items), len(set(self.changed_ids))))
 
     def _on_list_select(self, event: wx.ListEvent) -> None:
         # select() i sam označava red u spisku, što šalje ovaj događaj; tada se ništa ne ponavlja
@@ -202,7 +203,7 @@ class StatusCheckDialog(wx.Dialog):
             self.list.EnsureVisible(idx)
         self._enable(True)
         self.title.SetLabel(f"{idx + 1}/{len(self.items)}: {item.recipient_name} — {item.courier_name} — "
-                            f"{item.tracking_number or 'bez broja'}")
+                            f"{item.tracking_number or tr('bez broja')}")
         problem = item.page_problem()
         self.open_button.Enable(problem is None)
         self.copy_button.Enable(bool(item.tracking_number))

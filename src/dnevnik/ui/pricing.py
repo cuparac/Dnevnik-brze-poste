@@ -8,33 +8,34 @@ import wx
 
 from dnevnik import APP_NAME
 from dnevnik.db.session import Database
+from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
 from dnevnik.services import pricing
 from dnevnik.services.couriers import list_couriers
 from dnevnik.ui import dialogs
 from dnevnik.ui.widgets import fit_to_screen
 
-KIND_CHOICES = [(pricing.KIND_WEIGHT, "Paket po težini („do X kg“)"),
-                (pricing.KIND_SPECIAL, "Posebna stavka (jedinstvena cena, npr. putnička guma)")]
+KIND_CHOICES = [(pricing.KIND_WEIGHT, tr("Paket po težini („do X kg“)")),
+                (pricing.KIND_SPECIAL, tr("Posebna stavka (jedinstvena cena, npr. putnička guma)"))]
 
 
 class PriceItemDialog(dialogs._FormDialog):
     """Jedna stavka cenovnika: paket po težini (težina do, cena) ili posebna stavka (naziv, cena)."""
 
     def __init__(self, parent, db: Database, courier_id: int, courier_name: str, item_id: int | None = None):
-        super().__init__(parent, ("Nova stavka cenovnika" if item_id is None else "Izmena stavke cenovnika")
+        super().__init__(parent, (tr("Nova stavka cenovnika") if item_id is None else tr("Izmena stavke cenovnika"))
                          + f" — {courier_name}")
         self.db = db
         self.courier_id = courier_id
         self.item_id = item_id
         p = self.panel
-        self.kind = self.add_field("Vrsta", wx.Choice(p, choices=[label for _k, label in KIND_CHOICES]))
+        self.kind = self.add_field(tr("Vrsta"), wx.Choice(p, choices=[label for _k, label in KIND_CHOICES]))
         self.kind.SetSelection(0)
-        self.weight = self.add_field("Težina do (kg) *", wx.TextCtrl(p))
-        self.weight.SetHint("npr. 2 ili 0,5")
-        self.name = self.add_field("Naziv *", wx.ComboBox(p, choices=pricing.BASIC_KINDS, style=wx.CB_DROPDOWN))
-        self.price = self.add_field("Cena (RSD) *", wx.TextCtrl(p))
-        self.price.SetHint("npr. 450,00")
+        self.weight = self.add_field(tr("Težina do (kg) *"), wx.TextCtrl(p))
+        self.weight.SetHint(tr("npr. 2 ili 0,5"))
+        self.name = self.add_field(tr("Naziv *"), wx.ComboBox(p, choices=[pricing.display_kind(k) for k in pricing.BASIC_KINDS], style=wx.CB_DROPDOWN))
+        self.price = self.add_field(tr("Cena (RSD) *"), wx.TextCtrl(p))
+        self.price.SetHint(tr("npr. 450,00"))
         if item_id is not None:
             from dnevnik.db.models import PriceItem
 
@@ -46,7 +47,7 @@ class PriceItemDialog(dialogs._FormDialog):
             self.price.SetValue(d.price)
         self.kind.Bind(wx.EVT_CHOICE, lambda _e: self._update_kind())
         self.show_field(self.name, True)
-        self.finish_layout("Sačuvaj stavku", width=480)
+        self.finish_layout(tr("Sačuvaj stavku"), width=480)
         self._update_kind()
 
     def item_kind(self) -> str:
@@ -75,7 +76,7 @@ class PriceItemDialog(dialogs._FormDialog):
 
 class PriceListDialog(wx.Dialog):
     def __init__(self, parent, db: Database):
-        super().__init__(parent, title="Cenovnik kurira", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Cenovnik kurira"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         fit_to_screen(self, 720, 480)
         self.db = db
         with db.session() as s:
@@ -84,7 +85,7 @@ class PriceListDialog(wx.Dialog):
         self.courier.SetSelection(0)
         self.courier.Bind(wx.EVT_CHOICE, lambda _e: self.load())
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
-        for i, (label, width) in enumerate((("Vrsta", 90), ("Težina / naziv", 260), ("Cena (RSD)", 120))):
+        for i, (label, width) in enumerate(((tr("Vrsta"), 90), (tr("Težina / naziv"), 260), (tr("Cena (RSD)"), 120))):
             self.list.InsertColumn(i, label, width=self.FromDIP(width),
                                    format=wx.LIST_FORMAT_RIGHT if i == 2 else wx.LIST_FORMAT_LEFT)
         self.info = wx.StaticText(self, label="")
@@ -92,10 +93,10 @@ class PriceListDialog(wx.Dialog):
         self.item_ids: list[int] = []
         self.item_buttons: list[wx.Button] = []
         for label, handler, needs_item in (
-                ("Dodaj stavku…", self.on_add, False), ("Izmeni stavku…", self.on_edit, True),
-                ("Obriši stavku", self.on_delete_item, True), (None, None, False),
-                ("Sačuvaj Excel šablon…", self.on_template, False), ("Uvezi cenovnik…", self.on_import, False),
-                ("Obriši cenovnik kurira", self.on_delete, False)):
+                (tr("Dodaj stavku…"), self.on_add, False), (tr("Izmeni stavku…"), self.on_edit, True),
+                (tr("Obriši stavku"), self.on_delete_item, True), (None, None, False),
+                (tr("Sačuvaj Excel šablon…"), self.on_template, False), (tr("Uvezi cenovnik…"), self.on_import, False),
+                (tr("Obriši cenovnik kurira"), self.on_delete, False)):
             if label is None:
                 buttons.AddSpacer(10)
                 continue
@@ -108,12 +109,12 @@ class PriceListDialog(wx.Dialog):
         self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda _e: self._update_buttons())
         self.list.Bind(wx.EVT_LIST_ITEM_DESELECTED, lambda _e: self._update_buttons())
         buttons.AddStretchSpacer()
-        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
+        close = wx.Button(self, wx.ID_CLOSE, tr("Zatvori"))
         close.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(wx.ID_CLOSE))
         self.SetEscapeId(wx.ID_CLOSE)
         buttons.Add(close, 0, wx.EXPAND)
         top = wx.BoxSizer(wx.HORIZONTAL)
-        top.Add(wx.StaticText(self, label="Kurirska služba:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        top.Add(wx.StaticText(self, label=tr("Kurirska služba:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
         top.Add(self.courier, 0)
         left = wx.BoxSizer(wx.VERTICAL)
         left.Add(top, 0, wx.BOTTOM, 8)
@@ -150,8 +151,8 @@ class PriceListDialog(wx.Dialog):
             if item_id == select_id:
                 self.list.Select(idx)
                 self.list.EnsureVisible(idx)
-        self.info.SetLabel(f"Stavki u cenovniku: {len(rows)}" if rows else
-                           "Kurir nema cenovnik. Dodajte stavke (Dodaj stavku…) ili uvezite popunjen Excel šablon.")
+        self.info.SetLabel(tr("Stavki u cenovniku: {0}", len(rows)) if rows else
+                           tr("Kurir nema cenovnik. Dodajte stavke (Dodaj stavku…) ili uvezite popunjen Excel šablon."))
         self._update_buttons()
         self.Layout()
 
@@ -190,7 +191,7 @@ class PriceListDialog(wx.Dialog):
             return False
         idx = self.list.GetFirstSelected()
         what = f"{self.list.GetItemText(idx, 1)} — {self.list.GetItemText(idx, 2)} RSD"
-        if not dialogs.confirm(self, f"Obrisati stavku cenovnika „{what}“?\n\nVeć unete pošiljke ostaju kakve jesu."):
+        if not dialogs.confirm(self, tr("Obrisati stavku cenovnika „{0}“?\n\nVeć unete pošiljke ostaju kakve jesu.", what)):
             return False
         with self.db.session() as s:
             pricing.delete_item(s, item_id)
@@ -198,7 +199,7 @@ class PriceListDialog(wx.Dialog):
         return True
 
     def on_template(self) -> Path | None:
-        with wx.FileDialog(self, "Sačuvaj šablon cenovnika", defaultFile="cenovnik_kurira.xlsx",
+        with wx.FileDialog(self, tr("Sačuvaj šablon cenovnika"), defaultFile="cenovnik_kurira.xlsx",
                            wildcard="Excel (*.xlsx)|*.xlsx", style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
             if dlg.ShowModal() != wx.ID_OK:
                 return None
@@ -207,13 +208,13 @@ class PriceListDialog(wx.Dialog):
             with self.db.session() as s:
                 pricing.export_template(s, path)
         except OSError as err:
-            wx.MessageBox(f"Šablon nije sačuvan:\n{err}", APP_NAME, wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(tr("Šablon nije sačuvan:\n{0}", err), APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return None
-        dialogs.offer_open(self, path, "Šablon cenovnika je sačuvan (sa trenutnim cenama, ako ih ima):", APP_NAME)
+        dialogs.offer_open(self, path, tr("Šablon cenovnika je sačuvan (sa trenutnim cenama, ako ih ima):"), APP_NAME)
         return path
 
     def on_import(self) -> None:
-        with wx.FileDialog(self, "Izaberite popunjen šablon cenovnika", wildcard="Excel (*.xlsx)|*.xlsx",
+        with wx.FileDialog(self, tr("Izaberite popunjen šablon cenovnika"), wildcard="Excel (*.xlsx)|*.xlsx",
                            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dlg:
             if dlg.ShowModal() != wx.ID_OK:
                 return
@@ -229,10 +230,10 @@ class PriceListDialog(wx.Dialog):
             dialogs.show_errors(self, [str(err)])
             return 0
         if preview.errors:
-            dialogs.show_errors(self, ["Cenovnik nije uvezen; ispravite fajl:"] + preview.errors[:30])
+            dialogs.show_errors(self, [tr("Cenovnik nije uvezen; ispravite fajl:")] + preview.errors[:30])
             return 0
         text = "\n".join(preview.summary())
-        if not dialogs.confirm(self, f"Uvesti cenovnik?\n\n{text}\n\nPostojeći cenovnik ovih kurira se zamenjuje."):
+        if not dialogs.confirm(self, tr("Uvesti cenovnik?\n\n{0}\n\nPostojeći cenovnik ovih kurira se zamenjuje.", text)):
             return 0
         try:
             with self.db.session() as s:
@@ -252,8 +253,8 @@ class PriceListDialog(wx.Dialog):
         if cid is None or not self.list.GetItemCount():
             return
         name = self.courier.GetStringSelection()
-        if not dialogs.confirm(self, f"Obrisati ceo cenovnik kurira {name}?\n\nVrsta i težina već unetih "
-                                     "pošiljaka ostaju kakve jesu."):
+        if not dialogs.confirm(self, tr("Obrisati ceo cenovnik kurira {0}?\n\nVrsta i težina već unetih pošiljaka ostaju "
+                                        "kakve jesu.", name)):
             return
         with self.db.session() as s:
             pricing.delete_price_list(s, cid)

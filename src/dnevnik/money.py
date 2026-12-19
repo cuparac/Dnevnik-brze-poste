@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from dnevnik.i18n import tr
+
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
 
@@ -31,7 +33,7 @@ def parse_amount(value: object) -> Decimal:
     elif isinstance(value, str):
         text = value.strip().replace(" ", "").replace(" ", "")
         if text == "":
-            raise MoneyError("Iznos nije unet.")
+            raise MoneyError(tr("Iznos nije unet."))
         if "," in text:
             text = text.replace(".", "").replace(",", ".")
         elif _THOUSANDS_DOT.match(text):
@@ -39,11 +41,11 @@ def parse_amount(value: object) -> Decimal:
         try:
             result = Decimal(text)
         except InvalidOperation as exc:
-            raise MoneyError(f"Neispravan iznos: {value!r}") from exc
+            raise MoneyError(tr("Neispravan iznos: {0!r}", value)) from exc
     else:
-        raise MoneyError(f"Nepodržan tip iznosa: {type(value).__name__}")
+        raise MoneyError(tr("Nepodržan tip iznosa: {0}", type(value).__name__))
     if not result.is_finite():
-        raise MoneyError("Neispravan iznos.")
+        raise MoneyError(tr("Neispravan iznos."))
     return result.quantize(CENT, rounding=ROUND_HALF_UP)
 
 

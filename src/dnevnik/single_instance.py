@@ -20,13 +20,15 @@ from typing import Callable
 
 import wx
 
+from dnevnik.i18n import tr
+
 NORMAL_WAIT_S = 1.5  # program upravo zatvoren (npr. ponovno pokretanje odmah posle zatvaranja)
 UPDATE_WAIT_S = 120.0  # posle ažuriranja: stara verzija pravi kopiju i briše se
 POLL_S = 0.25
 
-ALREADY_RUNNING = ("Dnevnik brze pošte je već otvoren na ovom računaru.\n\n"
+ALREADY_RUNNING = (tr("Dnevnik brze pošte je već otvoren na ovom računaru.\n\n"
                    "Pređite na otvoren prozor programa (traka zadataka na Windows-u, Dock na Mac-u). "
-                   "Program se ne pokreće dva puta, da se podaci u bazi ne bi pomešali.")
+                   "Program se ne pokreće dva puta, da se podaci u bazi ne bi pomešali."))
 
 
 def lock_name(db_path: Path) -> str:

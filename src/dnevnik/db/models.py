@@ -10,6 +10,7 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Stri
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from dnevnik.db.types import Money
+from dnevnik.i18n import tr
 
 
 class Base(DeclarativeBase):
@@ -22,7 +23,7 @@ class PostagePayer(str, enum.Enum):
 
     @property
     def label(self) -> str:
-        return {"posiljalac": "Pošiljalac", "primalac": "Primalac"}[self.value]
+        return {"posiljalac": tr("Pošiljalac"), "primalac": tr("Primalac")}[self.value]
 
 
 class DeliveryStatus(str, enum.Enum):
@@ -34,10 +35,10 @@ class DeliveryStatus(str, enum.Enum):
     @property
     def label(self) -> str:
         return {
-            "u_transportu": "U transportu",
-            "isporucena": "Isporučena",
-            "vracena": "Vraćena",
-            "problem": "Problem sa isporukom",
+            "u_transportu": tr("U transportu"),
+            "isporucena": tr("Isporučena"),
+            "vracena": tr("Vraćena"),
+            "problem": tr("Problem sa isporukom"),
         }[self.value]
 
 
@@ -49,7 +50,7 @@ class PickupStatus(str, enum.Enum):
 
     @property
     def label(self) -> str:
-        return {"ceka": "Čeka kurira", "preuzeto": "Kurir preuzeo"}[self.value]
+        return {"ceka": tr("Čeka kurira"), "preuzeto": tr("Kurir preuzeo")}[self.value]
 
     @classmethod
     def from_bool(cls, picked_up: bool) -> "PickupStatus":
@@ -62,7 +63,7 @@ class RecipientKind(str, enum.Enum):
 
     @property
     def label(self) -> str:
-        return {"fizicko": "Fizičko lice", "pravno": "Pravno lice"}[self.value]
+        return {"fizicko": tr("Fizičko lice"), "pravno": tr("Pravno lice")}[self.value]
 
 
 class InvoiceStatus(str, enum.Enum):
@@ -75,9 +76,9 @@ class InvoiceStatus(str, enum.Enum):
     @property
     def label(self) -> str:
         return {
-            "nije_fakturisano": "Nije fakturisano",
-            "delimicno_fakturisano": "Delimično fakturisano",
-            "fakturisano": "Fakturisano",
+            "nije_fakturisano": tr("Nije fakturisano"),
+            "delimicno_fakturisano": tr("Delimično fakturisano"),
+            "fakturisano": tr("Fakturisano"),
         }[self.value]
 
 
@@ -91,9 +92,9 @@ class CodStatus(str, enum.Enum):
     @property
     def label(self) -> str:
         return {
-            "nije_isplacen": "Nije isplaćen",
-            "delimicno_isplacen": "Delimično isplaćen",
-            "isplacen": "Isplaćen",
+            "nije_isplacen": tr("Nije isplaćen"),
+            "delimicno_isplacen": tr("Delimično isplaćen"),
+            "isplacen": tr("Isplaćen"),
         }[self.value]
 
 
@@ -106,11 +107,11 @@ class StatusKind(str, enum.Enum):
 
     @property
     def label(self) -> str:
-        return {"preuzimanje": "Preuzimanje", "isporuka": "Isporuka",
-                "fakturisanje": "Fakturisanje", "otkup": "Isplata otkupa", "brisanje": "Brisanje"}[self.value]
+        return {"preuzimanje": tr("Preuzimanje"), "isporuka": tr("Isporuka"),
+                "fakturisanje": tr("Fakturisanje"), "otkup": tr("Isplata otkupa"), "brisanje": tr("Brisanje")}[self.value]
 
 
-DELETION_LABELS = {"aktivna": "Aktivna", "obrisana": "Obrisana"}
+DELETION_LABELS = {"aktivna": tr("Aktivna"), "obrisana": tr("Obrisana")}
 
 
 class Company(Base):

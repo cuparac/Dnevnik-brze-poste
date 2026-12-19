@@ -12,12 +12,13 @@ import wx.adv
 
 from dnevnik import APP_NAME, __version__
 from dnevnik.db.session import Database
+from dnevnik.i18n import tr
 from dnevnik.paths import changelog_path, manual_path, resource_dir
 from dnevnik.services.backup import auto_settings
 
 AUTHOR = "Milan Janković"
 CONTACT_EMAIL = "crazy.cuparac@gmail.com"  # kontakt autora (zahtev vlasnika 2026-12-06)
-POSTAL_SOURCE = "Poštanski brojevi u predlozima za mesto: spisak pošta Pošte Srbije (jun 2026)."
+POSTAL_SOURCE = tr("Poštanski brojevi u predlozima za mesto: spisak pošta Pošte Srbije (jun 2026).")
 COPYRIGHT_YEAR = 2026
 ICON_SIZE = 96
 
@@ -25,7 +26,7 @@ ICON_SIZE = 96
 def copyright_text(today: date | None = None) -> str:
     year = (today or date.today()).year
     years = str(COPYRIGHT_YEAR) if year <= COPYRIGHT_YEAR else f"{COPYRIGHT_YEAR}–{year}"
-    return f"© {years} {AUTHOR}. Sva prava zadržana."
+    return tr("© {0} {1}. Sva prava zadržana.", years, AUTHOR)
 
 
 def platform_text() -> str:
@@ -47,19 +48,19 @@ def icon_bitmap(size: int) -> wx.Bitmap:
 
 class AboutDialog(wx.Dialog):
     def __init__(self, parent, db: Database):
-        super().__init__(parent, title="O programu")
+        super().__init__(parent, title=tr("O programu"))
         with db.session() as s:
             backup_folder = auto_settings(s, db.path).folder
         self.icon = wx.StaticBitmap(self, bitmap=icon_bitmap(self.FromDIP(ICON_SIZE)))
         name = wx.StaticText(self, label=APP_NAME)
         name.SetFont(name.GetFont().Bold().Scaled(1.6))
-        mode = "zapakovan program" if getattr(sys, "frozen", False) else "pokrenut iz izvornog koda"
-        self.version = wx.StaticText(self, label=f"Verzija {__version__} — {platform_text()} ({mode})")
-        self.author = wx.StaticText(self, label=f"Autor: {AUTHOR}")
+        mode = tr("zapakovan program") if getattr(sys, "frozen", False) else tr("pokrenut iz izvornog koda")
+        self.version = wx.StaticText(self, label=tr("Verzija {0} — {1} ({2})", __version__, platform_text(), mode))
+        self.author = wx.StaticText(self, label=tr("Autor: {0}", AUTHOR))
         self.author.SetFont(self.author.GetFont().Bold())
         self.copyright = wx.StaticText(self, label=copyright_text())
         contact = wx.BoxSizer(wx.HORIZONTAL)
-        contact.Add(wx.StaticText(self, label="Kontakt:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        contact.Add(wx.StaticText(self, label=tr("Kontakt:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         self.contact = wx.adv.HyperlinkCtrl(self, label=CONTACT_EMAIL, url=f"mailto:{CONTACT_EMAIL}")
         self.contact.Bind(wx.adv.EVT_HYPERLINK, lambda e: self.write_email())
         contact.Add(self.contact, 0, wx.ALIGN_CENTER_VERTICAL)
@@ -67,11 +68,11 @@ class AboutDialog(wx.Dialog):
         # Putanje su linkovi: klik otvara folder u Exploreru (Windows) ili Finder-u (macOS).
         details = wx.FlexGridSizer(cols=2, vgap=4, hgap=10)
         self.folder_links: dict[str, wx.adv.HyperlinkCtrl] = {}
-        for key, label, value, folder in (("db", "Baza podataka:", db.path, Path(db.path).parent),
-                                          ("backup", "Automatske kopije:", backup_folder, Path(backup_folder))):
+        for key, label, value, folder in (("db", tr("Baza podataka:"), db.path, Path(db.path).parent),
+                                          ("backup", tr("Automatske kopije:"), backup_folder, Path(backup_folder))):
             details.Add(wx.StaticText(self, label=label), 0, wx.ALIGN_CENTER_VERTICAL)
             link = wx.adv.HyperlinkCtrl(self, label=str(value), url=folder.as_uri())
-            link.SetToolTip("Otvori folder")
+            link.SetToolTip(tr("Otvori folder"))
             link.Bind(wx.adv.EVT_HYPERLINK, lambda e, f=folder: self.open_folder(f))
             self.folder_links[key] = link
             details.Add(link, 0, wx.ALIGN_CENTER_VERTICAL)
@@ -91,7 +92,7 @@ class AboutDialog(wx.Dialog):
         top.Add(self.icon, 0, wx.ALIGN_TOP | wx.RIGHT, 16)
         top.Add(text_col, 1, wx.EXPAND)
 
-        close = wx.Button(self, wx.ID_OK, "Zatvori")
+        close = wx.Button(self, wx.ID_OK, tr("Zatvori"))
         close.SetDefault()
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(top, 1, wx.EXPAND | wx.ALL, 16)
@@ -106,12 +107,12 @@ class AboutDialog(wx.Dialog):
     def open_folder(self, folder: Path) -> bool:
         """Otvara folder baze ili automatskih kopija u Exploreru / Finder-u."""
         if not folder.is_dir():
-            wx.MessageBox(f"Folder još ne postoji (pravi se pri prvoj automatskoj kopiji, kad zatvorite program):"
-                          f"\n{folder}", "O programu", wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Folder još ne postoji (pravi se pri prvoj automatskoj kopiji, kad zatvorite "
+                             "program):\n{0}", folder), tr("O programu"), wx.OK | wx.ICON_INFORMATION, self)
             return False
         if self.launch_folder(str(folder)):
             return True
-        wx.MessageBox(f"Folder nije mogao da se otvori:\n{folder}", "O programu", wx.OK | wx.ICON_WARNING, self)
+        wx.MessageBox(tr("Folder nije mogao da se otvori:\n{0}", folder), tr("O programu"), wx.OK | wx.ICON_WARNING, self)
         return False
 
     def write_email(self) -> bool:
@@ -119,9 +120,9 @@ class AboutDialog(wx.Dialog):
         if self.launch(f"mailto:{CONTACT_EMAIL}"):
             return True
         copied = (self.copy_text or _copy_to_clipboard)(CONTACT_EMAIL)
-        message = ("Program za e-poštu nije mogao da se otvori. Adresa je kopirana — nalepite je u svoju e-poštu:"
-                   if copied else "Program za e-poštu nije mogao da se otvori. Pišite na adresu:")
-        wx.MessageBox(f"{message}\n{CONTACT_EMAIL}", "Kontakt", wx.OK | wx.ICON_INFORMATION, self)
+        message = (tr("Program za e-poštu nije mogao da se otvori. Adresa je kopirana — nalepite je u svoju e-poštu:")
+                   if copied else tr("Program za e-poštu nije mogao da se otvori. Pišite na adresu:"))
+        wx.MessageBox(f"{message}\n{CONTACT_EMAIL}", tr("Kontakt"), wx.OK | wx.ICON_INFORMATION, self)
         return False
 
 
@@ -138,12 +139,12 @@ def open_manual(parent: wx.Window, launch=None) -> bool:
     """Otvara korisničko uputstvo u podrazumevanom pregledaču."""
     path = manual_path()
     if not path.is_file():
-        wx.MessageBox(f"Korisničko uputstvo nije pronađeno:\n{path}", "Korisničko uputstvo",
+        wx.MessageBox(tr("Korisničko uputstvo nije pronađeno:\n{0}", path), tr("Korisničko uputstvo"),
                       wx.OK | wx.ICON_WARNING, parent)
         return False
     if (launch or wx.LaunchDefaultBrowser)(path.as_uri()):
         return True
-    wx.MessageBox(f"Pregledač nije mogao da se otvori. Uputstvo je ovde:\n{path}", "Korisničko uputstvo",
+    wx.MessageBox(tr("Pregledač nije mogao da se otvori. Uputstvo je ovde:\n{0}", path), tr("Korisničko uputstvo"),
                   wx.OK | wx.ICON_WARNING, parent)
     return False
 
@@ -154,17 +155,17 @@ class ChangelogDialog(wx.Dialog):
     def __init__(self, parent, path: Path | None = None):
         from dnevnik.services.changes import all_changes_text
 
-        super().__init__(parent, title="Izmene po verzijama", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Izmene po verzijama"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         path = path or changelog_path()
         try:
-            self.text = all_changes_text(path.read_text(encoding="utf-8")) or "(spisak izmena je prazan)"
+            self.text = all_changes_text(path.read_text(encoding="utf-8")) or tr("(spisak izmena je prazan)")
         except OSError:
-            self.text = "Spisak izmena nije pronađen uz program."
-        heading = wx.StaticText(self, label=f"{APP_NAME} — instalirana verzija {__version__}")
+            self.text = tr("Spisak izmena nije pronađen uz program.")
+        heading = wx.StaticText(self, label=tr("{0} — instalirana verzija {1}", APP_NAME, __version__))
         heading.SetFont(heading.GetFont().Bold())
         self.view = wx.TextCtrl(self, value=self.text, style=wx.TE_MULTILINE | wx.TE_READONLY,
                                 size=self.FromDIP(wx.Size(680, 420)))
-        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
+        close = wx.Button(self, wx.ID_CLOSE, tr("Zatvori"))
         close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         self.SetEscapeId(wx.ID_CLOSE)
         sizer = wx.BoxSizer(wx.VERTICAL)

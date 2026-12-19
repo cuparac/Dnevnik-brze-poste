@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy import Engine, create_engine, event, func, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from dnevnik.i18n import tr
 from dnevnik.paths import resource_dir
 
 
@@ -104,7 +105,7 @@ def upgrade_to_head(engine: Engine) -> None:
                 command.upgrade(cfg, "head")
                 broken = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
                 if broken:
-                    raise RuntimeError(f"Nadogradnja baze nije uspela: neispravne veze u tabelama ({broken[:3]}).")
+                    raise RuntimeError(tr("Nadogradnja baze nije uspela: neispravne veze u tabelama ({0}).", broken[:3]))
         finally:
             connection.exec_driver_sql("PRAGMA foreign_keys=ON")
             connection.commit()

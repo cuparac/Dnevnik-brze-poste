@@ -11,11 +11,12 @@ import sys
 
 import wx
 
+from dnevnik.i18n import tr
 from dnevnik.services.settings import get_setting, set_setting
 
 SETTING = "izgled"
 SYSTEM, LIGHT, DARK = "sistemski", "svetli", "tamni"
-CHOICES = [(SYSTEM, "Sistemski (kao operativni sistem)"), (LIGHT, "Svetli"), (DARK, "Tamni")]
+CHOICES = [(SYSTEM, tr("Sistemski (kao operativni sistem)")), (LIGHT, tr("Svetli")), (DARK, tr("Tamni"))]
 VALUES = [value for value, _label in CHOICES]
 
 APPLIED, RESTART, FAILED = "primenjeno", "posle ponovnog pokretanja", "nije uspelo"

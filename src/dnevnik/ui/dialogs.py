@@ -9,6 +9,7 @@ import wx
 from dnevnik.dates import DateError
 from dnevnik.db.models import Company, Courier, DeliveryStatus, PickupStatus, PostagePayer, Recipient, RecipientKind
 from dnevnik.db.session import Database
+from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError, pricing
 from dnevnik.services.companies import (
@@ -36,10 +37,10 @@ from dnevnik.ui.widgets import DateField, SuggestionPopup, date_row, screen_area
 
 
 def show_errors(parent: wx.Window, errors: list[str]) -> None:
-    wx.MessageBox("\n".join(errors), "Proverite unete podatke", wx.OK | wx.ICON_WARNING, parent)
+    wx.MessageBox("\n".join(errors), tr("Proverite unete podatke"), wx.OK | wx.ICON_WARNING, parent)
 
 
-def confirm(parent: wx.Window, message: str, title: str = "Potvrda") -> bool:
+def confirm(parent: wx.Window, message: str, title: str = tr("Potvrda")) -> bool:
     """Pitanje Da/Ne; podrazumevano je „Ne“ da slučajan Enter ništa ne promeni."""
     return wx.MessageBox(message, title, wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, parent) == wx.YES
 
@@ -49,11 +50,11 @@ open_file = wx.LaunchDefaultApplication  # zamenjivo u testovima
 
 def offer_open(parent: wx.Window, path, message: str, title: str) -> bool:
     """Posle snimanja izveštaja pita da li da se fajl otvori; True ako je otvoren."""
-    if not confirm(parent, f"{message}\n{path}\n\nDa li želite da ga otvorite?", title):
+    if not confirm(parent, tr("{0}\n{1}\n\nDa li želite da ga otvorite?", message, path), title):
         return False
     if open_file(str(path)):
         return True
-    wx.MessageBox(f"Fajl nije otvoren — na računaru nema programa za ovu vrstu fajla.\n{path}",
+    wx.MessageBox(tr("Fajl nije otvoren — na računaru nema programa za ovu vrstu fajla.\n{0}", path),
                   title, wx.OK | wx.ICON_WARNING, parent)
     return False
 
@@ -109,7 +110,7 @@ class _FormDialog(wx.Dialog):
         self.ok_button = wx.Button(self, wx.ID_OK, ok_label)
         self.ok_button.SetDefault()
         buttons.AddButton(self.ok_button)
-        cancel = wx.Button(self, wx.ID_CANCEL, "Otkaži")
+        cancel = wx.Button(self, wx.ID_CANCEL, tr("Otkaži"))
         buttons.AddButton(cancel)
         buttons.Realize()
         self.ok_button.Bind(wx.EVT_BUTTON, self._on_ok)
@@ -146,7 +147,7 @@ class _FormDialog(wx.Dialog):
     def cancel(self) -> bool:
         """Zatvara formu bez čuvanja; ako ima nesačuvanih izmena, prvo pita. Vraća True ako je zatvorena."""
         if self.is_dirty() and not confirm(
-            self, "Uneti podaci nisu sačuvani. Da li želite da ih odbacite?", "Odbaciti izmene?"
+            self, tr("Uneti podaci nisu sačuvani. Da li želite da ih odbacite?"), tr("Odbaciti izmene?")
         ):
             return False
         if self.IsModal():
@@ -215,19 +216,19 @@ class _FormDialog(wx.Dialog):
 # --- firma -------------------------------------------------------------------
 class CompanyDialog(_FormDialog):
     def __init__(self, parent, db: Database, company_id: int | None = None):
-        super().__init__(parent, "Nova firma" if company_id is None else "Izmena firme")
+        super().__init__(parent, tr("Nova firma") if company_id is None else tr("Izmena firme"))
         self.db = db
         self.company_id = company_id
         self.created_id: int | None = None
         p = self.panel
-        self.name = self.add_field("Naziv *", wx.TextCtrl(p))
+        self.name = self.add_field(tr("Naziv *"), wx.TextCtrl(p))
         self.pib = self.add_field("PIB", wx.TextCtrl(p))
-        self.mb = self.add_field("Matični broj", wx.TextCtrl(p))
-        self.address = self.add_field("Adresa", wx.TextCtrl(p))
-        self.city = self.add_field("Mesto", wx.TextCtrl(p))
-        self.phone = self.add_field("Telefon", wx.TextCtrl(p))
+        self.mb = self.add_field(tr("Matični broj"), wx.TextCtrl(p))
+        self.address = self.add_field(tr("Adresa"), wx.TextCtrl(p))
+        self.city = self.add_field(tr("Mesto"), wx.TextCtrl(p))
+        self.phone = self.add_field(tr("Telefon"), wx.TextCtrl(p))
         self.email = self.add_field("E-mail", wx.TextCtrl(p))
-        self.note = self.add_field("Napomena", wx.TextCtrl(p))
+        self.note = self.add_field(tr("Napomena"), wx.TextCtrl(p))
         if company_id is not None:
             with db.session() as s:
                 d = company_to_input(s.get(Company, company_id))
@@ -235,7 +236,7 @@ class CompanyDialog(_FormDialog):
                                 (self.address, d.address), (self.city, d.city), (self.phone, d.phone),
                                 (self.email, d.email), (self.note, d.note)):
                 ctrl.SetValue(value)
-        self.finish_layout("Sačuvaj firmu")
+        self.finish_layout(tr("Sačuvaj firmu"))
 
     def save(self) -> bool:
         data = CompanyInput(
@@ -263,11 +264,11 @@ class ShipmentDialog(_FormDialog):
     def __init__(self, parent, db: Database, active_company_id: int | None,
                  shipment_id: int | None = None, initial: ShipmentInput | None = None):
         if shipment_id is not None:
-            title = "Izmena pošiljke"
+            title = tr("Izmena pošiljke")
         elif initial is not None:
-            title = "Nova pošiljka (kopija)"
+            title = tr("Nova pošiljka (kopija)")
         else:
-            title = "Nova pošiljka"
+            title = tr("Nova pošiljka")
         super().__init__(parent, title)
         self.db = db
         self.shipment_id = shipment_id
@@ -283,35 +284,35 @@ class ShipmentDialog(_FormDialog):
             self.couriers = [(c.id, c.name, c.prefixes, c.number_format, c.example)
                              for c in list_couriers(s, only_active=False) if c.is_active or c.id == keep_courier]
 
-        self.company = self.add_field("Firma pošiljalac *", wx.Choice(p, choices=[n for _i, n in self.companies]))
+        self.company = self.add_field(tr("Firma pošiljalac *"), wx.Choice(p, choices=[n for _i, n in self.companies]))
         ids = [i for i, _n in self.companies]
         wanted = keep_company if initial else active_company_id
         self.company.SetSelection(ids.index(wanted) if wanted in ids else 0)
-        self.courier = self.add_field("Kurirska služba *", wx.Choice(p, choices=[c[1] for c in self.couriers]))
+        self.courier = self.add_field(tr("Kurirska služba *"), wx.Choice(p, choices=[c[1] for c in self.couriers]))
         # Nova pošiljka: poslednji kurir koji je korisnik izabrao (1.1.7), inače prvi na spisku.
         last = None if initial else _last_courier(db)
         courier_ids = [c[0] for c in self.couriers]
         self.courier.SetSelection(courier_ids.index(last) if last in courier_ids else 0)
         # Datum slanja = kada je kurir preuzeo: prazan pri unosu, upisuje se uz „Kurir preuzeo“ (može i ručno).
         self.sent = DateField(p, initial.sent_date if initial else None, allow_empty=True)
-        self.sent.SetHint("upisuje se kad kurir preuzme")
-        self.add_field("Datum slanja", self.sent, date_row(p, self.sent))
-        self.recipient = self.add_field("Primalac *", wx.TextCtrl(p))
-        self.recipient.SetHint("kucajte ime, telefon ili PIB — program nudi ranije primaoce")
+        self.sent.SetHint(tr("upisuje se kad kurir preuzme"))
+        self.add_field(tr("Datum slanja"), self.sent, date_row(p, self.sent))
+        self.recipient = self.add_field(tr("Primalac *"), wx.TextCtrl(p))
+        self.recipient.SetHint(tr("kucajte ime, telefon ili PIB — program nudi ranije primaoce"))
         self.kind = self.add_field(
-            "Vrsta primaoca", wx.RadioBox(p, choices=[RecipientKind.PERSON.label, RecipientKind.COMPANY.label])
+            tr("Vrsta primaoca"), wx.RadioBox(p, choices=[RecipientKind.PERSON.label, RecipientKind.COMPANY.label])
         )
         self.pib = self.add_field("PIB", wx.TextCtrl(p))  # vidi se samo za pravno lice
-        self.pib.SetHint("9 cifara")
-        self.phone = self.add_field("Telefon", wx.TextCtrl(p))
-        self.address = self.add_field("Adresa", wx.ComboBox(p, style=wx.CB_DROPDOWN))
-        self.city = self.add_field("Mesto", wx.TextCtrl(p))
-        self.article = self.add_field("Artikal", wx.TextCtrl(p))
-        self.article.SetHint("kucajte šifru ili naziv — program nudi artikle iz spiska (Šifarnici → Artikli)")
+        self.pib.SetHint(tr("9 cifara"))
+        self.phone = self.add_field(tr("Telefon"), wx.TextCtrl(p))
+        self.address = self.add_field(tr("Adresa"), wx.ComboBox(p, style=wx.CB_DROPDOWN))
+        self.city = self.add_field(tr("Mesto"), wx.TextCtrl(p))
+        self.article = self.add_field(tr("Artikal"), wx.TextCtrl(p))
+        self.article.SetHint(tr("kucajte šifru ili naziv — program nudi artikle iz spiska (Šifarnici → Artikli)"))
         # Vrsta pošiljke: „Pojedinačni paket“ + težina, posebne stavke iz cenovnika kurira i osnovne vrste (i kad
         # kurir nema cenovnik). Poštarina se upiše iz cenovnika; ručno upisana poštarina važi samo za tu pošiljku i
         # program je više ne prepisuje (dugme „Vrati“ vraća cenu iz cenovnika) — zahtevi vlasnika 2026-12-10.
-        self.package = self.add_field("Vrsta pošiljke", wx.Choice(p))
+        self.package = self.add_field(tr("Vrsta pošiljke"), wx.Choice(p))
         self.price_info = wx.StaticText(p, label="")
         # Pojedinačni paket: pošiljka može imati više paketa — upiše se težina, „Dodaj paket“ (ili Enter), a ispod
         # spiska je ukupna težina (zahtev vlasnika 2026-12-10). Vidi se samo za „Pojedinačni paket“.
@@ -319,8 +320,8 @@ class ShipmentDialog(_FormDialog):
         box = self.packages_box
         self.weight = wx.TextCtrl(box, size=self.FromDIP(wx.Size(80, -1)))
         self.weight.SetHint("kg")
-        self.add_package_btn = wx.Button(box, label="Dodaj paket")
-        self.remove_package_btn = wx.Button(box, label="Ukloni")
+        self.add_package_btn = wx.Button(box, label=tr("Dodaj paket"))
+        self.remove_package_btn = wx.Button(box, label=tr("Ukloni"))
         self.package_list = wx.ListBox(box, size=self.FromDIP(wx.Size(-1, 74)))
         self.total_weight = wx.StaticText(box, label="")
         self.total_weight.SetFont(self.total_weight.GetFont().Bold())
@@ -333,14 +334,14 @@ class ShipmentDialog(_FormDialog):
         column.Add(self.package_list, 0, wx.EXPAND | wx.BOTTOM, 4)
         column.Add(self.total_weight, 0)
         box.SetSizer(column)
-        self.add_field("Paketi (težina)", box)
+        self.add_field(tr("Paketi (težina)"), box)
         self.packages_g: list[int] = []
         self.payer = self.add_field(
-            "Poštarinu plaća", wx.RadioBox(p, choices=[PostagePayer.SENDER.label, PostagePayer.RECIPIENT.label])
+            tr("Poštarinu plaća"), wx.RadioBox(p, choices=[PostagePayer.SENDER.label, PostagePayer.RECIPIENT.label])
         )
         self.postage = wx.TextCtrl(p)
-        self.restore_price_btn = wx.Button(p, label="Vrati", style=wx.BU_EXACTFIT)
-        self.restore_price_btn.SetToolTip("Upiši poštarinu iz cenovnika kurira")
+        self.restore_price_btn = wx.Button(p, label=tr("Vrati"), style=wx.BU_EXACTFIT)
+        self.restore_price_btn.SetToolTip(tr("Upiši poštarinu iz cenovnika kurira"))
         self.restore_price_btn.Hide()
         self.price_suggested = None  # cena iz cenovnika za izabranu vrstu i pakete (ili None)
         self._price_message = ""
@@ -350,23 +351,23 @@ class ShipmentDialog(_FormDialog):
         postage_row.Add(self.postage, 1, wx.RIGHT, 8)
         postage_row.Add(self.price_info, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         postage_row.Add(self.restore_price_btn, 0, wx.ALIGN_CENTER_VERTICAL)
-        self.add_field("Poštarina (RSD) *", self.postage, postage_row)
-        self.cod = self.add_field("Otkup (RSD)", wx.TextCtrl(p))
+        self.add_field(tr("Poštarina (RSD) *"), self.postage, postage_row)
+        self.cod = self.add_field(tr("Otkup (RSD)"), wx.TextCtrl(p))
         # Za kurire sa zadatim početkom broja (City Express: 688001/002/005) bira se početak, a kuca ostatak.
         self.prefix = wx.Choice(p)
         self.tracking = wx.TextCtrl(p)
         tracking_row = wx.BoxSizer(wx.HORIZONTAL)
         tracking_row.Add(self.prefix, 0, wx.RIGHT, 6)
         tracking_row.Add(self.tracking, 1, wx.EXPAND)
-        self.add_field("Broj pošiljke", self.tracking, tracking_row)
+        self.add_field(tr("Broj pošiljke"), self.tracking, tracking_row)
         self._tracking_row = tracking_row
-        self.note = self.add_field("Napomena", wx.TextCtrl(p))
+        self.note = self.add_field(tr("Napomena"), wx.TextCtrl(p))
         self.picked_up = wx.CheckBox(p, label=PickupStatus.PICKED_UP.label)
         self.delivery = wx.Choice(p, choices=[s.label for s in DeliveryStatus])
         self.delivery.SetSelection(0)
         status_row = wx.BoxSizer(wx.HORIZONTAL)
         status_row.Add(self.picked_up, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
-        status_row.Add(wx.StaticText(p, label="Isporuka:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+        status_row.Add(wx.StaticText(p, label=tr("Isporuka:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
         status_row.Add(self.delivery, 1)
         self.add_field("Status", self.picked_up, status_row)
         self._fields.append(self.delivery)
@@ -397,7 +398,7 @@ class ShipmentDialog(_FormDialog):
         self._on_payer(None)
         self.add_place_suggestions(self.city, db)
         self.show_field(self.packages_box, True)  # veličina prozora računa se sa spiskom paketa
-        self.finish_layout("Sačuvaj izmene" if shipment_id is not None else "Sačuvaj pošiljku", width=580)
+        self.finish_layout(tr("Sačuvaj izmene") if shipment_id is not None else tr("Sačuvaj pošiljku"), width=580)
         self.show_field(self.packages_box, self.package_type() == pricing.PACKAGE)
         self._update_pib()
         if initial is not None and shipment_id is None:
@@ -410,7 +411,7 @@ class ShipmentDialog(_FormDialog):
         event.Skip()
 
     # --- vrsta pošiljke i cenovnik ------------------------------------------------
-    MANUAL = "Nije navedeno"
+    MANUAL = tr("Nije navedeno")
 
     def _courier_id(self) -> int | None:
         idx = self.courier.GetSelection()
@@ -428,13 +429,14 @@ class ShipmentDialog(_FormDialog):
             options = pricing.package_options(s, self._courier_id())
         if keep and keep not in options:
             options.append(keep)
-        self.package.Set([self.MANUAL] + options)
+        self.package_options = options
+        self.package.Set([self.MANUAL] + [pricing.display_kind(o) for o in options])
         self.package.SetSelection(options.index(keep) + 1 if keep else 0)
         self._update_weight()
 
     def package_type(self) -> str:
         idx = self.package.GetSelection()
-        return "" if idx <= 0 else self.package.GetString(idx)
+        return "" if idx <= 0 else self.package_options[idx - 1]
 
     def _update_weight(self) -> None:
         """Spisak paketa se vidi samo za „Pojedinačni paket“ (za ostale vrste se prazni)."""
@@ -470,8 +472,8 @@ class ShipmentDialog(_FormDialog):
         self.article.ChangeValue(name)
         self.article.SetInsertionPointEnd()
         if weight_g:
-            if not self.package_type() and pricing.PACKAGE in self.package.GetStrings():
-                self.package.SetStringSelection(pricing.PACKAGE)
+            if not self.package_type() and pricing.PACKAGE in self.package_options:
+                self.package.SetSelection(self.package_options.index(pricing.PACKAGE) + 1)
                 self._update_weight()
             if self.package_type() == pricing.PACKAGE and len(self.packages_g) < pricing.MAX_PACKAGES:
                 self.packages_g.append(weight_g)
@@ -518,11 +520,11 @@ class ShipmentDialog(_FormDialog):
         try:
             grams = pricing.parse_weight(text)
         except ValueError as err:
-            self.price_info.SetLabel(f"težina: {err}")
+            self.price_info.SetLabel(tr("težina: {0}", err))
             self.panel.Layout()
             return False
         if len(self.packages_g) >= pricing.MAX_PACKAGES:
-            self.price_info.SetLabel(f"najviše {pricing.MAX_PACKAGES} paketa")
+            self.price_info.SetLabel(tr("najviše {0} paketa", pricing.MAX_PACKAGES))
             return False
         self.packages_g.append(grams)
         self.weight.ChangeValue("")
@@ -541,14 +543,14 @@ class ShipmentDialog(_FormDialog):
 
     def _update_packages(self, price: bool = False) -> None:
         """Spisak paketa i ukupna težina ispod njega (paket čija težina nije upisana se ne prikazuje)."""
-        self.package_list.Set([f"{i}. paket — {pricing.format_weight(g)} kg"
+        self.package_list.Set([tr("{0}. paket — {1} kg", i, pricing.format_weight(g))
                                for i, g in enumerate(self.packages_g, start=1)])
         weights = self.all_weights()
         if weights:
-            count = f" ({len(weights)} paketa)" if len(weights) > 1 else ""
-            self.total_weight.SetLabel(f"Ukupna težina: {pricing.format_weight(sum(weights))} kg{count}")
+            count = tr(" ({0} paketa)", len(weights)) if len(weights) > 1 else ""
+            self.total_weight.SetLabel(tr("Ukupna težina: {0} kg{1}", pricing.format_weight(sum(weights)), count))
         else:
-            self.total_weight.SetLabel("Ukupna težina: —")
+            self.total_weight.SetLabel(tr("Ukupna težina: —"))
         self.remove_package_btn.Enable(bool(self.packages_g))
         self.packages_box.Layout()
         if price:
@@ -560,7 +562,7 @@ class ShipmentDialog(_FormDialog):
         kind = self.package_type()
         self.price_suggested, self._price_message = None, ""
         if kind == pricing.PACKAGE and self.weight.GetValue().strip() and self.pending_weight() is None:
-            self._price_message = "neispravna težina"
+            self._price_message = tr("neispravna težina")
         elif kind:
             with self.db.session() as s:
                 if kind == pricing.PACKAGE:
@@ -595,7 +597,7 @@ class ShipmentDialog(_FormDialog):
         differs = (self.postage_manual and self.price_suggested is not None
                    and self.postage.GetValue().strip() != format_amount(self.price_suggested))
         if differs:
-            self.price_info.SetLabel(f"ručno; po cenovniku: {format_amount(self.price_suggested)}")
+            self.price_info.SetLabel(tr("ručno; po cenovniku: {0}", format_amount(self.price_suggested)))
         else:
             self.price_info.SetLabel(self._price_message)
         self.restore_price_btn.Show(differs)
@@ -654,7 +656,7 @@ class ShipmentDialog(_FormDialog):
         return PostagePayer.SENDER if self.payer.GetSelection() == 0 else PostagePayer.RECIPIENT
 
     def _on_payer(self, _event) -> None:
-        label = "Poštarina (RSD) *" if self._payer() == PostagePayer.SENDER else "Poštarina (ako je poznata)"
+        label = tr("Poštarina (RSD) *") if self._payer() == PostagePayer.SENDER else tr("Poštarina (ako je poznata)")
         self.postage.label_ctrl.SetLabel(label)
         self.panel.Layout()
 
@@ -694,17 +696,17 @@ class ShipmentDialog(_FormDialog):
         c = self._courier()
         example = (c[4] if c else None) or ""
         if prefixes:
-            hint = "ostatak broja"
+            hint = tr("ostatak broja")
             if fmt:
-                hint += f" ({format_digit_count(fmt) - len(prefixes[0])} cifara)"
+                hint += tr(" ({0} cifara)", format_digit_count(fmt) - len(prefixes[0]))
             ex = compact(example)
             match = next((p for p in prefixes if ex.startswith(p)), None)
             if match:
-                hint += f", npr. {ex[len(match):]}"
+                hint += tr(", npr. {0}", ex[len(match):])
             return hint
         if fmt:
-            return f"{format_digit_count(fmt)} cifara" + (f", npr. {example}" if example else "")
-        return f"npr. {example}" if example else ""
+            return tr("{0} cifara", format_digit_count(fmt)) + (tr(", npr. {0}", example) if example else "")
+        return tr("npr. {0}", example) if example else ""
 
     def tracking_number(self) -> str:
         """Pun broj: izabrani početak + ostatak (osim ako je ukucan ceo broj sa dozvoljenim početkom)."""
@@ -805,7 +807,7 @@ class ShipmentDialog(_FormDialog):
         try:
             data = self.build_input()
         except DateError as err:
-            show_errors(self, [f"Datum slanja: {err}"])
+            show_errors(self, [tr("Datum slanja: {0}", err)])
             self.sent.SetFocus()
             return False
         try:
@@ -833,28 +835,28 @@ def _last_courier(db: Database) -> int | None:
 # --- kurirska služba ---------------------------------------------------------
 class CourierDialog(_FormDialog):
     def __init__(self, parent, db: Database, courier_id: int | None = None):
-        super().__init__(parent, "Nova kurirska služba" if courier_id is None else "Izmena kurirske službe")
+        super().__init__(parent, tr("Nova kurirska služba") if courier_id is None else tr("Izmena kurirske službe"))
         self.db = db
         self.courier_id = courier_id
         p = self.panel
-        self.name = self.add_field("Naziv *", wx.TextCtrl(p))
-        self.prefixes = self.add_field("Početci broja", wx.TextCtrl(p))
-        self.prefixes.SetHint("npr. 688001, 688002 (prazno = bez ograničenja)")
-        self.number_format = self.add_field("Oblik broja", wx.TextCtrl(p))
-        self.number_format.SetHint("npr. ### ###/######## (# je cifra)")
-        self.min_length = self.add_field("Najmanja dužina", wx.TextCtrl(p))
-        self.max_length = self.add_field("Najveća dužina", wx.TextCtrl(p))
-        self.digits_only = self.add_field("Samo cifre", wx.CheckBox(p, label="broj sadrži samo cifre"))
-        self.example = self.add_field("Primer broja", wx.TextCtrl(p))
-        self.example.SetHint("prikazuje se kao pomoć pri unosu pošiljke")
-        self.tracking_url = self.add_field("Stranica za praćenje", wx.TextCtrl(p))
-        self.tracking_url.SetHint("zvanična adresa, npr. https://www.cityexpress.rs/pracenje-posiljke")
-        self.active = self.add_field("Aktivna", wx.CheckBox(p, label="nudi se pri unosu pošiljke"))
+        self.name = self.add_field(tr("Naziv *"), wx.TextCtrl(p))
+        self.prefixes = self.add_field(tr("Početci broja"), wx.TextCtrl(p))
+        self.prefixes.SetHint(tr("npr. 688001, 688002 (prazno = bez ograničenja)"))
+        self.number_format = self.add_field(tr("Oblik broja"), wx.TextCtrl(p))
+        self.number_format.SetHint(tr("npr. ### ###/######## (# je cifra)"))
+        self.min_length = self.add_field(tr("Najmanja dužina"), wx.TextCtrl(p))
+        self.max_length = self.add_field(tr("Najveća dužina"), wx.TextCtrl(p))
+        self.digits_only = self.add_field(tr("Samo cifre"), wx.CheckBox(p, label=tr("broj sadrži samo cifre")))
+        self.example = self.add_field(tr("Primer broja"), wx.TextCtrl(p))
+        self.example.SetHint(tr("prikazuje se kao pomoć pri unosu pošiljke"))
+        self.tracking_url = self.add_field(tr("Stranica za praćenje"), wx.TextCtrl(p))
+        self.tracking_url.SetHint(tr("zvanična adresa, npr. https://www.cityexpress.rs/pracenje-posiljke"))
+        self.active = self.add_field(tr("Aktivna"), wx.CheckBox(p, label=tr("nudi se pri unosu pošiljke")))
         self.active.SetValue(True)
         help_text = wx.StaticText(
-            p, label="Ako je zadat oblik broja, dužina i „samo cifre“ se ne koriste:\n"
+            p, label=tr("Ako je zadat oblik broja, dužina i „samo cifre“ se ne koriste:\n"
                      "broj mora imati onoliko cifara koliko oblik ima znakova #,\n"
-                     "a razmaci i kose crte se dodaju automatski."
+                     "a razmaci i kose crte se dodaju automatski.")
         )
         help_text.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
         self.form.Add((0, 0))
@@ -871,7 +873,7 @@ class CourierDialog(_FormDialog):
             self.example.SetValue(d.example)
             self.tracking_url.SetValue(d.tracking_url)
             self.active.SetValue(d.is_active)
-        self.finish_layout("Sačuvaj", width=540)
+        self.finish_layout(tr("Sačuvaj"), width=540)
 
     def save(self) -> bool:
         data = CourierInput(
@@ -897,16 +899,16 @@ class ArticleDialog(_FormDialog):
     """Artikal iz spiska artikala: šifra, naziv i težina (nije obavezna)."""
 
     def __init__(self, parent, db: Database, article_id: int | None = None):
-        super().__init__(parent, "Novi artikal" if article_id is None else "Izmena artikla")
+        super().__init__(parent, tr("Novi artikal") if article_id is None else tr("Izmena artikla"))
         from dnevnik.services.articles import article_to_input
 
         self.db = db
         self.article_id = article_id
         p = self.panel
-        self.code = self.add_field("Šifra *", wx.TextCtrl(p))
-        self.name = self.add_field("Naziv *", wx.TextCtrl(p))
-        self.weight = self.add_field("Težina (kg)", wx.TextCtrl(p))
-        self.weight.SetHint("nije obavezno, npr. 2,5")
+        self.code = self.add_field(tr("Šifra *"), wx.TextCtrl(p))
+        self.name = self.add_field(tr("Naziv *"), wx.TextCtrl(p))
+        self.weight = self.add_field(tr("Težina (kg)"), wx.TextCtrl(p))
+        self.weight.SetHint(tr("nije obavezno, npr. 2,5"))
         if article_id is not None:
             with db.session() as s:
                 from dnevnik.db.models import Article
@@ -915,7 +917,7 @@ class ArticleDialog(_FormDialog):
             self.code.SetValue(d.code)
             self.name.SetValue(d.name)
             self.weight.SetValue(d.weight)
-        self.finish_layout("Sačuvaj artikal", width=460)
+        self.finish_layout(tr("Sačuvaj artikal"), width=460)
 
     def save(self) -> bool:
         from dnevnik.services.articles import ArticleInput, create_article, update_article
@@ -936,21 +938,21 @@ class ArticleDialog(_FormDialog):
 # --- primalac ----------------------------------------------------------------
 class RecipientDialog(_FormDialog):
     def __init__(self, parent, db: Database, recipient_id: int | None = None):
-        super().__init__(parent, "Novi primalac" if recipient_id is None else "Izmena primaoca")
+        super().__init__(parent, tr("Novi primalac") if recipient_id is None else tr("Izmena primaoca"))
         self.db = db
         self.recipient_id = recipient_id
         p = self.panel
-        self.name = self.add_field("Ime i prezime / naziv *", wx.TextCtrl(p))
+        self.name = self.add_field(tr("Ime i prezime / naziv *"), wx.TextCtrl(p))
         self.kind = self.add_field(
-            "Vrsta lica", wx.RadioBox(p, choices=[RecipientKind.PERSON.label, RecipientKind.COMPANY.label])
+            tr("Vrsta lica"), wx.RadioBox(p, choices=[RecipientKind.PERSON.label, RecipientKind.COMPANY.label])
         )
         self.pib = self.add_field("PIB", wx.TextCtrl(p))
-        self.mb = self.add_field("Matični broj", wx.TextCtrl(p))
-        self.phone = self.add_field("Telefon", wx.TextCtrl(p))
-        self.phone2 = self.add_field("Dodatni telefon", wx.TextCtrl(p))
-        self.address = self.add_field("Adresa", wx.TextCtrl(p))
-        self.city = self.add_field("Mesto", wx.TextCtrl(p))
-        self.note = self.add_field("Napomena", wx.TextCtrl(p))
+        self.mb = self.add_field(tr("Matični broj"), wx.TextCtrl(p))
+        self.phone = self.add_field(tr("Telefon"), wx.TextCtrl(p))
+        self.phone2 = self.add_field(tr("Dodatni telefon"), wx.TextCtrl(p))
+        self.address = self.add_field(tr("Adresa"), wx.TextCtrl(p))
+        self.city = self.add_field(tr("Mesto"), wx.TextCtrl(p))
+        self.note = self.add_field(tr("Napomena"), wx.TextCtrl(p))
         if recipient_id is not None:
             with db.session() as s:
                 d = recipient_to_input(s.get(Recipient, recipient_id))
@@ -961,7 +963,7 @@ class RecipientDialog(_FormDialog):
                                 (self.note, d.note)):
                 ctrl.SetValue(value)
         self.add_place_suggestions(self.city, db)
-        self.finish_layout("Sačuvaj primaoca")
+        self.finish_layout(tr("Sačuvaj primaoca"))
         # PIB se vidi samo za pravno lice (sakriven PIB se ne briše)
         self.kind.Bind(wx.EVT_RADIOBOX, lambda _e: self.show_field(self.pib, self.kind.GetSelection() == 1))
         self.show_field(self.pib, self.kind.GetSelection() == 1)
@@ -987,26 +989,26 @@ class RecipientDialog(_FormDialog):
 
 
 # --- promena statusa ---------------------------------------------------------
-KEEP = "— ne menjaj —"
+KEEP = tr("— ne menjaj —")
 
 
 class StatusDialog(wx.Dialog):
     """Ručna promena statusa preuzimanja i isporuke za jednu ili više označenih pošiljaka."""
 
     def __init__(self, parent, count: int):
-        super().__init__(parent, title="Promena statusa")
+        super().__init__(parent, title=tr("Promena statusa"))
         self.count = count
-        info = wx.StaticText(self, label=f"Označeno pošiljaka: {count}")
-        self.pickup = wx.RadioBox(self, label="Preuzimanje", choices=[KEEP] + [s.label for s in PickupStatus],
+        info = wx.StaticText(self, label=tr("Označeno pošiljaka: {0}", count))
+        self.pickup = wx.RadioBox(self, label=tr("Preuzimanje"), choices=[KEEP] + [s.label for s in PickupStatus],
                                   majorDimension=1, style=wx.RA_SPECIFY_COLS)
-        self.delivery = wx.RadioBox(self, label="Isporuka", choices=[KEEP] + [s.label for s in DeliveryStatus],
+        self.delivery = wx.RadioBox(self, label=tr("Isporuka"), choices=[KEEP] + [s.label for s in DeliveryStatus],
                                     majorDimension=1, style=wx.RA_SPECIFY_COLS)
         buttons = wx.StdDialogButtonSizer()
-        ok = wx.Button(self, wx.ID_OK, "Primeni")
+        ok = wx.Button(self, wx.ID_OK, tr("Primeni"))
         ok.SetDefault()
         ok.Bind(wx.EVT_BUTTON, self._on_ok)
         buttons.AddButton(ok)
-        buttons.AddButton(wx.Button(self, wx.ID_CANCEL, "Otkaži"))
+        buttons.AddButton(wx.Button(self, wx.ID_CANCEL, tr("Otkaži")))
         buttons.Realize()
         row = wx.BoxSizer(wx.HORIZONTAL)
         row.Add(self.pickup, 1, wx.EXPAND | wx.RIGHT, 10)
@@ -1028,8 +1030,8 @@ class StatusDialog(wx.Dialog):
 
     def _on_ok(self, _event) -> None:
         if self.chosen_pickup() is None and self.chosen_delivery() is None:
-            show_errors(self, ["Izaberite bar jedan novi status."])
+            show_errors(self, [tr("Izaberite bar jedan novi status.")])
             return
-        if self.count > 1 and not confirm(self, f"Promeniti status za {self.count} pošiljaka?"):
+        if self.count > 1 and not confirm(self, tr("Promeniti status za {0} pošiljaka?", self.count)):
             return
         self.EndModal(wx.ID_OK)

@@ -9,6 +9,7 @@ import wx
 import wx.grid as gridlib
 
 from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PostagePayer, RecipientKind
+from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services.shipments import ShipmentRow
 
@@ -30,31 +31,31 @@ class Column:
 
 
 COLUMNS: list[Column] = [
-    Column("", "Rb.", 50, lambda i, r: str(i + 1), right=True),
-    Column("created_at", "Kreirano", 90, lambda i, r: r.created_at.strftime("%d.%m.%Y.")),
+    Column("", tr("Rb."), 50, lambda i, r: str(i + 1), right=True),
+    Column("created_at", tr("Kreirano"), 90, lambda i, r: r.created_at.strftime("%d.%m.%Y.")),
     # Datum slanja = kada je kurir preuzeo; prazno dok ne preuzme.
-    Column("sent_date", "Datum slanja", 95, lambda i, r: r.sent_date.strftime("%d.%m.%Y.") if r.sent_date else ""),
-    Column("company_name", "Firma", 140, lambda i, r: r.company_name),
-    Column("courier_name", "Kurir", 100, lambda i, r: r.courier_name),
-    Column("recipient_name", "Primalac", 170, lambda i, r: r.recipient_name),
-    Column("recipient_kind", "Vrsta primaoca", 95,
+    Column("sent_date", tr("Datum slanja"), 95, lambda i, r: r.sent_date.strftime("%d.%m.%Y.") if r.sent_date else ""),
+    Column("company_name", tr("Firma"), 140, lambda i, r: r.company_name),
+    Column("courier_name", tr("Kurir"), 100, lambda i, r: r.courier_name),
+    Column("recipient_name", tr("Primalac"), 170, lambda i, r: r.recipient_name),
+    Column("recipient_kind", tr("Vrsta primaoca"), 95,
            lambda i, r: RecipientKind(r.recipient_kind).label if r.recipient_kind else ""),
-    Column("recipient_phone", "Telefon", 105, lambda i, r: r.recipient_phone or ""),
-    Column("address", "Adresa", 150, lambda i, r: r.address or ""),
-    Column("city", "Mesto", 100, lambda i, r: r.city or ""),
-    Column("article", "Artikal", 130, lambda i, r: r.article or ""),
-    Column("postage_payer", "Plaća poštarinu", 105, lambda i, r: PostagePayer(r.postage_payer).label),
-    Column("postage", "Poštarina", 85, lambda i, r: format_amount(r.postage), right=True),
-    Column("cod_amount", "Otkup", 90, lambda i, r: format_amount(r.cod_amount), right=True),
-    Column("tracking_number", "Broj pošiljke", 135, lambda i, r: r.tracking_number or ""),
-    Column("picked_up", "Preuzeto", 70, lambda i, r: "1" if r.picked_up else "", check=True),
-    Column("delivery_status", "Isporuka", 120, lambda i, r: DeliveryStatus(r.delivery_status).label),
-    Column("invoice_status", "Fakturisanje", 130,
+    Column("recipient_phone", tr("Telefon"), 105, lambda i, r: r.recipient_phone or ""),
+    Column("address", tr("Adresa"), 150, lambda i, r: r.address or ""),
+    Column("city", tr("Mesto"), 100, lambda i, r: r.city or ""),
+    Column("article", tr("Artikal"), 130, lambda i, r: r.article or ""),
+    Column("postage_payer", tr("Plaća poštarinu"), 105, lambda i, r: PostagePayer(r.postage_payer).label),
+    Column("postage", tr("Poštarina"), 85, lambda i, r: format_amount(r.postage), right=True),
+    Column("cod_amount", tr("Otkup"), 90, lambda i, r: format_amount(r.cod_amount), right=True),
+    Column("tracking_number", tr("Broj pošiljke"), 135, lambda i, r: r.tracking_number or ""),
+    Column("picked_up", tr("Preuzeto"), 70, lambda i, r: "1" if r.picked_up else "", check=True),
+    Column("delivery_status", tr("Isporuka"), 120, lambda i, r: DeliveryStatus(r.delivery_status).label),
+    Column("invoice_status", tr("Fakturisanje"), 130,
            lambda i, r: InvoiceStatus(r.invoice_status).label if r.invoice_status else ""),
-    Column("cod_status", "Isplata otkupa", 130, lambda i, r: CodStatus(r.cod_status).label if r.cod_status else ""),
-    Column("note", "Napomena", 150, lambda i, r: r.note or ""),
+    Column("cod_status", tr("Isplata otkupa"), 130, lambda i, r: CodStatus(r.cod_status).label if r.cod_status else ""),
+    Column("note", tr("Napomena"), 150, lambda i, r: r.note or ""),
     # Na kraju spiska (indeksi ostalih kolona i sačuvana podešavanja se ne menjaju), a u prikazu uvek prva.
-    Column("", "Sve", 40, lambda i, r: "", select=True),
+    Column("", tr("Sve"), 40, lambda i, r: "", select=True),
 ]
 
 PICKED_UP_COL = next(i for i, c in enumerate(COLUMNS) if c.check)

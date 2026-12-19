@@ -2561,3 +2561,25 @@ def test_status_check_summary_in_status_bar(frame, db, no_dialogs, opened_pages,
     frame.select_rows([0, 1])
     assert len(frame.on_status_check()) == 1
     assert frame.status.GetStatusText(0) == "Provera statusa: promenjeno 1 od 2 pošiljaka."
+
+
+def test_settings_language(frame, db, monkeypatch):
+    """1.2.0: izbor jezika se čuva u bazi, važi od sledećeg pokretanja; podrazumevana podešavanja ga ne menjaju."""
+    from dnevnik import i18n
+    from dnevnik.ui import settings as st
+
+    messages = []
+    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    dlg = st.SettingsDialog(frame, db)
+    assert dlg.language.GetStrings() == ["Srpski", "English"] and dlg.language.GetSelection() == 0
+    dlg.language.SetSelection(1)
+    assert dlg.is_dirty()
+    dlg.reset_defaults()
+    assert dlg.language.GetSelection() == 1
+    dlg.on_save()
+    assert messages.count(st.LANGUAGE_CHANGED) == 1
+    assert i18n.saved_language(db.path) == "en" and i18n.language() == "sr"
+    dlg.Destroy()
+    dlg = st.SettingsDialog(frame, db)
+    assert dlg.language.GetSelection() == 1 and not dlg.is_dirty()
+    dlg.Destroy()

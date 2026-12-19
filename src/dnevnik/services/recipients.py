@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Recipient, RecipientKind, Shipment
 from dnevnik.db.session import fold_text, sql_fold
+from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
 
 
@@ -45,13 +46,13 @@ def _sql_digits(column):
 def _fields(data: RecipientInput) -> dict:
     errors = []
     if not (data.name or "").strip():
-        errors.append("Ime i prezime / naziv primaoca je obavezno.")
+        errors.append(tr("Ime i prezime / naziv primaoca je obavezno."))
     pib = (data.pib or "").strip()
     if pib and not (pib.isdigit() and len(pib) == 9):
-        errors.append("PIB primaoca mora imati tačno 9 cifara.")
+        errors.append(tr("PIB primaoca mora imati tačno 9 cifara."))
     mb = (data.registration_number or "").strip()
     if mb and not (mb.isdigit() and len(mb) == 8):
-        errors.append("Matični broj primaoca mora imati tačno 8 cifara.")
+        errors.append(tr("Matični broj primaoca mora imati tačno 8 cifara."))
     if errors:
         raise ValidationError(errors)
     return dict(
@@ -74,7 +75,7 @@ def create_recipient(session: Session, data: RecipientInput, commit: bool = True
 def update_recipient(session: Session, recipient_id: int, data: RecipientInput) -> Recipient:
     recipient = session.get(Recipient, recipient_id)
     if recipient is None:
-        raise ValidationError(["Primalac ne postoji."])
+        raise ValidationError([tr("Primalac ne postoji.")])
     for key, value in _fields(data).items():
         setattr(recipient, key, value)
     session.commit()

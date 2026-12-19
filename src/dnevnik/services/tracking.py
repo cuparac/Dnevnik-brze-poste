@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from dnevnik.db.models import Courier
+from dnevnik.i18n import tr
 
 # Znaci koji se ignorišu pri poređenju i pretrazi broja (razmak, kosa crta, crtica, tačka).
 _SEPARATORS = re.compile(r"[\s/\-.]")
@@ -30,7 +31,7 @@ def apply_format(number_format: str, digits: str) -> str:
 
 
 def _or_list(items: list[str]) -> str:
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " ili " + items[-1]
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + tr(" ili ") + items[-1]
 
 
 def normalize_tracking(courier: Courier | None, text: str | None) -> tuple[str | None, list[str]]:
@@ -47,21 +48,20 @@ def normalize_tracking(courier: Courier | None, text: str | None) -> tuple[str |
         needed = format_digit_count(courier.number_format)
         if not digits.isdigit() or len(digits) != needed:
             errors.append(
-                f"Broj pošiljke za {name} mora imati {needed} cifara "
-                f"(oblik {courier.number_format}, # je cifra)."
+                tr("Broj pošiljke za {0} mora imati {1} cifara (oblik {2}, # je cifra).", name, needed, courier.number_format)
             )
             return None, errors
         if courier.prefixes and not digits.startswith(tuple(courier.prefixes)):
-            errors.append(f"Broj pošiljke za {name} mora počinjati sa {_or_list(courier.prefixes)}.")
+            errors.append(tr("Broj pošiljke za {0} mora počinjati sa {1}.", name, _or_list(courier.prefixes)))
             return None, errors
         return apply_format(courier.number_format, digits), []
 
     if courier.digits_only and not raw.isdigit():
-        errors.append(f"Broj pošiljke za {name} može sadržati samo cifre.")
+        errors.append(tr("Broj pošiljke za {0} može sadržati samo cifre.", name))
     if courier.min_length and len(raw) < courier.min_length:
-        errors.append(f"Broj pošiljke za {name} mora imati najmanje {courier.min_length} znakova.")
+        errors.append(tr("Broj pošiljke za {0} mora imati najmanje {1} znakova.", name, courier.min_length))
     if courier.max_length and len(raw) > courier.max_length:
-        errors.append(f"Broj pošiljke za {name} može imati najviše {courier.max_length} znakova.")
+        errors.append(tr("Broj pošiljke za {0} može imati najviše {1} znakova.", name, courier.max_length))
     if courier.prefixes and not compact(raw).startswith(tuple(courier.prefixes)):
-        errors.append(f"Broj pošiljke za {name} mora počinjati sa {_or_list(courier.prefixes)}.")
+        errors.append(tr("Broj pošiljke za {0} mora počinjati sa {1}.", name, _or_list(courier.prefixes)))
     return (None, errors) if errors else (raw, [])

@@ -6,14 +6,15 @@ import wx
 
 from dnevnik.ui.appearance import tile_colours
 from dnevnik.db.session import Database
+from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services.companies import list_companies
 from dnevnik.services.shipments import ShipmentFilter, years_with_data
 from dnevnik.services.stats import GROUPINGS, Figures, apply, breakdown, summary, tiles
 from dnevnik.ui.widgets import fit_to_screen
 
-COLUMNS = [("", 210), ("Pošiljaka", 75), ("Isporučeno", 80), ("Neisporučeno", 90), ("Čeka preuzimanje", 110),
-           ("Poštarina", 105), ("Nefakturisano", 105), ("Otkup", 110), ("Neisplaćeno", 110)]
+COLUMNS = [("", 210), (tr("Pošiljaka"), 75), (tr("Isporučeno"), 80), (tr("Neisporučeno"), 90), (tr("Čeka preuzimanje"), 110),
+           (tr("Poštarina"), 105), (tr("Nefakturisano"), 105), (tr("Otkup"), 110), (tr("Neisplaćeno"), 110)]
 
 
 def _values(fig: Figures) -> list[str]:
@@ -26,7 +27,7 @@ class StatisticsDialog(wx.Dialog):
     """Posle zatvaranja sa „Prikaži pošiljke“ u `chosen_filter` je filter za glavni prozor."""
 
     def __init__(self, parent, db: Database, company_id: int | None, year: int | None):
-        super().__init__(parent, title="Statistika", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Statistika"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         fit_to_screen(self, 1080, 640)
         self.db = db
         self.chosen_filter: ShipmentFilter | None = None
@@ -35,15 +36,16 @@ class StatisticsDialog(wx.Dialog):
             years = sorted(set(years_with_data(s)), reverse=True)
         self.company_ids = [None] + [c.id for c in companies]
         self.years = [None] + years
-        self.company = wx.Choice(self, choices=["Sve firme"] + [c.name for c in companies])
+        self.company = wx.Choice(self, choices=[tr("Sve firme")] + [c.name for c in companies])
         self.company.SetSelection(self.company_ids.index(company_id) if company_id in self.company_ids else 0)
-        self.year = wx.Choice(self, choices=["Sve godine"] + [str(y) for y in years])
+        self.year = wx.Choice(self, choices=[tr("Sve godine")] + [str(y) for y in years])
+        self.year.SetMinSize(self.FromDIP(wx.Size(135, -1)))
         self.year.SetSelection(self.years.index(year) if year in self.years else 0)
         self.grouping = wx.Choice(self, choices=[label for _k, label in GROUPINGS])
         self.grouping.SetSelection(0)
 
         top = wx.BoxSizer(wx.HORIZONTAL)
-        for label, ctrl in (("Firma:", self.company), ("Godina:", self.year)):
+        for label, ctrl in ((tr("Firma:"), self.company), (tr("Godina:"), self.year)):
             top.Add(wx.StaticText(self, label=label), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
             top.Add(ctrl, 0, wx.RIGHT, 16)
 
@@ -64,7 +66,7 @@ class StatisticsDialog(wx.Dialog):
             ps.Add(name, 0, wx.LEFT | wx.TOP | wx.RIGHT, 8)
             ps.Add(value, 0, wx.ALL, 8)
             panel.SetSizer(ps)
-            panel.SetToolTip("Klik: prikaži ove pošiljke")
+            panel.SetToolTip(tr("Klik: prikaži ove pošiljke"))
             for w in (panel, name, value):
                 w.Bind(wx.EVT_LEFT_UP, lambda e, k=t.key: self.open_tile(k))
                 w.SetCursor(wx.Cursor(wx.CURSOR_HAND))
@@ -72,7 +74,7 @@ class StatisticsDialog(wx.Dialog):
             self.tile_grid.Add(panel, 1, wx.EXPAND)
 
         by = wx.BoxSizer(wx.HORIZONTAL)
-        by.Add(wx.StaticText(self, label="Prikaz po:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+        by.Add(wx.StaticText(self, label=tr("Prikaz po:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
         by.Add(self.grouping, 0)
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         for i, (label, width) in enumerate(COLUMNS):
@@ -80,11 +82,11 @@ class StatisticsDialog(wx.Dialog):
                                    format=wx.LIST_FORMAT_RIGHT if i else wx.LIST_FORMAT_LEFT)
         self.row_filters: list[dict | None] = []
 
-        hint = wx.StaticText(self, label="Dvoklik na red ili klik na zbirnu vrednost prikazuje te pošiljke u glavnoj "
-                                         "tabeli. Poštarina i otkup se vode odvojeno.")
-        self.show_button = wx.Button(self, label="Prikaži pošiljke")
+        hint = wx.StaticText(self, label=tr("Dvoklik na red ili klik na zbirnu vrednost prikazuje te pošiljke u glavnoj "
+                                         "tabeli. Poštarina i otkup se vode odvojeno."))
+        self.show_button = wx.Button(self, label=tr("Prikaži pošiljke"))
         self.show_button.Bind(wx.EVT_BUTTON, lambda e: self.open_row(self.list.GetFirstSelected()))
-        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
+        close = wx.Button(self, wx.ID_CLOSE, tr("Zatvori"))
         close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         self.SetEscapeId(wx.ID_CLOSE)
         bottom = wx.BoxSizer(wx.HORIZONTAL)
@@ -132,7 +134,7 @@ class StatisticsDialog(wx.Dialog):
                 self.list.SetItem(idx, c, v)
             self.row_filters.append(r.filter)
         if rows:
-            idx = self.list.InsertItem(self.list.GetItemCount(), "Ukupno")
+            idx = self.list.InsertItem(self.list.GetItemCount(), tr("Ukupno"))
             for c, v in enumerate(_values(fig), start=1):
                 self.list.SetItem(idx, c, v)
             self.list.SetItemFont(idx, self.list.GetFont().Bold())
@@ -155,7 +157,7 @@ class StatisticsDialog(wx.Dialog):
             return
         changes = self.row_filters[index]
         if changes is None:
-            wx.MessageBox("Za ovaj red ne postoji filter u glavnoj tabeli.", "Statistika",
+            wx.MessageBox(tr("Za ovaj red ne postoji filter u glavnoj tabeli."), tr("Statistika"),
                           wx.OK | wx.ICON_INFORMATION, self)
             return
         self._choose(changes)

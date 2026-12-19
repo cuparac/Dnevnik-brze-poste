@@ -28,6 +28,7 @@ from dnevnik.db.models import (
 from dnevnik.dates import format_date
 from dnevnik.money import ZERO, MoneyError, format_amount, from_para, parse_amount
 from dnevnik.db.session import fold_text, sql_fold
+from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
 from dnevnik.services import finance, pricing
 from dnevnik.services.recipients import _sql_digits, phone_digits, resolve_recipient
@@ -89,12 +90,12 @@ class ShipmentFilter:
 
 # Unapred definisani pregledi.
 PRESET_VIEWS: list[tuple[str, dict]] = [
-    ("Sve pošiljke", {}),
-    ("Čekaju preuzimanje", {"picked_up": False}),
-    ("U transportu", {"delivery": DeliveryStatus.IN_TRANSIT.value}),
-    ("Nisu isporučene", {"delivery": NOT_DELIVERED}),
-    ("Nisu fakturisane", {"invoice": NOT_INVOICED_ANY}),
-    ("Otkupi nisu isplaćeni", {"cod_paid": NOT_PAID_ANY}),
+    (tr("Sve pošiljke"), {}),
+    (tr("Čekaju preuzimanje"), {"picked_up": False}),
+    (tr("U transportu"), {"delivery": DeliveryStatus.IN_TRANSIT.value}),
+    (tr("Nisu isporučene"), {"delivery": NOT_DELIVERED}),
+    (tr("Nisu fakturisane"), {"invoice": NOT_INVOICED_ANY}),
+    (tr("Otkupi nisu isplaćeni"), {"cod_paid": NOT_PAID_ANY}),
 ]
 
 
@@ -185,10 +186,10 @@ def _optional_amount(text: str, label: str, errors: list[str]) -> Decimal | None
     try:
         amount = parse_amount(text)
     except MoneyError:
-        errors.append(f"{label}: neispravan iznos.")
+        errors.append(tr("{0}: neispravan iznos.", label))
         return None
     if amount < 0:
-        errors.append(f"{label}: iznos ne može biti negativan.")
+        errors.append(tr("{0}: iznos ne može biti negativan.", label))
         return None
     return amount
 
@@ -202,30 +203,30 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     errors: list[str] = []
     company = session.get(Company, data.company_id) if data.company_id else None
     if company is None:
-        errors.append("Firma pošiljalac je obavezna.")
+        errors.append(tr("Firma pošiljalac je obavezna."))
     elif company.is_archived and (existing is None or existing.company_id != company.id):
-        errors.append("Izabrana firma je arhivirana i ne može se koristiti za nove pošiljke.")
+        errors.append(tr("Izabrana firma je arhivirana i ne može se koristiti za nove pošiljke."))
     courier = session.get(Courier, data.courier_id) if data.courier_id else None
     if courier is None:
-        errors.append("Kurirska služba je obavezna.")
+        errors.append(tr("Kurirska služba je obavezna."))
     if not (data.recipient_name or "").strip():
-        errors.append("Primalac je obavezan.")
+        errors.append(tr("Primalac je obavezan."))
     pib = _recipient_pib(data)
     if pib and not (pib.isdigit() and len(pib) == 9):
-        errors.append("PIB primaoca mora imati tačno 9 cifara.")
+        errors.append(tr("PIB primaoca mora imati tačno 9 cifara."))
     package_type = (data.package_type or "").strip() or None
     weights_g: list[int] = []
     if package_type == pricing.PACKAGE:
         try:
             weights_g = pricing.parse_weights(data.weights)
             if not weights_g:
-                errors.append("Težina paketa: upišite težinu bar jednog paketa.")
+                errors.append(tr("Težina paketa: upišite težinu bar jednog paketa."))
         except ValueError as err:
-            errors.append(f"Težina paketa: {err}")
-    postage = _optional_amount(data.postage, "Poštarina", errors)
-    cod = _optional_amount(data.cod_amount, "Otkup", errors)
+            errors.append(tr("Težina paketa: {0}", err))
+    postage = _optional_amount(data.postage, tr("Poštarina"), errors)
+    cod = _optional_amount(data.cod_amount, tr("Otkup"), errors)
     if data.postage_payer == PostagePayer.SENDER and postage is None and not errors:
-        errors.append("Poštarina je obavezna kada je plaća pošiljalac.")
+        errors.append(tr("Poštarina je obavezna kada je plaća pošiljalac."))
     tracking, tracking_errors = normalize_tracking(courier, data.tracking_number)
     errors += tracking_errors
     if existing is not None and not errors:
@@ -297,7 +298,7 @@ def create_shipment(session: Session, data: ShipmentInput, commit: bool = True) 
 def _get_active(session: Session, shipment_id: int) -> Shipment:
     shipment = session.get(Shipment, shipment_id)
     if shipment is None or shipment.is_deleted:
-        raise ValidationError(["Pošiljka ne postoji ili je obrisana."])
+        raise ValidationError([tr("Pošiljka ne postoji ili je obrisana.")])
     return shipment
 
 
@@ -367,8 +368,8 @@ def delete_shipments(session: Session, shipment_ids: list[int]) -> int:
             blocked.append(f"{shipment.recipient_name} ({format_date(when)})")
     if blocked:
         raise ValidationError(
-            ["Ove pošiljke su na fakturi ili isplati otkupa i ne mogu se obrisati: " + ", ".join(blocked) + ".",
-             "Prvo ih uklonite sa fakture / isplate (Finansije)."])
+            [tr("Ove pošiljke su na fakturi ili isplati otkupa i ne mogu se obrisati: ") + ", ".join(blocked) + ".",
+             tr("Prvo ih uklonite sa fakture / isplate (Finansije).")])
     count = 0
     for sid in shipment_ids:
         shipment = session.get(Shipment, sid)
@@ -470,12 +471,12 @@ def set_delivery_status(session: Session, shipment_ids: list[int], status: Deliv
 
 
 SOURCE_LABELS = {
-    "rucno": "Ručno",
-    "uvoz": "Uvoz iz Excel-a",
-    "provera": "Provera statusa kod kurira",
-    finance.SOURCE_INVOICE: "Faktura",
-    finance.SOURCE_PAYOUT: "Isplata otkupa",
-    finance.SOURCE_SHIPMENT: "Izmena pošiljke",
+    "rucno": tr("Ručno"),
+    "uvoz": tr("Uvoz iz Excel-a"),
+    "provera": tr("Provera statusa kod kurira"),
+    finance.SOURCE_INVOICE: tr("Faktura"),
+    finance.SOURCE_PAYOUT: tr("Isplata otkupa"),
+    finance.SOURCE_SHIPMENT: tr("Izmena pošiljke"),
 }
 
 

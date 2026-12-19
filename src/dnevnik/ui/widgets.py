@@ -9,6 +9,7 @@ import wx
 import wx.adv
 
 from dnevnik.dates import DateError, auto_dots, format_date, parse_date
+from dnevnik.i18n import tr
 
 
 class DateField(wx.TextCtrl):
@@ -17,7 +18,7 @@ class DateField(wx.TextCtrl):
     def __init__(self, parent, value: date | None = None, allow_empty: bool = False, size=wx.DefaultSize):
         super().__init__(parent, value=format_date(value) if value else "", size=size)
         self.allow_empty = allow_empty
-        self.SetHint("dd.mm.gggg.")
+        self.SetHint(tr("dd.mm.gggg."))
         self._last = self.GetValue()
         self.Bind(wx.EVT_TEXT, self._on_text)
         self.Bind(wx.EVT_SET_FOCUS, self._on_focus)
@@ -62,7 +63,7 @@ class CalendarDialog(wx.Dialog):
     """Izbor datuma mišem; dupli klik ili „Izaberi“ potvrđuje."""
 
     def __init__(self, parent, current: date):
-        super().__init__(parent, title="Izaberite datum")
+        super().__init__(parent, title=tr("Izaberite datum"))
         self.selected = current
         self.calendar = wx.adv.CalendarCtrl(
             self, date=wx.DateTime.FromDMY(current.day, current.month - 1, current.year),
@@ -70,11 +71,11 @@ class CalendarDialog(wx.Dialog):
         )
         self.calendar.Bind(wx.adv.EVT_CALENDAR, self._on_ok)
         buttons = wx.StdDialogButtonSizer()
-        ok = wx.Button(self, wx.ID_OK, "Izaberi")
+        ok = wx.Button(self, wx.ID_OK, tr("Izaberi"))
         ok.SetDefault()
         ok.Bind(wx.EVT_BUTTON, self._on_ok)
         buttons.AddButton(ok)
-        buttons.AddButton(wx.Button(self, wx.ID_CANCEL, "Otkaži"))
+        buttons.AddButton(wx.Button(self, wx.ID_CANCEL, tr("Otkaži")))
         buttons.Realize()
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.calendar, 0, wx.ALL | wx.ALIGN_CENTER, 12)
@@ -122,7 +123,7 @@ def calendar_button(parent: wx.Window) -> wx.BitmapButton:
     base = 16
     bundle = wx.BitmapBundle.FromBitmaps([calendar_bitmap(base), calendar_bitmap(base * 2)])
     button = wx.BitmapButton(parent, bitmap=bundle, style=wx.BU_EXACTFIT)
-    button.SetToolTip("Kalendar — izaberite datum")
+    button.SetToolTip(tr("Kalendar — izaberite datum"))
     return button
 
 
@@ -131,7 +132,7 @@ def date_row(parent: wx.Window, field: DateField, on_change=None, compact: bool 
 
     `compact`: umesto dugmeta „Kalendar…“ mala sličica kalendara (npr. u traci sa filterima).
     """
-    button = calendar_button(parent) if compact else wx.Button(parent, label="Kalendar…", style=wx.BU_EXACTFIT)
+    button = calendar_button(parent) if compact else wx.Button(parent, label=tr("Kalendar…"), style=wx.BU_EXACTFIT)
 
     def on_calendar(_event) -> None:
         try:

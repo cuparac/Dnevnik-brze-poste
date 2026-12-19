@@ -14,8 +14,10 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from dnevnik.i18n import both_languages, tr
+
 SUPPORTED = (".xlsx", ".xlsm", ".xls", ".csv", ".txt")
-WILDCARD = "Tabela (*.xlsx;*.xls;*.csv)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt|Svi fajlovi|*"
+WILDCARD = tr("Tabela (*.xlsx;*.xls;*.csv)|*.xlsx;*.xlsm;*.xls;*.csv;*.txt|Svi fajlovi|*")
 HEADER_SEARCH_ROWS = 20
 
 
@@ -120,7 +122,7 @@ def _csv_rows(path: Path) -> tuple[str, list[list]]:
         except UnicodeDecodeError:
             continue
     else:
-        raise TableError("CSV fajl nije u poznatom kodiranju (UTF-8 ili Windows-1250).")
+        raise TableError(tr("CSV fajl nije u poznatom kodiranju (UTF-8 ili Windows-1250)."))
     sample = text[:4096]
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters=";,\t")
@@ -142,20 +144,20 @@ def read_table(path: Path) -> Table:
         elif suffix in (".csv", ".txt"):
             sheet, raw = _csv_rows(path)
         else:
-            raise TableError("Podržani su Excel fajlovi (.xlsx, .xls) i CSV (.csv).")
+            raise TableError(tr("Podržani su Excel fajlovi (.xlsx, .xls) i CSV (.csv)."))
     except TableError:
         raise
     except Exception as err:  # noqa: BLE001 - oštećen ili pogrešan fajl: poruka korisniku
-        raise TableError(f"Fajl ne može da se pročita: {err}") from err
+        raise TableError(tr("Fajl ne može da se pročita: {0}", err)) from err
     rows = [[cell_text(v) for v in r] for r in raw]
     header_idx = next((i for i, r in enumerate(rows[:HEADER_SEARCH_ROWS]) if sum(1 for v in r if v) >= 2), None)
     if header_idx is None:
         header_idx = next((i for i, r in enumerate(rows) if any(rows[i])), None)
     if header_idx is None:
-        raise TableError("Fajl je prazan.")
+        raise TableError(tr("Fajl je prazan."))
     headers = rows[header_idx]
     width = max(len(headers), max((len(r) for r in rows[header_idx + 1:]), default=0))
-    headers = [h or f"Kolona {i + 1}" for i, h in enumerate(headers + [""] * (width - len(headers)))]
+    headers = [h or tr("Kolona {0}", i + 1) for i, h in enumerate(headers + [""] * (width - len(headers)))]
     data, numbers = [], []
     for i, r in enumerate(rows[header_idx + 1:], start=header_idx + 2):
         if any(r):
@@ -170,7 +172,7 @@ def guess_mapping(headers: list[str], fields: list[ImportField]) -> dict[str, in
     used: set[int] = set()
     mapping: dict[str, int | None] = {}
     for f in fields:
-        names = [fold(f.label)] + [fold(a) for a in f.aliases]
+        names = both_languages((f.label, *f.aliases), fold)
         idx = next((i for i, h in enumerate(folded) if h in names and i not in used), None)
         if idx is None:  # npr. „Šifra artikla“, „Naziv proizvoda“ — naziv kolone počinje poznatim nazivom
             idx = next((i for i, h in enumerate(folded) if i not in used and any(
@@ -201,7 +203,7 @@ def save_template(path: Path, sheet: str, fields: list[ImportField], title: str,
         cell.fill = PatternFill("solid", fgColor="1F3A5F")
         ws.column_dimensions[get_column_letter(idx)].width = max(14, len(f.label) + 6)
     ws.freeze_panes = "A2"
-    help_ws = wb.create_sheet("Uputstvo")
+    help_ws = wb.create_sheet(tr("Uputstvo"))
     help_ws.column_dimensions["A"].width = 22
     help_ws.column_dimensions["B"].width = 95
     help_ws.append([title])
@@ -209,7 +211,7 @@ def save_template(path: Path, sheet: str, fields: list[ImportField], title: str,
     for note in notes:
         help_ws.append([note])
     help_ws.append([])
-    help_ws.append(["Kolona", "Opis"])
+    help_ws.append([tr("Kolona"), tr("Opis")])
     for f in fields:
         help_ws.append([f.label + (" *" if f.required else ""), f.help])
     wb.save(path)

@@ -15,12 +15,18 @@ from pathlib import Path
 import wx
 
 from dnevnik.dates import format_date
+from dnevnik.i18n import LANGUAGE_SETTING, LANGUAGES, SERBIAN, tr
 from dnevnik.services import updates
 from dnevnik.services.backup import DEFAULT_KEEP, AutoSettings, BackupError, auto_settings, default_auto_folder
 from dnevnik.services.backup import save_auto_settings
+from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.ui import appearance, dialogs
 from dnevnik.ui.backup import FolderField
 
+LANGUAGE_CODES = [code for code, _name in LANGUAGES]
+# Na oba jezika: poruka se vidi baš kada se jezik menja.
+LANGUAGE_CHANGED = ("Izabrani jezik važi od sledećeg pokretanja programa.\n\n"
+                    "The selected language applies the next time the program starts.")
 SAVE, DISCARD, BACK = "sačuvaj", "ne čuvaj", "vrati se"
 
 
@@ -34,6 +40,7 @@ class Values:
     backup_keep: int
     update_check: bool
     clear_reminder: bool = False
+    language: str = SERBIAN
 
 
 def default_values(db_path: Path) -> Values:
@@ -45,51 +52,58 @@ class SettingsDialog(wx.Dialog):
     """`frame` je glavni prozor: preko njega se podešavanja primenjuju (meniji ostaju usklađeni)."""
 
     def __init__(self, frame, db):
-        super().__init__(frame, title="Podešavanja", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(frame, title=tr("Podešavanja"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame = frame
         self.db = db
 
         # Opšte
-        general = wx.StaticBoxSizer(wx.VERTICAL, self, "Izgled i prikaz")
+        general = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Izgled i prikaz"))
         gb = general.GetStaticBox()
         self.look = wx.Choice(gb, choices=[label for _v, label in appearance.CHOICES])
         self.look.SetMinSize((self.FromDIP(300), -1))  # ceo naziv „Sistemski (kao operativni sistem)“
         look_row = wx.BoxSizer(wx.HORIZONTAL)
-        look_row.Add(wx.StaticText(gb, label="Izgled:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        look_row.Add(wx.StaticText(gb, label=tr("Izgled:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
         look_row.Add(self.look, 0)
         if sys.platform == "win32":
-            look_row.Add(wx.StaticText(gb, label="(na Windows-u važi od sledećeg pokretanja)"), 0,
+            look_row.Add(wx.StaticText(gb, label=tr("(na Windows-u važi od sledećeg pokretanja)")), 0,
                          wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
-        self.checkboxes = wx.CheckBox(gb, label="Kućice za označavanje redova u tabeli pošiljaka")
-        self.paged = wx.CheckBox(gb, label="Prikaz pošiljaka po stranama (umesto jedne duge tabele)")
+        self.language = wx.Choice(gb, choices=[name for _code, name in LANGUAGES])
+        language_row = wx.BoxSizer(wx.HORIZONTAL)
+        language_row.Add(wx.StaticText(gb, label="Jezik / Language:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        language_row.Add(self.language, 0)
+        language_row.Add(wx.StaticText(gb, label=tr("(važi od sledećeg pokretanja)")), 0,
+                         wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
+        self.checkboxes = wx.CheckBox(gb, label=tr("Kućice za označavanje redova u tabeli pošiljaka"))
+        self.paged = wx.CheckBox(gb, label=tr("Prikaz pošiljaka po stranama (umesto jedne duge tabele)"))
+        general.Add(language_row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
         general.Add(look_row, 0, wx.ALL, 8)
         general.Add(self.checkboxes, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         general.Add(self.paged, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # Rezervne kopije
-        backup = wx.StaticBoxSizer(wx.VERTICAL, self, "Automatska rezervna kopija")
+        backup = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Automatska rezervna kopija"))
         bb = backup.GetStaticBox()
-        self.backup_enabled = wx.CheckBox(bb, label="Napravi kopiju pri svakom zatvaranju programa")
-        self.backup_folder = FolderField(bb, "Folder za automatske kopije")
+        self.backup_enabled = wx.CheckBox(bb, label=tr("Napravi kopiju pri svakom zatvaranju programa"))
+        self.backup_folder = FolderField(bb, tr("Folder za automatske kopije"))
         self.backup_keep = wx.SpinCtrl(bb, min=1, max=100, initial=DEFAULT_KEEP)
         grid = wx.FlexGridSizer(cols=2, vgap=6, hgap=10)
         grid.AddGrowableCol(1, 1)
-        grid.Add(wx.StaticText(bb, label="Folder:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        grid.Add(wx.StaticText(bb, label=tr("Folder:")), 0, wx.ALIGN_CENTER_VERTICAL)
         grid.Add(self.backup_folder, 1, wx.EXPAND)
-        grid.Add(wx.StaticText(bb, label="Čuvaj poslednjih:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        grid.Add(wx.StaticText(bb, label=tr("Čuvaj poslednjih:")), 0, wx.ALIGN_CENTER_VERTICAL)
         keep_row = wx.BoxSizer(wx.HORIZONTAL)
         keep_row.Add(self.backup_keep, 0, wx.RIGHT, 6)
-        keep_row.Add(wx.StaticText(bb, label="kopija (starije se brišu)"), 0, wx.ALIGN_CENTER_VERTICAL)
+        keep_row.Add(wx.StaticText(bb, label=tr("kopija (starije se brišu)")), 0, wx.ALIGN_CENTER_VERTICAL)
         grid.Add(keep_row)
         backup.Add(self.backup_enabled, 0, wx.ALL, 8)
         backup.Add(grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # Ažuriranja
-        upd = wx.StaticBoxSizer(wx.VERTICAL, self, "Ažuriranja")
+        upd = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Ažuriranja"))
         ub = upd.GetStaticBox()
-        self.update_check = wx.CheckBox(ub, label="Pri svakom pokretanju proveri da li postoji nova verzija")
+        self.update_check = wx.CheckBox(ub, label=tr("Pri svakom pokretanju proveri da li postoji nova verzija"))
         self.reminder_label = wx.StaticText(ub, label="")
-        self.clear_reminder_btn = wx.Button(ub, label="Poništi podsećanje")
+        self.clear_reminder_btn = wx.Button(ub, label=tr("Poništi podsećanje"))
         self.clear_reminder_btn.Bind(wx.EVT_BUTTON, lambda e: self._clear_reminder())
         self.clear_pending = False
         reminder_row = wx.BoxSizer(wx.HORIZONTAL)
@@ -97,16 +111,16 @@ class SettingsDialog(wx.Dialog):
         reminder_row.Add(self.clear_reminder_btn, 0)
         upd.Add(self.update_check, 0, wx.ALL, 8)
         upd.Add(reminder_row, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
-        upd.Add(wx.StaticText(ub, label="Ručna provera je uvek u meniju Pomoć → Proveri ažuriranja…"), 0,
+        upd.Add(wx.StaticText(ub, label=tr("Ručna provera je uvek u meniju Pomoć → Proveri ažuriranja…")), 0,
                 wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # Dugmad
-        self.defaults_btn = wx.Button(self, label="Vrati podrazumevana podešavanja")
+        self.defaults_btn = wx.Button(self, label=tr("Vrati podrazumevana podešavanja"))
         self.defaults_btn.Bind(wx.EVT_BUTTON, lambda e: self.reset_defaults())
-        self.save_btn = wx.Button(self, wx.ID_OK, "Sačuvaj")
+        self.save_btn = wx.Button(self, wx.ID_OK, tr("Sačuvaj"))
         self.save_btn.SetDefault()
         self.save_btn.Bind(wx.EVT_BUTTON, lambda e: self.on_save())
-        cancel = wx.Button(self, wx.ID_CANCEL, "Otkaži")
+        cancel = wx.Button(self, wx.ID_CANCEL, tr("Otkaži"))
         cancel.Bind(wx.EVT_BUTTON, lambda e: self.on_cancel())
         self.SetEscapeId(wx.ID_CANCEL)
         self.Bind(wx.EVT_CLOSE, lambda e: self.on_cancel())
@@ -133,10 +147,12 @@ class SettingsDialog(wx.Dialog):
             look = appearance.saved_appearance(s)
             cfg = auto_settings(s, self.db.path)
             update_check = updates.auto_check_enabled(s)
+            language = get_setting(s, LANGUAGE_SETTING)
         return Values(look, self.frame.checkboxes_shown(), self.frame.paged, cfg.enabled, str(cfg.folder),
-                      cfg.keep, update_check)
+                      cfg.keep, update_check, language=language if language in LANGUAGE_CODES else SERBIAN)
 
     def show(self, v: Values) -> None:
+        self.language.SetSelection(LANGUAGE_CODES.index(v.language))
         self.look.SetSelection(appearance.VALUES.index(v.appearance))
         self.checkboxes.SetValue(v.checkboxes)
         self.paged.SetValue(v.paged)
@@ -150,7 +166,8 @@ class SettingsDialog(wx.Dialog):
     def values(self) -> Values:
         return Values(appearance.VALUES[self.look.GetSelection()], self.checkboxes.GetValue(), self.paged.GetValue(),
                       self.backup_enabled.GetValue(), self.backup_folder.GetPath().strip(),
-                      self.backup_keep.GetValue(), self.update_check.GetValue(), self.clear_pending)
+                      self.backup_keep.GetValue(), self.update_check.GetValue(), self.clear_pending,
+                      LANGUAGE_CODES[self.language.GetSelection()])
 
     def is_dirty(self) -> bool:
         current = self.values()
@@ -166,12 +183,11 @@ class SettingsDialog(wx.Dialog):
         active = self._reminder()
         if active and not self.clear_pending:
             version, after = active
-            self.reminder_label.SetLabel(f"Podsećanje: za verziju {version} program ponovo pita od "
-                                         f"{format_date(after)}")
+            self.reminder_label.SetLabel(tr("Podsećanje: za verziju {0} program ponovo pita od {1}", version, format_date(after)))
         elif active:
-            self.reminder_label.SetLabel("Podsećanje će biti poništeno (pita se pri sledećem pokretanju).")
+            self.reminder_label.SetLabel(tr("Podsećanje će biti poništeno (pita se pri sledećem pokretanju)."))
         else:
-            self.reminder_label.SetLabel("Nema odloženog podsećanja.")
+            self.reminder_label.SetLabel(tr("Nema odloženog podsećanja."))
         self.clear_reminder_btn.Enable(bool(active) and not self.clear_pending)
         self.Layout()
 
@@ -180,20 +196,22 @@ class SettingsDialog(wx.Dialog):
         self._show_reminder()
 
     def reset_defaults(self) -> None:
-        """Popuni prozor podrazumevanim vrednostima (čuvaju se tek na „Sačuvaj“)."""
-        self.show(default_values(self.db.path))
+        """Popuni prozor podrazumevanim vrednostima (čuvaju se tek na „Sačuvaj“); izabrani jezik ostaje."""
+        self.show(replace(default_values(self.db.path), language=self.values().language))
 
     # --- čuvanje i zatvaranje ------------------------------------------------------------
     def save(self) -> bool:
         v = self.values()
         if not v.backup_folder:
-            dialogs.show_errors(self, ["Izaberite folder za automatske rezervne kopije."])
+            dialogs.show_errors(self, [tr("Izaberite folder za automatske rezervne kopije.")])
             return False
         try:
             with self.db.session() as s:
                 save_auto_settings(s, AutoSettings(v.backup_enabled, Path(v.backup_folder), v.backup_keep))
                 if v.clear_reminder:
                     updates.clear_reminder(s)
+                if v.language != self.saved.language:
+                    set_setting(s, LANGUAGE_SETTING, v.language)
         except BackupError as err:
             dialogs.show_errors(self, [str(err)])
             return False
@@ -203,6 +221,8 @@ class SettingsDialog(wx.Dialog):
             self.frame.set_paged(v.paged)
         self.frame.set_auto_update(v.update_check)
         self.frame.set_appearance(v.appearance)  # na Windows-u javlja da važi od sledećeg pokretanja
+        if v.language != self.saved.language:
+            wx.MessageBox(LANGUAGE_CHANGED, "Jezik / Language", wx.OK | wx.ICON_INFORMATION, self)
         self.saved = self.load()
         return True
 
@@ -219,9 +239,9 @@ class SettingsDialog(wx.Dialog):
 
     def ask_unsaved(self) -> str:
         """Pitanje pri zatvaranju sa nesačuvanim izmenama (zamenjivo u testovima)."""
-        dlg = wx.MessageDialog(self, "Izmene podešavanja nisu sačuvane. Sačuvati ih?", "Podešavanja",
+        dlg = wx.MessageDialog(self, tr("Izmene podešavanja nisu sačuvane. Sačuvati ih?"), tr("Podešavanja"),
                                wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION)
-        dlg.SetYesNoCancelLabels("Sačuvaj", "Ne čuvaj", "Vrati se")
+        dlg.SetYesNoCancelLabels(tr("Sačuvaj"), tr("Ne čuvaj"), tr("Vrati se"))
         answer = dlg.ShowModal()
         dlg.Destroy()
         return {wx.ID_YES: SAVE, wx.ID_NO: DISCARD}.get(answer, BACK)

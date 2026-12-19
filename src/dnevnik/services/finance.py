@@ -33,6 +33,7 @@ from dnevnik.db.models import (
     StatusChange,
     StatusKind,
 )
+from dnevnik.i18n import tr
 from dnevnik.money import ZERO, MoneyError, format_amount, from_para, parse_amount
 from dnevnik.services import ValidationError
 
@@ -102,11 +103,11 @@ def recompute_statuses(session: Session, shipment: Shipment, source: str | None)
 
 # --- istorija finansijskih izmena -------------------------------------------------------
 FIELD_LABELS = {
-    "postage": "Poštarina",
-    "cod_amount": "Otkup",
-    "postage_payer": "Plaća poštarinu",
-    "invoice": "Faktura",
-    "payout": "Isplata otkupa",
+    "postage": tr("Poštarina"),
+    "cod_amount": tr("Otkup"),
+    "postage_payer": tr("Plaća poštarinu"),
+    "invoice": tr("Faktura"),
+    "payout": tr("Isplata otkupa"),
 }
 
 
@@ -147,13 +148,13 @@ def check_shipment_amounts(session: Session, shipment: Shipment, payer: str, pos
     invoiced = invoiced_amount(session, shipment.id)
     if invoiced > ZERO:
         if payer != PostagePayer.SENDER.value:
-            errors.append(f"Poštarina je već fakturisana ({money_text(invoiced)}); "
-                          "platilac se ne može promeniti dok se pošiljka ne ukloni sa fakture.")
+            errors.append(tr("Poštarina je već fakturisana ({0}); platilac se ne može promeniti dok se "
+                             "pošiljka ne ukloni sa fakture.", money_text(invoiced)))
         elif postage is None or postage < invoiced:
-            errors.append(f"Poštarina ne može biti manja od već fakturisanog iznosa ({money_text(invoiced)}).")
+            errors.append(tr("Poštarina ne može biti manja od već fakturisanog iznosa ({0}).", money_text(invoiced)))
     paid = paid_amount(session, shipment.id)
     if paid > ZERO and cod < paid:
-        errors.append(f"Otkup ne može biti manji od već isplaćenog iznosa ({money_text(paid)}).")
+        errors.append(tr("Otkup ne može biti manji od već isplaćenog iznosa ({0}).", money_text(paid)))
     return errors
 
 
@@ -199,7 +200,7 @@ class _Kind:
         self.fk = InvoiceItem.invoice_id if invoice else CodPayoutItem.payout_id
         self.source = SOURCE_INVOICE if invoice else SOURCE_PAYOUT
         self.field = "invoice" if invoice else "payout"
-        self.what = "poštarina" if invoice else "otkup"
+        self.what = tr("poštarina") if invoice else tr("otkup")
 
     def total(self, s: Shipment) -> Decimal:
         return (s.postage or ZERO) if self.invoice else (s.cod_amount or ZERO)
@@ -207,18 +208,18 @@ class _Kind:
     def eligible(self, s: Shipment) -> str | None:
         """Razlog zašto pošiljka ne može na dokument, ili None."""
         if s.is_deleted:
-            return "obrisana je"
+            return tr("obrisana je")
         if self.invoice and s.postage_payer != PostagePayer.SENDER.value:
-            return "poštarinu plaća primalac"
+            return tr("poštarinu plaća primalac")
         if self.total(s) <= ZERO:
-            return "nema poštarine" if self.invoice else "nema otkupa"
+            return tr("nema poštarine") if self.invoice else tr("nema otkupa")
         return None
 
     def label(self, doc) -> str:
         if self.invoice:
-            return f"faktura {doc.number} od {format_date(doc.invoice_date)}"
+            return tr("faktura {0} od {1}", doc.number, format_date(doc.invoice_date))
         ref = f" ({doc.reference})" if doc.reference else ""
-        return f"isplata od {format_date(doc.payout_date)}{ref}"
+        return tr("isplata od {0}{1}", format_date(doc.payout_date), ref)
 
 
 INVOICE = _Kind(True)
@@ -258,22 +259,22 @@ def _open_items(session: Session, kind: _Kind, shipment_ids: list[int],
         else:
             amount = total - covered
             if amount <= ZERO:
-                errors.append(f"{name}: {kind.what} je već u potpunosti "
-                              + ("fakturisana." if kind.invoice else "isplaćen."))
+                errors.append(tr("{0}: {1} je već u potpunosti ", name, kind.what)
+                              + (tr("fakturisana.") if kind.invoice else tr("isplaćen.")))
                 continue
         companies.add(s.company_id)
         couriers.add(s.courier_id)
         items.append(OpenItem(sid, s.sent_date, s.recipient_name, s.tracking_number, total, covered, amount))
     if len(companies) > 1:
-        errors.append("Označene pošiljke su iz različitih firmi; " + ("faktura" if kind.invoice else "isplata")
-                      + " se pravi za jednu firmu.")
+        errors.append(tr("Označene pošiljke su iz različitih firmi; ") + (tr("faktura") if kind.invoice else tr("isplata"))
+                      + tr(" se pravi za jednu firmu."))
     if len(couriers) > 1:
-        errors.append("Označene pošiljke su kod različitih kurirskih službi; "
-                      + ("faktura" if kind.invoice else "isplata") + " se pravi za jednog kurira.")
+        errors.append(tr("Označene pošiljke su kod različitih kurirskih službi; ")
+                      + (tr("faktura") if kind.invoice else tr("isplata")) + tr(" se pravi za jednog kurira."))
     if errors:
         raise ValidationError(errors)
     if not items:
-        raise ValidationError(["Nema pošiljaka za " + ("fakturu." if kind.invoice else "isplatu otkupa.")])
+        raise ValidationError([tr("Nema pošiljaka za ") + (tr("fakturu.") if kind.invoice else tr("isplatu otkupa."))])
     return items, next(iter(companies)), next(iter(couriers))
 
 
@@ -281,29 +282,29 @@ def _validate_document(session: Session, kind: _Kind, data: DocumentInput, doc_i
     errors: list[str] = []
     number = (data.number or "").strip()
     if kind.invoice and not number:
-        errors.append("Broj fakture je obavezan.")
+        errors.append(tr("Broj fakture je obavezan."))
     if data.doc_date is None:
-        errors.append("Datum " + ("fakture" if kind.invoice else "isplate") + " je obavezan.")
+        errors.append(tr("Datum ") + (tr("fakture") if kind.invoice else tr("isplate")) + tr(" je obavezan."))
     company = session.get(Company, data.company_id) if data.company_id else None
     courier = session.get(Courier, data.courier_id) if data.courier_id else None
     if company is None:
-        errors.append("Firma je obavezna.")
+        errors.append(tr("Firma je obavezna."))
     if courier is None:
-        errors.append("Kurirska služba je obavezna.")
+        errors.append(tr("Kurirska služba je obavezna."))
     if kind.invoice and number and company and courier:
         stmt = select(Invoice.id).where(Invoice.company_id == company.id, Invoice.courier_id == courier.id,
                                         func.lower(Invoice.number) == number.lower())
         if doc_id is not None:
             stmt = stmt.where(Invoice.id != doc_id)
         if session.scalar(stmt) is not None:
-            errors.append(f"Faktura broj „{number}“ za {courier.name} već postoji.")
+            errors.append(tr("Faktura broj „{0}“ za {1} već postoji.", number, courier.name))
     if not data.items:
-        errors.append("Dodajte bar jednu pošiljku.")
+        errors.append(tr("Dodajte bar jednu pošiljku."))
     amounts: dict[int, Decimal] = {}
     for sid, text in data.items:
         s = session.get(Shipment, sid)
         if s is None:
-            errors.append("Pošiljka ne postoji.")
+            errors.append(tr("Pošiljka ne postoji."))
             continue
         name = f"{s.recipient_name} ({format_date(s.sent_date or s.created_at.date())})"
         reason = kind.eligible(s)
@@ -311,19 +312,19 @@ def _validate_document(session: Session, kind: _Kind, data: DocumentInput, doc_i
             errors.append(f"{name}: {reason}.")
             continue
         if company and s.company_id != company.id or courier and s.courier_id != courier.id:
-            errors.append(f"{name}: pošiljka nije iste firme i kurira kao dokument.")
+            errors.append(tr("{0}: pošiljka nije iste firme i kurira kao dokument.", name))
             continue
         try:
             amount = parse_amount(text)
         except MoneyError:
-            errors.append(f"{name}: neispravan iznos.")
+            errors.append(tr("{0}: neispravan iznos.", name))
             continue
         if amount <= ZERO:
-            errors.append(f"{name}: iznos mora biti veći od nule.")
+            errors.append(tr("{0}: iznos mora biti veći od nule.", name))
             continue
         remaining = kind.total(s) - _covered(session, kind, sid, doc_id)
         if amount > remaining:
-            errors.append(f"{name}: iznos {money_text(amount)} je veći od preostalog ({money_text(remaining)}).")
+            errors.append(tr("{0}: iznos {1} je veći od preostalog ({2}).", name, money_text(amount), money_text(remaining)))
             continue
         amounts[sid] = amount
     if errors:
@@ -370,7 +371,7 @@ def _save(session: Session, kind: _Kind, data: DocumentInput, doc_id: int | None
 def _delete(session: Session, kind: _Kind, doc_id: int) -> None:
     doc = session.get(kind.doc, doc_id)
     if doc is None:
-        raise ValidationError(["Dokument ne postoji."])
+        raise ValidationError([tr("Dokument ne postoji.")])
     label = kind.label(doc)
     items = [(i.shipment_id, i.amount) for i in doc.items]
     session.delete(doc)
@@ -491,9 +492,9 @@ def shipment_documents(session: Session, shipment_id: int) -> list[ShipmentDocum
     """Fakture i isplate na kojima je pošiljka (za prikaz u istoriji)."""
     out = []
     for item in session.scalars(select(InvoiceItem).where(InvoiceItem.shipment_id == shipment_id)):
-        out.append(ShipmentDocument("Faktura", INVOICE.label(item.invoice), item.amount))
+        out.append(ShipmentDocument(tr("Faktura"), INVOICE.label(item.invoice), item.amount))
     for item in session.scalars(select(CodPayoutItem).where(CodPayoutItem.shipment_id == shipment_id)):
-        out.append(ShipmentDocument("Isplata otkupa", PAYOUT.label(item.payout), item.amount))
+        out.append(ShipmentDocument(tr("Isplata otkupa"), PAYOUT.label(item.payout), item.amount))
     return out
 
 
@@ -526,8 +527,8 @@ class DocumentDetail:
     @property
     def title(self) -> str:
         if self.invoice:
-            return f"Faktura kurira broj {self.number}"
-        return "Isplata otkupa" + (f" — {self.number}" if self.number else "")
+            return tr("Faktura kurira broj {0}", self.number)
+        return tr("Isplata otkupa") + (f" — {self.number}" if self.number else "")
 
 
 def document_detail(session: Session, invoice: bool, doc_id: int) -> DocumentDetail:
@@ -535,16 +536,16 @@ def document_detail(session: Session, invoice: bool, doc_id: int) -> DocumentDet
     kind = INVOICE if invoice else PAYOUT
     doc = session.get(kind.doc, doc_id)
     if doc is None:
-        raise ValidationError(["Dokument ne postoji."])
+        raise ValidationError([tr("Dokument ne postoji.")])
     c = doc.company
     details = []
     if c.pib:
         details.append(f"PIB: {c.pib}")
     if c.registration_number:
-        details.append(f"Matični broj: {c.registration_number}")
+        details.append(tr("Matični broj: {0}", c.registration_number))
     address = ", ".join(x for x in (c.address, c.city) if x)
     if address:
-        details.append(f"Adresa: {address}")
+        details.append(tr("Adresa: {0}", address))
     lines = [
         DocumentLine(i.shipment.sent_date, i.shipment.recipient_name, i.shipment.city or "",
                      i.shipment.tracking_number or "", kind.total(i.shipment), i.amount)

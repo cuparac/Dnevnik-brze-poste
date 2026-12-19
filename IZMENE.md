@@ -5,6 +5,15 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.0 — 19.12.2026.
+
+- Engleski jezik: *Datoteka → Podešavanja… → Jezik / Language*. Na engleskom su prozori, meniji, poruke, PDF i Excel
+  izveštaji i šabloni. Jezik važi od sledećeg pokretanja programa; podrazumevan je srpski. Podaci u bazi se ne menjaju.
+- Excel fajlovi napravljeni na jednom jeziku (izvoz, šabloni, cenovnik) uvoze se i kada je program na drugom.
+- Korisničko uputstvo i spisak izmena su za sada samo na srpskom. Datumi i iznosi se i na engleskom pišu isto
+  (05.12.2026. i 1.234,56).
+- Na Mac-u se u filterima vidi ceo tekst „Sve firme“ i „Sve godine“.
+
 ## 1.1.9 — 19.12.2026.
 
 - Novi kuriri u spisku: Speedy Express i Pakster, sa zvaničnim stranicama za praćenje. Kurir koga ste već sami

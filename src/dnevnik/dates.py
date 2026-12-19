@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from dnevnik.i18n import tr
+
 DATE_FORMAT = "%d.%m.%Y."
 
 _SEPARATORS = re.compile(r"[.,/\- ]+")
@@ -35,7 +37,7 @@ def parse_date(text: str, today: date | None = None) -> date:
         raw = ".".join(x for x in (raw[:2], raw[2:4], raw[4:]) if x)
     parts = [p for p in _SEPARATORS.split(raw) if p]
     if len(parts) not in (2, 3) or not all(p.isdigit() for p in parts):
-        raise DateError("Datum unesite kao dan.mesec.godina, npr. 05.12.2026.")
+        raise DateError(tr("Datum unesite kao dan.mesec.godina, npr. 05.12.2026."))
     day, month = int(parts[0]), int(parts[1])
     if len(parts) == 2:
         year = today.year
@@ -44,11 +46,11 @@ def parse_date(text: str, today: date | None = None) -> date:
     elif len(parts[2]) == 4:
         year = int(parts[2])
     else:
-        raise DateError("Godinu unesite sa 4 cifre (npr. 2026) ili sa 2 cifre (npr. 26).")
+        raise DateError(tr("Godinu unesite sa 4 cifre (npr. 2026) ili sa 2 cifre (npr. 26)."))
     try:
         return date(year, month, day)
     except ValueError:
-        raise DateError(f"Datum {day:02d}.{month:02d}.{year}. ne postoji.") from None
+        raise DateError(tr("Datum {0:02d}.{1:02d}.{2}. ne postoji.", day, month, year)) from None
 
 
 def auto_dots(text: str) -> str:

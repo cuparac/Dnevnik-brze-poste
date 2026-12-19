@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Courier
+from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
 from dnevnik.services.tracking import format_digit_count, normalize_tracking
 
@@ -51,7 +52,7 @@ def _parse_length(text: str, label: str, errors: list[str]) -> int | None:
     if not text:
         return None
     if not text.isdigit() or int(text) == 0:
-        errors.append(f"{label} mora biti pozitivan ceo broj.")
+        errors.append(tr("{0} mora biti pozitivan ceo broj.", label))
         return None
     return int(text)
 
@@ -60,28 +61,28 @@ def _validate(session: Session, data: CourierInput, courier_id: int | None) -> d
     errors: list[str] = []
     name = (data.name or "").strip()
     if not name:
-        errors.append("Naziv kurirske službe je obavezan.")
+        errors.append(tr("Naziv kurirske službe je obavezan."))
     else:
         stmt = select(Courier.id).where(func.lower(Courier.name) == name.lower())
         if courier_id is not None:
             stmt = stmt.where(Courier.id != courier_id)
         if session.scalar(stmt) is not None:
-            errors.append(f"Kurirska služba „{name}“ već postoji.")
+            errors.append(tr("Kurirska služba „{0}“ već postoji.", name))
     prefixes = [p.strip() for p in (data.prefixes or "").replace(";", ",").split(",") if p.strip()]
     prefixes = ["".join(p.split()).upper() for p in prefixes]
     fmt = (data.number_format or "").strip()
     if fmt:
         if "#" not in fmt or not re.fullmatch(r"[# /\-.]+", fmt):
-            errors.append("Oblik broja sme da sadrži samo # (cifra), razmak, /, - i tačku, i bar jedan #.")
+            errors.append(tr("Oblik broja sme da sadrži samo # (cifra), razmak, /, - i tačku, i bar jedan #."))
     for p in prefixes:
         if fmt and not p.isdigit():
-            errors.append(f"Početak „{p}“ mora sadržati samo cifre kada je zadat oblik broja.")
+            errors.append(tr("Početak „{0}“ mora sadržati samo cifre kada je zadat oblik broja.", p))
         elif fmt and len(p) > format_digit_count(fmt):
-            errors.append(f"Početak „{p}“ je duži od broja cifara u obliku.")
-    min_len = _parse_length(data.min_length, "Najmanja dužina", errors)
-    max_len = _parse_length(data.max_length, "Najveća dužina", errors)
+            errors.append(tr("Početak „{0}“ je duži od broja cifara u obliku.", p))
+    min_len = _parse_length(data.min_length, tr("Najmanja dužina"), errors)
+    max_len = _parse_length(data.max_length, tr("Najveća dužina"), errors)
     if min_len and max_len and min_len > max_len:
-        errors.append("Najmanja dužina ne može biti veća od najveće.")
+        errors.append(tr("Najmanja dužina ne može biti veća od najveće."))
     values = dict(
         name=name, tracking_prefixes=",".join(prefixes) or None, number_format=fmt or None,
         min_length=None if fmt else min_len, max_length=None if fmt else max_len,
@@ -92,12 +93,12 @@ def _validate(session: Session, data: CourierInput, courier_id: int | None) -> d
         # Primer mora da prođe ista pravila kao pravi broj, inače bi zbunjivao korisnika.
         formatted, example_errors = normalize_tracking(Courier(**values), example)
         if example_errors:
-            errors.append("Primer broja ne odgovara pravilima: " + " ".join(example_errors))
+            errors.append(tr("Primer broja ne odgovara pravilima: ") + " ".join(example_errors))
         else:
             example = formatted
     url = (data.tracking_url or "").strip()
     if url and (not re.fullmatch(r"https?://[^\s/]+\.[^\s]+", url) or len(url) > 300):
-        errors.append("Stranica za praćenje mora biti adresa koja počinje sa https:// (ili http://), bez razmaka.")
+        errors.append(tr("Stranica za praćenje mora biti adresa koja počinje sa https:// (ili http://), bez razmaka."))
     if errors:
         raise ValidationError(errors)
     values["example"] = example or None
@@ -115,7 +116,7 @@ def create_courier(session: Session, data: CourierInput) -> Courier:
 def update_courier(session: Session, courier_id: int, data: CourierInput) -> Courier:
     courier = session.get(Courier, courier_id)
     if courier is None:
-        raise ValidationError(["Kurirska služba ne postoji."])
+        raise ValidationError([tr("Kurirska služba ne postoji.")])
     for key, value in _validate(session, data, courier_id).items():
         setattr(courier, key, value)
     session.commit()

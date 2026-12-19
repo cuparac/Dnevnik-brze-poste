@@ -18,20 +18,37 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Courier, PriceItem
+from dnevnik.i18n import ENGLISH, both_languages, language, tr
 from dnevnik.money import MoneyError, format_amount, parse_amount
 from dnevnik.services import ValidationError
 
-PACKAGE = "Pojedinačni paket"
+PACKAGE = "Pojedinačni paket"  # u bazi uvek na srpskom, kao i osnovne vrste; za prikaz: display_kind
 KIND_WEIGHT = "tezina"
 KIND_SPECIAL = "posebno"
-KIND_LABELS = {KIND_WEIGHT: "Paket", KIND_SPECIAL: "Posebno"}
-SHEET = "Cenovnik"
-COLUMNS = ["Kurir", "Vrsta", "Naziv", "Težina do (kg)", "Cena (RSD)"]
+KIND_LABELS = {KIND_WEIGHT: tr("Paket"), KIND_SPECIAL: tr("Posebno")}
+SHEET = tr("Cenovnik")
+_COLUMNS = ["Kurir", "Vrsta", "Naziv", "Težina do (kg)", "Cena (RSD)"]
+COLUMNS = [tr(c) for c in _COLUMNS]
 MAX_WEIGHT_G = 1_000_000  # 1.000 kg — veće je sigurno greška u unosu
 # Osnovne vrste pošiljke koje se nude i kada kurir nema cenovnik (zahtev vlasnika 2026-12-10, verzija 1.1.4);
 # ako kurir u cenovniku ima stavku istog naziva, upisuje se njena cena, inače se poštarina unosi ručno.
 BASIC_KINDS = ["Dokument / koverta", "Glomazna pošiljka", "Paleta", "Putnička guma", "Ostalo"]
-NO_PRICE = "nema u cenovniku — unesite ručno"
+_FIXED = [PACKAGE, *BASIC_KINDS]
+NO_PRICE = tr("nema u cenovniku — unesite ručno")
+
+
+def display_kind(stored: str | None) -> str:
+    """Vrsta pošiljke za prikaz: osnovne vrste na izabranom jeziku, stavke koje je korisnik upisao kakve jesu."""
+    return tr(stored) if stored in _FIXED else stored or ""
+
+
+def stored_kind(text: str, any_language: bool = False) -> str:
+    """Obrnuto od `display_kind`: naziv osnovne vrste na engleskom → vrednost za bazu (pri uvozu na oba jezika)."""
+    if language() == ENGLISH or any_language:
+        for kind in _FIXED:
+            if _fold(text) in both_languages([kind], _fold):
+                return kind
+    return text
 
 
 class PriceListError(ValueError):
@@ -46,16 +63,16 @@ def parse_weight(text: object) -> int:
     else:
         raw = str(text if text is not None else "").strip().lower().replace("kg", "").strip().replace(",", ".")
         if not raw:
-            raise ValueError("Težina nije upisana.")
+            raise ValueError(tr("Težina nije upisana."))
         try:
             value = Decimal(raw)
         except InvalidOperation as exc:
-            raise ValueError(f"Neispravna težina: {text}") from exc
+            raise ValueError(tr("Neispravna težina: {0}", text)) from exc
     if not value.is_finite() or value <= 0:
-        raise ValueError("Težina mora biti veća od nule.")
+        raise ValueError(tr("Težina mora biti veća od nule."))
     grams = int((value * 1000).to_integral_value(rounding=ROUND_HALF_UP))
     if grams > MAX_WEIGHT_G:
-        raise ValueError("Težina je prevelika.")
+        raise ValueError(tr("Težina je prevelika."))
     return max(grams, 1)
 
 
@@ -77,9 +94,9 @@ def parse_weights(texts: list[str]) -> list[int]:
         try:
             grams.append(parse_weight(text))
         except ValueError as err:
-            raise ValueError(f"{number}. paket — {err}") from err
+            raise ValueError(tr("{0}. paket — {1}", number, err)) from err
     if len(grams) > MAX_PACKAGES:
-        raise ValueError(f"najviše {MAX_PACKAGES} paketa u jednoj pošiljci")
+        raise ValueError(tr("najviše {0} paketa u jednoj pošiljci", MAX_PACKAGES))
     return grams
 
 
@@ -126,16 +143,16 @@ def price_for(session: Session, courier_id: int | None, package_type: str, weigh
         if not any(i.kind == KIND_WEIGHT for i in items):
             return PriceResult(None, NO_PRICE)
         if not weight_g:
-            return PriceResult(None, "upišite težinu")
+            return PriceResult(None, tr("upišite težinu"))
         fits = [i for i in items if i.kind == KIND_WEIGHT and (i.max_weight_g or 0) >= weight_g]
         if not fits:
             top = max((i.max_weight_g or 0 for i in items if i.kind == KIND_WEIGHT), default=0)
-            return PriceResult(None, f"u cenovniku nema cene preko {format_weight(top)} kg")
+            return PriceResult(None, tr("u cenovniku nema cene preko {0} kg", format_weight(top)))
         best = min(fits, key=lambda i: i.max_weight_g or 0)
-        return PriceResult(best.price, f"po cenovniku: do {format_weight(best.max_weight_g)} kg")
+        return PriceResult(best.price, tr("po cenovniku: do {0} kg", format_weight(best.max_weight_g)))
     for i in items:
         if i.kind == KIND_SPECIAL and _fold(i.name or "") == _fold(package_type):
-            return PriceResult(i.price, "po cenovniku")
+            return PriceResult(i.price, tr("po cenovniku"))
     return PriceResult(None, NO_PRICE)
 
 
@@ -147,12 +164,12 @@ def price_for_packages(session: Session, courier_id: int | None, weights_g: list
     for number, grams in enumerate(weights_g, start=1):
         result = price_for(session, courier_id, PACKAGE, grams)
         if result.price is None:
-            prefix = f"{number}. paket: " if len(weights_g) > 1 else ""
+            prefix = tr("{0}. paket: ", number) if len(weights_g) > 1 else ""
             return PriceResult(None, prefix + result.message)
         total += result.price
     if len(weights_g) == 1:
         return price_for(session, courier_id, PACKAGE, weights_g[0])
-    return PriceResult(total, f"po cenovniku: zbir za {len(weights_g)} paketa")
+    return PriceResult(total, tr("po cenovniku: zbir za {0} paketa", len(weights_g)))
 
 
 def courier_summary(session: Session) -> dict[int, tuple[int, int]]:
@@ -180,32 +197,32 @@ def _check_item(session: Session, courier_id: int, data: PriceItemInput, item_id
         try:
             item.max_weight_g = parse_weight(data.weight)
         except ValueError as err:
-            errors.append(f"Težina do (kg): {err}")
+            errors.append(tr("Težina do (kg): {0}", err))
     elif data.kind == KIND_SPECIAL:
-        item.name = " ".join(data.name.split()) or None
+        item.name = stored_kind(" ".join(data.name.split())) or None
         if not item.name:
-            errors.append("Naziv stavke je obavezan.")
+            errors.append(tr("Naziv stavke je obavezan."))
         elif _fold(item.name) == _fold(PACKAGE):
-            errors.append(f"„{PACKAGE}“ se zadaje kao paket po težini.")
+            errors.append(tr("„{0}“ se zadaje kao paket po težini.", display_kind(PACKAGE)))
     else:
-        errors.append("Izaberite vrstu stavke.")
+        errors.append(tr("Izaberite vrstu stavke."))
     if not data.price.strip():
-        errors.append("Cena je obavezna.")
+        errors.append(tr("Cena je obavezna."))
     else:
         try:
             item.price = parse_amount(data.price)
             if item.price < 0:
-                errors.append("Cena ne može biti negativna.")
+                errors.append(tr("Cena ne može biti negativna."))
         except MoneyError:
-            errors.append("Neispravna cena.")
+            errors.append(tr("Neispravna cena."))
     if not errors:
         for other in list_items(session, courier_id):
             if other.id == item_id or other.kind != item.kind:
                 continue
             if item.kind == KIND_WEIGHT and other.max_weight_g == item.max_weight_g:
-                errors.append(f"Cena do {format_weight(item.max_weight_g)} kg već postoji u cenovniku.")
+                errors.append(tr("Cena do {0} kg već postoji u cenovniku.", format_weight(item.max_weight_g)))
             if item.kind == KIND_SPECIAL and _fold(other.name or "") == _fold(item.name):
-                errors.append(f"Stavka „{item.name}“ već postoji u cenovniku.")
+                errors.append(tr("Stavka „{0}“ već postoji u cenovniku.", display_kind(item.name)))
     if errors:
         raise ValidationError(errors)
     return item
@@ -221,7 +238,7 @@ def create_item(session: Session, courier_id: int, data: PriceItemInput) -> Pric
 def update_item(session: Session, item_id: int, data: PriceItemInput) -> PriceItem:
     item = session.get(PriceItem, item_id)
     if item is None:
-        raise ValidationError(["Stavka cenovnika više ne postoji."])
+        raise ValidationError([tr("Stavka cenovnika više ne postoji.")])
     checked = _check_item(session, item.courier_id, data, item_id)
     item.kind, item.name, item.max_weight_g, item.price = (checked.kind, checked.name, checked.max_weight_g,
                                                            checked.price)
@@ -235,7 +252,7 @@ def delete_item(session: Session, item_id: int) -> None:
 
 
 def item_to_input(item: PriceItem) -> PriceItemInput:
-    return PriceItemInput(item.kind, item.name or "",
+    return PriceItemInput(item.kind, display_kind(item.name),
                           format_weight(item.max_weight_g) if item.kind == KIND_WEIGHT else "",
                           format_amount(item.price))
 
@@ -268,28 +285,28 @@ def export_template(session: Session, path: Path) -> Path:
     for courier in couriers:
         for item in list_items(session, courier.id):
             weight = Decimal(item.max_weight_g) / 1000 if item.kind == KIND_WEIGHT and item.max_weight_g else None
-            ws.append([courier.name, KIND_LABELS[item.kind], item.name or "",
+            ws.append([courier.name, KIND_LABELS[item.kind], display_kind(item.name),
                        float(weight) if weight is not None else None, float(item.price)])
     for row in ws.iter_rows(min_row=2, min_col=4, max_col=5):
         row[0].number_format = "0.###"
         row[1].number_format = "#,##0.00"
-    help_ws = wb.create_sheet("Uputstvo")
+    help_ws = wb.create_sheet(tr("Uputstvo"))
     help_ws.column_dimensions["A"].width = 18
     help_ws.column_dimensions["B"].width = 95
     rows = [
-        ["Cenovnik kurira — uputstvo"],
-        ["Popunite list „Cenovnik“ od drugog reda, jedan red po ceni. Uvoz zamenjuje ceo cenovnik kurira koji su u"
-         " fajlu; kuriri kojih nema u fajlu zadržavaju svoj cenovnik."],
+        [tr("Cenovnik kurira — uputstvo")],
+        [tr("Popunite list „Cenovnik“ od drugog reda, jedan red po ceni. Uvoz zamenjuje ceo cenovnik kurira koji su u"
+         " fajlu; kuriri kojih nema u fajlu zadržavaju svoj cenovnik.")],
         [],
-        ["Kolona", "Opis"],
-        ["Kurir", "Naziv kurirske službe tačno kao u programu: " + ", ".join(c.name for c in couriers) + "."],
-        ["Vrsta", "„Paket“ — pojedinačni paket, cena po težini; „Posebno“ — stavka sa jedinstvenom cenom"
-                  " (npr. putnička guma)."],
-        ["Naziv", "Za „Posebno“: naziv stavke koji se bira pri unosu pošiljke (npr. Putnička guma). Za „Paket“ se"
-                  " ne popunjava."],
-        ["Težina do (kg)", "Za „Paket“: najveća težina za tu cenu, npr. 0,5 ili 2 ili 5. Paket od 1,3 kg dobija"
-                           " cenu prvog reda „do“ u koji staje (npr. „do 2 kg“)."],
-        ["Cena (RSD)", "Poštarina za tu težinu ili stavku, npr. 450 ili 450,00."],
+        [tr("Kolona"), tr("Opis")],
+        [tr("Kurir"), tr("Naziv kurirske službe tačno kao u programu: ") + ", ".join(c.name for c in couriers) + "."],
+        [tr("Vrsta"), tr("„Paket“ — pojedinačni paket, cena po težini; „Posebno“ — stavka sa jedinstvenom cenom"
+                  " (npr. putnička guma).")],
+        [tr("Naziv"), tr("Za „Posebno“: naziv stavke koji se bira pri unosu pošiljke (npr. Putnička guma). Za „Paket“ se"
+                  " ne popunjava.")],
+        [tr("Težina do (kg)"), tr("Za „Paket“: najveća težina za tu cenu, npr. 0,5 ili 2 ili 5. Paket od 1,3 kg dobija"
+                           " cenu prvog reda „do“ u koji staje (npr. „do 2 kg“).")],
+        [tr("Cena (RSD)"), tr("Poštarina za tu težinu ili stavku, npr. 450 ili 450,00.")],
     ]
     for r in rows:
         help_ws.append(r)
@@ -308,7 +325,7 @@ class PriceListPreview:
         lines = []
         for cid, items in self.items.items():
             weights = sum(1 for i in items if i.kind == KIND_WEIGHT)
-            lines.append(f"{self.courier_names[cid]}: {weights} cena po težini, {len(items) - weights} posebnih stavki")
+            lines.append(tr("{0}: {1} cena po težini, {2} posebnih stavki", self.courier_names[cid], weights, len(items) - weights))
         return lines
 
 
@@ -338,70 +355,72 @@ def preview_price_list(session: Session, path: Path) -> PriceListPreview:
     try:
         wb = load_workbook(Path(path), read_only=True, data_only=True)
     except Exception as err:  # noqa: BLE001 - poruka korisniku
-        raise PriceListError(f"Fajl ne može da se otvori kao Excel: {err}") from err
+        raise PriceListError(tr("Fajl ne može da se otvori kao Excel: {0}", err)) from err
     try:
-        ws = wb[SHEET] if SHEET in wb.sheetnames else wb.worksheets[0]
+        sheets = both_languages([SHEET], _fold)
+        ws = next((w for w in wb.worksheets if _fold(w.title) in sheets), wb.worksheets[0])
         rows = list(ws.iter_rows(values_only=True))
     finally:
         wb.close()
     if not rows:
-        raise PriceListError("Fajl je prazan.")
+        raise PriceListError(tr("Fajl je prazan."))
     header = [_fold(_cell_text(v)) for v in rows[0]]
     index = {}
-    for label in COLUMNS:
-        key = _fold(label)
-        if key not in header:
-            raise PriceListError(f"Nedostaje kolona „{label}“ (koristite šablon iz programa).")
-        index[label] = header.index(key)
+    for label in _COLUMNS:  # fajl napravljen na srpskom ili engleskom
+        names = both_languages([label], _fold)
+        i = next((i for i, h in enumerate(header) if h in names), None)
+        if i is None:
+            raise PriceListError(tr("Nedostaje kolona „{0}“ (koristite šablon iz programa).", tr(label)))
+        index[label] = i
     couriers = {_fold(c.name): c for c in session.scalars(select(Courier))}
-    kinds = {_fold(v): k for k, v in KIND_LABELS.items()}
+    kinds = {name: k for k, v in KIND_LABELS.items() for name in both_languages([v], _fold)}
     preview = PriceListPreview()
     seen: set[tuple[int, str, object]] = set()
     for r_no, row in enumerate(rows[1:], start=2):
         def get(label):
             i = index[label]
             return row[i] if i < len(row) else None
-        values = [get(label) for label in COLUMNS]
+        values = [get(label) for label in _COLUMNS]
         if all(v is None or _cell_text(v) == "" for v in values):
             continue
         errors = []
         courier = couriers.get(_fold(_cell_text(get("Kurir"))))
         if courier is None:
-            errors.append(f"nepoznat kurir „{_cell_text(get('Kurir'))}“")
+            errors.append(tr("nepoznat kurir „{0}“", _cell_text(get('Kurir'))))
         kind = kinds.get(_fold(_cell_text(get("Vrsta"))))
         if kind is None:
-            errors.append("Vrsta mora biti „Paket“ ili „Posebno“")
-        name = _cell_text(get("Naziv")) or None
+            errors.append(tr("Vrsta mora biti „Paket“ ili „Posebno“"))
+        name = stored_kind(_cell_text(get("Naziv")), any_language=True) or None
         weight_g = None
         if kind == KIND_WEIGHT:
             try:
                 weight_g = parse_weight(_number_text(get("Težina do (kg)")))
             except ValueError as err:
-                errors.append(f"Težina do (kg): {err}")
+                errors.append(tr("Težina do (kg): {0}", err))
             name = None
         elif kind == KIND_SPECIAL and not name:
-            errors.append("za „Posebno“ je obavezan naziv stavke")
+            errors.append(tr("za „Posebno“ je obavezan naziv stavke"))
         price = None
         try:
             price = parse_amount(_number_text(get("Cena (RSD)")))
             if price < 0:
-                errors.append("cena ne može biti negativna")
+                errors.append(tr("cena ne može biti negativna"))
         except MoneyError:
-            errors.append("neispravna cena")
+            errors.append(tr("neispravna cena"))
         if not errors:
             key = (courier.id, kind, weight_g if kind == KIND_WEIGHT else _fold(name))
             if key in seen:
-                what = f"do {format_weight(weight_g)} kg" if kind == KIND_WEIGHT else f"„{name}“"
-                errors.append(f"cena {what} za kurira {courier.name} je navedena dva puta")
+                what = tr("do {0} kg", format_weight(weight_g)) if kind == KIND_WEIGHT else f"„{name}“"
+                errors.append(tr("cena {0} za kurira {1} je navedena dva puta", what, courier.name))
             seen.add(key)
         if errors:
-            preview.errors.append(f"Red {r_no}: " + "; ".join(errors))
+            preview.errors.append(tr("Red {0}: ", r_no) + "; ".join(errors))
             continue
         preview.courier_names[courier.id] = courier.name
         preview.items.setdefault(courier.id, []).append(
             PriceItem(courier_id=courier.id, kind=kind, name=name, max_weight_g=weight_g, price=price))
     if not preview.items and not preview.errors:
-        preview.errors.append("U fajlu nema nijedne cene.")
+        preview.errors.append(tr("U fajlu nema nijedne cene."))
     return preview
 
 
@@ -421,5 +440,5 @@ def apply_price_list(session: Session, preview: PriceListPreview) -> int:
 def item_label(item: PriceItem) -> tuple[str, str, str]:
     """Za prikaz: (vrsta, opis, cena)."""
     if item.kind == KIND_WEIGHT:
-        return KIND_LABELS[KIND_WEIGHT], f"do {format_weight(item.max_weight_g)} kg", format_amount(item.price)
-    return KIND_LABELS[KIND_SPECIAL], item.name or "", format_amount(item.price)
+        return KIND_LABELS[KIND_WEIGHT], tr("do {0} kg", format_weight(item.max_weight_g)), format_amount(item.price)
+    return KIND_LABELS[KIND_SPECIAL], display_kind(item.name), format_amount(item.price)

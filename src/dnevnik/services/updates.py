@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Callable
 
 from dnevnik import APP_DIR_NAME, __version__
+from dnevnik.i18n import tr
 
 REPO = "cuparac/Dnevnik-brze-poste"
 INSTALLER_SUFFIX = "-setup"  # DnevnikBrzePoste-1.0.0-windows-x86-setup.exe
@@ -195,7 +196,7 @@ class UpdateInfo:
 def parse_releases(data) -> list[Release]:
     """Iz odgovora GitHub API-ja uzima objavljena izdanja sa ispravnom oznakom verzije (najnovija prva)."""
     if not isinstance(data, list):
-        raise UpdateError("GitHub je vratio neočekivan odgovor (spisak izdanja nije pronađen).")
+        raise UpdateError(tr("GitHub je vratio neočekivan odgovor (spisak izdanja nije pronađen)."))
     releases: list[Release] = []
     for item in data:
         if not isinstance(item, dict) or item.get("draft"):
@@ -233,17 +234,16 @@ def _is_certificate_error(err: Exception) -> bool:
 
 def _network_message(err: Exception) -> str:
     if _is_certificate_error(err):
-        return ("Veza sa GitHub-om postoji, ali sertifikat servera nije mogao da se proveri, pa program iz "
-                "bezbednosnih razloga ne nastavlja.\nMoguće je da je na računaru pogrešan datum i vreme ili da "
-                "mrežu nadzire neki program (antivirus, proxy).\n"
-                f"Novu verziju možete preuzeti sa stranice izdanja:\n{RELEASES_PAGE}")
+        return (tr("Veza sa GitHub-om postoji, ali sertifikat servera nije mogao da se proveri, "
+                   "pa program iz bezbednosnih razloga ne nastavlja.\nMoguće je da je na računaru "
+                   "pogrešan datum i vreme ili da mrežu nadzire neki program (antivirus, proxy).\n"
+                   "Novu verziju možete preuzeti sa stranice izdanja:\n{0}", RELEASES_PAGE))
     if isinstance(err, urllib.error.HTTPError):
         if err.code in (403, 429):
-            return ("GitHub je privremeno ograničio broj provera sa ove mreže. Pokušajte ponovo za sat vremena "
-                    f"ili otvorite stranicu izdanja:\n{RELEASES_PAGE}")
-        return f"GitHub je vratio grešku {err.code}. Pokušajte kasnije."
-    return ("Nema veze sa GitHub-om. Proverite internet vezu i pokušajte ponovo.\n"
-            f"({getattr(err, 'reason', err)})")
+            return (tr("GitHub je privremeno ograničio broj provera sa ove mreže. Pokušajte ponovo za "
+                       "sat vremena ili otvorite stranicu izdanja:\n{0}", RELEASES_PAGE))
+        return tr("GitHub je vratio grešku {0}. Pokušajte kasnije.", err.code)
+    return (tr("Nema veze sa GitHub-om. Proverite internet vezu i pokušajte ponovo.\n({0})", getattr(err, 'reason', err)))
 
 
 _ssl_context: ssl.SSLContext | None = None
@@ -297,7 +297,7 @@ def fetch_releases(opener=None) -> list[Release]:
     try:
         data = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as err:
-        raise UpdateError("GitHub je vratio neočekivan odgovor.") from err
+        raise UpdateError(tr("GitHub je vratio neočekivan odgovor.")) from err
     return parse_releases(data)
 
 
@@ -305,7 +305,7 @@ def check_for_update(current: str = __version__, fetch: Callable[[], list[Releas
                      platform: str | None = None, installed: bool | None = None) -> UpdateInfo:
     cur = parse_version(current)
     if cur is None:
-        raise UpdateError(f"Neispravna oznaka trenutne verzije: {current}")
+        raise UpdateError(tr("Neispravna oznaka trenutne verzije: {0}", current))
     releases = fetch()
     return UpdateInfo(cur, releases[0] if releases else None, platform if platform is not None else platform_key(),
                       is_installed() if installed is None else installed)
@@ -319,7 +319,7 @@ def download_asset(asset: Asset, target_dir: Path, progress: Callable[[int, int]
     vraća False ako korisnik odustane.
     """
     if not asset.url.startswith(DOWNLOAD_PREFIX):
-        raise UpdateError("Adresa fajla nije sa stranice izdanja ovog programa.")
+        raise UpdateError(tr("Adresa fajla nije sa stranice izdanja ovog programa."))
     target_dir = Path(target_dir)
     target = target_dir / asset.name
     part = target_dir / (asset.name + ".part")
@@ -334,16 +334,16 @@ def download_asset(asset: Asset, target_dir: Path, progress: Callable[[int, int]
                     break
                 done += len(chunk)
                 if done > asset.size:
-                    raise UpdateError("Preuzeti fajl je veći nego što GitHub navodi — preuzimanje je prekinuto.")
+                    raise UpdateError(tr("Preuzeti fajl je veći nego što GitHub navodi — preuzimanje je prekinuto."))
                 out.write(chunk)
                 digest.update(chunk)
                 if progress and not progress(done, asset.size):
-                    raise UpdateError("Preuzimanje je prekinuto.")
+                    raise UpdateError(tr("Preuzimanje je prekinuto."))
         if done != asset.size:
-            raise UpdateError(f"Fajl nije preuzet do kraja ({done} od {asset.size} bajtova). Pokušajte ponovo.")
+            raise UpdateError(tr("Fajl nije preuzet do kraja ({0} od {1} bajtova). Pokušajte ponovo.", done, asset.size))
         if asset.sha256 and digest.hexdigest() != asset.sha256:
-            raise UpdateError("SHA-256 otisak preuzetog fajla se ne slaže sa onim koji objavljuje GitHub. "
-                              "Fajl nije upotrebljen.")
+            raise UpdateError(tr("SHA-256 otisak preuzetog fajla se ne slaže sa onim koji objavljuje GitHub. "
+                              "Fajl nije upotrebljen."))
         os.replace(part, target)
     except UpdateError:
         part.unlink(missing_ok=True)
@@ -353,7 +353,7 @@ def download_asset(asset: Asset, target_dir: Path, progress: Callable[[int, int]
         raise UpdateError(_network_message(err)) from err
     except OSError as err:
         part.unlink(missing_ok=True)
-        raise UpdateError(f"Fajl nije mogao da se sačuva u {target_dir}:\n{err}") from err
+        raise UpdateError(tr("Fajl nije mogao da se sačuva u {0}:\n{1}", target_dir, err)) from err
     return target
 
 

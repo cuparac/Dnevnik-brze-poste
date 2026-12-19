@@ -22,7 +22,7 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.1.9 — provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
+> **Stanje:** verzija 1.2.0 — srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
 > ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
 > verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
 
@@ -78,6 +78,7 @@ isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni s
 - Automatska rezervna kopija pri svakom zatvaranju, ručna kopija i vraćanje baze iz kopije.
 - Svetli i tamni izgled; sva podešavanja na jednom mestu (*Datoteka → Podešavanja…*), uz vraćanje
   podrazumevanih.
+- Program na srpskom ili engleskom jeziku (*Datoteka → Podešavanja… → Jezik / Language*); uputstvo je na srpskom.
 - Ugrađeno korisničko uputstvo (<kbd>F1</kbd>); pri pokretanju program proveri da li postoji nova verzija i pita
   da li da je instalira odmah ili kasnije (provera se može isključiti).
 

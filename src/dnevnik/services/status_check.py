@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Courier, DeliveryStatus, Shipment
+from dnevnik.i18n import tr
 from dnevnik.services.shipments import set_delivery_status, set_picked_up
 from dnevnik.services.tracking import compact
 
@@ -56,10 +57,10 @@ class CheckItem:
     def page_problem(self) -> str | None:
         """Zašto stranica ne može da se otvori za ovu pošiljku (None = može)."""
         if not self.tracking_url:
-            return (f"Za kurira {self.courier_name} nije upisana stranica za praćenje "
-                    "(Šifarnici → Kurirske službe → Izmeni).")
+            return (tr("Za kurira {0} nije upisana stranica za praćenje (Šifarnici → Kurirske službe "
+                       "→ Izmeni).", self.courier_name))
         if not self.tracking_number:
-            return "Pošiljka nema broj pošiljke."
+            return tr("Pošiljka nema broj pošiljke.")
         return None
 
 

@@ -7,6 +7,7 @@ import wx
 from dnevnik.db.models import DeliveryStatus, RecipientKind
 from dnevnik.dates import format_date
 from dnevnik.db.session import Database
+from dnevnik.i18n import tr
 from dnevnik.services.companies import list_companies, set_company_archived
 from dnevnik.services.couriers import list_couriers
 from dnevnik.services.recipients import search_recipients
@@ -51,7 +52,7 @@ class _ListDialog(wx.Dialog):
 
     def finish(self) -> None:
         self.buttons.AddStretchSpacer()
-        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
+        close = wx.Button(self, wx.ID_CLOSE, tr("Zatvori"))
         close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         self.buttons.Add(close, 0, wx.EXPAND)
         self.SetEscapeId(wx.ID_CLOSE)
@@ -94,13 +95,13 @@ class _ListDialog(wx.Dialog):
 
 
 class CompaniesDialog(_ListDialog):
-    columns = [("Naziv", 220), ("PIB", 100), ("Matični broj", 100), ("Mesto", 140), ("Stanje", 100)]
+    columns = [(tr("Naziv"), 220), ("PIB", 100), (tr("Matični broj"), 125), (tr("Mesto"), 140), (tr("Stanje"), 100)]
 
     def __init__(self, parent, db: Database):
-        super().__init__(parent, db, "Firme (pošiljaoci)")
-        self.add_button("Nova firma…", self.on_new)
-        self.add_button("Izmeni…", self.on_edit, needs_selection=True)
-        self.archive_button = self.add_button("Arhiviraj", self.on_archive, needs_selection=True)
+        super().__init__(parent, db, tr("Firme (pošiljaoci)"))
+        self.add_button(tr("Nova firma…"), self.on_new)
+        self.add_button(tr("Izmeni…"), self.on_edit, needs_selection=True)
+        self.archive_button = self.add_button(tr("Arhiviraj"), self.on_archive, needs_selection=True)
         self.finish()
 
     def reload(self, keep: int | None = None) -> None:
@@ -108,14 +109,14 @@ class CompaniesDialog(_ListDialog):
             companies = list_companies(s, include_archived=True)
             self._archived = {c.id: c.is_archived for c in companies}
             rows = [(c.id, [c.name, c.pib or "", c.registration_number or "", c.city or "",
-                            "Arhivirana" if c.is_archived else "Aktivna"]) for c in companies]
+                            tr("Arhivirana") if c.is_archived else tr("Aktivna")]) for c in companies]
         self.fill(rows, keep)
 
     def update_buttons(self) -> None:
         super().update_buttons()
         sid = self.selected_id()
         if sid is not None:
-            self.archive_button.SetLabel("Vrati iz arhive" if self._archived.get(sid) else "Arhiviraj")
+            self.archive_button.SetLabel(tr("Vrati iz arhive") if self._archived.get(sid) else tr("Arhiviraj"))
 
     def on_new(self, _event) -> None:
         with CompanyDialog(self, self.db) as dlg:
@@ -138,8 +139,8 @@ class CompaniesDialog(_ListDialog):
             return
         archived = self._archived.get(sid)
         if not archived and not confirm(
-            self, "Arhivirana firma se više ne nudi za nove pošiljke.\n"
-                  "Njene postojeće pošiljke ostaju u evidenciji. Arhivirati firmu?"
+            self, tr("Arhivirana firma se više ne nudi za nove pošiljke.\n"
+                  "Njene postojeće pošiljke ostaju u evidenciji. Arhivirati firmu?")
         ):
             return
         self.set_archived(sid, not archived)
@@ -152,13 +153,13 @@ class CompaniesDialog(_ListDialog):
 
 
 class CouriersDialog(_ListDialog):
-    columns = [("Naziv", 130), ("Početci broja", 150), ("Oblik broja", 130), ("Primer broja", 140),
-               ("Dužina", 70), ("Samo cifre", 75), ("Aktivna", 60), ("Stranica za praćenje", 260)]
+    columns = [(tr("Naziv"), 130), (tr("Početci broja"), 150), (tr("Oblik broja"), 130), (tr("Primer broja"), 140),
+               (tr("Dužina"), 70), (tr("Samo cifre"), 75), (tr("Aktivna"), 60), (tr("Stranica za praćenje"), 260)]
 
     def __init__(self, parent, db: Database):
-        super().__init__(parent, db, "Kurirske službe i formati brojeva", size=(1180, 420))
-        self.add_button("Nova služba…", self.on_new)
-        self.add_button("Izmeni…", self.on_edit, needs_selection=True)
+        super().__init__(parent, db, tr("Kurirske službe i formati brojeva"), size=(1180, 420))
+        self.add_button(tr("Nova služba…"), self.on_new)
+        self.add_button(tr("Izmeni…"), self.on_edit, needs_selection=True)
         self.finish()
 
     def reload(self, keep: int | None = None) -> None:
@@ -169,7 +170,7 @@ class CouriersDialog(_ListDialog):
                 if c.min_length or c.max_length:
                     length = f"{c.min_length or ''}–{c.max_length or ''}"
                 rows.append((c.id, [c.name, ", ".join(c.prefixes), c.number_format or "", c.example or "", length,
-                                    "Da" if c.digits_only else "", "Da" if c.is_active else "Ne",
+                                    tr("Da") if c.digits_only else "", tr("Da") if c.is_active else tr("Ne"),
                                     c.tracking_url or ""]))
         self.fill(rows, keep)
 
@@ -191,13 +192,13 @@ class CouriersDialog(_ListDialog):
 
 class RecipientsDialog(_ListDialog):
     LIMIT = 500
-    columns = [("Ime i prezime / naziv", 220), ("Vrsta", 95), ("Telefon", 115), ("Dodatni telefon", 115),
-               ("Mesto", 110), ("PIB", 90)]
+    columns = [(tr("Ime i prezime / naziv"), 220), (tr("Vrsta"), 95), (tr("Telefon"), 115), (tr("Dodatni telefon"), 115),
+               (tr("Mesto"), 110), ("PIB", 90)]
 
     def __init__(self, parent, db: Database):
-        super().__init__(parent, db, "Primaoci", size=(920, 520))
+        super().__init__(parent, db, tr("Primaoci"), size=(920, 520))
         self.search = wx.SearchCtrl(self, size=(320, -1))
-        self.search.SetDescriptiveText("Pretraga: ime, naziv, telefon, PIB")
+        self.search.SetDescriptiveText(tr("Pretraga: ime, naziv, telefon, PIB"))
         self.search.ShowCancelButton(True)
         self.info = wx.StaticText(self)
         self.top.Add(self.search, 0, wx.RIGHT, 12)
@@ -206,10 +207,10 @@ class RecipientsDialog(_ListDialog):
         self.search.Bind(wx.EVT_TEXT, lambda e: self._timer.StartOnce(250))
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda e: self.search.SetValue(""))
         self.Bind(wx.EVT_TIMER, lambda e: self.reload(), self._timer)
-        self.add_button("Novi primalac…", self.on_new)
-        self.add_button("Izmeni…", self.on_edit, needs_selection=True)
-        self.add_button("Pošiljke primaoca…", self.on_shipments, needs_selection=True)
-        self.add_button("Uvoz iz fajla…", lambda _e: self.on_import())
+        self.add_button(tr("Novi primalac…"), self.on_new)
+        self.add_button(tr("Izmeni…"), self.on_edit, needs_selection=True)
+        self.add_button(tr("Pošiljke primaoca…"), self.on_shipments, needs_selection=True)
+        self.add_button(tr("Uvoz iz fajla…"), lambda _e: self.on_import())
         self.finish()
 
     def on_import(self) -> int:
@@ -229,9 +230,9 @@ class RecipientsDialog(_ListDialog):
                             r.pib or ""]) for r in found[: self.LIMIT]]
         self.fill(rows, keep)
         if len(found) > self.LIMIT:
-            self.info.SetLabel(f"Prikazano prvih {self.LIMIT} — suzite pretragu.")
+            self.info.SetLabel(tr("Prikazano prvih {0} — suzite pretragu.", self.LIMIT))
         else:
-            self.info.SetLabel(f"Primalaca: {len(rows)}")
+            self.info.SetLabel(tr("Primalaca: {0}", len(rows)))
         self.Layout()
 
     def on_new(self, _event) -> None:
@@ -260,12 +261,12 @@ class ArticlesDialog(_ListDialog):
     """Šifarnici → Artikli: spisak artikala (šifra, naziv, težina), izmena, brisanje, uvoz iz fajla."""
 
     LIMIT = 500
-    columns = [("Šifra", 120), ("Naziv", 360), ("Težina (kg)", 100)]
+    columns = [(tr("Šifra"), 120), (tr("Naziv"), 360), (tr("Težina (kg)"), 100)]
 
     def __init__(self, parent, db: Database):
-        super().__init__(parent, db, "Artikli", size=(820, 520))
+        super().__init__(parent, db, tr("Artikli"), size=(820, 520))
         self.search = wx.SearchCtrl(self, size=(320, -1))
-        self.search.SetDescriptiveText("Pretraga: šifra ili naziv")
+        self.search.SetDescriptiveText(tr("Pretraga: šifra ili naziv"))
         self.search.ShowCancelButton(True)
         self.info = wx.StaticText(self)
         self.top.Add(self.search, 0, wx.RIGHT, 12)
@@ -274,10 +275,10 @@ class ArticlesDialog(_ListDialog):
         self.search.Bind(wx.EVT_TEXT, lambda e: self._timer.StartOnce(250))
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda e: self.search.SetValue(""))
         self.Bind(wx.EVT_TIMER, lambda e: self.reload(), self._timer)
-        self.add_button("Novi artikal…", self.on_new)
-        self.add_button("Izmeni…", self.on_edit, needs_selection=True)
-        self.add_button("Obriši", lambda _e: self.on_delete(), needs_selection=True)
-        self.add_button("Uvoz iz fajla…", lambda _e: self.on_import())
+        self.add_button(tr("Novi artikal…"), self.on_new)
+        self.add_button(tr("Izmeni…"), self.on_edit, needs_selection=True)
+        self.add_button(tr("Obriši"), lambda _e: self.on_delete(), needs_selection=True)
+        self.add_button(tr("Uvoz iz fajla…"), lambda _e: self.on_import())
         self.finish()
 
     def reload(self, keep: int | None = None) -> None:
@@ -290,9 +291,9 @@ class ArticlesDialog(_ListDialog):
             total = count_articles(s)
         self.fill(rows, keep)
         if len(found) > self.LIMIT:
-            self.info.SetLabel(f"Prikazano prvih {self.LIMIT} od {total} — suzite pretragu.")
+            self.info.SetLabel(tr("Prikazano prvih {0} od {1} — suzite pretragu.", self.LIMIT, total))
         else:
-            self.info.SetLabel(f"Artikala: {len(rows)}" + (f" od {total}" if len(rows) != total else ""))
+            self.info.SetLabel(tr("Artikala: {0}", len(rows)) + (tr(" od {0}", total) if len(rows) != total else ""))
         self.Layout()
 
     def on_new(self, _event) -> None:
@@ -315,8 +316,8 @@ class ArticlesDialog(_ListDialog):
         if aid is None:
             return False
         label = self.list.GetItemText(self.list.GetFirstSelected(), 1)
-        if not confirm(self, f"Obrisati artikal „{label}“ iz spiska artikala?\n\nVeć unete pošiljke sa tim "
-                             "artiklom ostaju iste."):
+        if not confirm(self, tr("Obrisati artikal „{0}“ iz spiska artikala?\n\nVeć unete pošiljke sa tim "
+                                "artiklom ostaju iste.", label)):
             return False
         with self.db.session() as s:
             delete_article(s, aid)
@@ -338,11 +339,11 @@ class RecipientShipmentsDialog(wx.Dialog):
     """Sve ranije pošiljke jednog primaoca (sve firme i godine)."""
 
     def __init__(self, parent, db: Database, recipient_id: int, name: str):
-        super().__init__(parent, title=f"Pošiljke primaoca: {name}", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Pošiljke primaoca: {0}", name), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         fit_to_screen(self, 900, 440)
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT)
-        for i, (label, width) in enumerate([("Datum slanja", 95), ("Firma", 150), ("Kurir", 100), ("Adresa", 160),
-                                             ("Artikal", 130), ("Broj pošiljke", 140), ("Isporuka", 110)]):
+        for i, (label, width) in enumerate([(tr("Datum slanja"), 95), (tr("Firma"), 150), (tr("Kurir"), 100), (tr("Adresa"), 160),
+                                             (tr("Artikal"), 130), (tr("Broj pošiljke"), 140), (tr("Isporuka"), 110)]):
             self.list.InsertColumn(i, label, width=width)
         with db.session() as s:
             rows = list_rows(s, ShipmentFilter(recipient_id=recipient_id), "sent_date", True)
@@ -353,11 +354,11 @@ class RecipientShipmentsDialog(wx.Dialog):
                                          r.tracking_number or "", DeliveryStatus(r.delivery_status).label], start=1):
                 self.list.SetItem(idx, col, value)
         self.count = len(rows)
-        close = wx.Button(self, wx.ID_CLOSE, "Zatvori")
+        close = wx.Button(self, wx.ID_CLOSE, tr("Zatvori"))
         close.Bind(wx.EVT_BUTTON, lambda e: self.EndModal(wx.ID_CLOSE))
         self.SetEscapeId(wx.ID_CLOSE)
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(wx.StaticText(self, label=f"Pošiljaka: {len(rows)}"), 0, wx.ALL, 12)
+        sizer.Add(wx.StaticText(self, label=tr("Pošiljaka: {0}", len(rows))), 0, wx.ALL, 12)
         sizer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
         sizer.Add(close, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
         self.SetSizer(sizer)

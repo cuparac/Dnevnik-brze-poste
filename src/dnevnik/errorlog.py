@@ -19,6 +19,8 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from dnevnik.i18n import tr
+
 LOG_NAME = "greske.log"
 OLD_LOG_NAME = "greske.1.log"
 MAX_BYTES = 256 * 1024
@@ -90,13 +92,13 @@ def _show_dialog(path: Path | None, exc_type) -> None:
         return
     _state["showing"] = True
     try:
-        where = f"Opis greške je upisan u dnevnik grešaka:\n{path}" if path else "Opis greške nije mogao da se upiše."
-        text = (f"Desila se neočekivana greška ({exc_type.__name__}).\n\n{where}\n\n"
-                "Sačuvajte izmene koje radite i, ako se greška ponavlja, ponovo pokrenite program. Ako želite da "
-                f"prijavite grešku, pošaljite fajl greske.log na {CONTACT_EMAIL} (sadrži samo tehnički opis greške).")
+        where = tr("Opis greške je upisan u dnevnik grešaka:\n{0}", path) if path else tr("Opis greške nije mogao da se upiše.")
+        text = (tr("Desila se neočekivana greška ({0}).\n\n{1}\n\nSačuvajte izmene koje radite i, ako "
+                   "se greška ponavlja, ponovo pokrenite program. Ako želite da prijavite grešku, "
+                   "pošaljite fajl greske.log na {2} (sadrži samo tehnički opis greške).", exc_type.__name__, where, CONTACT_EMAIL))
         parent = wx.GetActiveWindow() or (wx.GetTopLevelWindows() or [None])[0]
-        dlg = wx.MessageDialog(parent, text, f"{APP_NAME} — greška", wx.YES_NO | wx.ICON_ERROR)
-        dlg.SetYesNoLabels("Otvori folder", "Zatvori")
+        dlg = wx.MessageDialog(parent, text, tr("{0} — greška", APP_NAME), wx.YES_NO | wx.ICON_ERROR)
+        dlg.SetYesNoLabels(tr("Otvori folder"), tr("Zatvori"))
         answer = dlg.ShowModal()
         dlg.Destroy()
         if answer == wx.ID_YES and path:

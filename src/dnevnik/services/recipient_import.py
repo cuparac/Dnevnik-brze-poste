@@ -12,35 +12,36 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Recipient, RecipientKind
+from dnevnik.i18n import both_languages, tr
 from dnevnik.services import ValidationError
 from dnevnik.services.articles import ImportItem, ImportPreview, _get
 from dnevnik.services.recipients import RecipientInput, _fields, phone_digits
 from dnevnik.services.tables import ImportField, Table, fold, save_template
 
-ACTION_NEW = "Novo"
-ACTION_FILL = "Dopuna"
-ACTION_SAME = "Postoji"
-ACTION_ERROR = "Greška"
+ACTION_NEW = tr("Novo")
+ACTION_FILL = tr("Dopuna")
+ACTION_SAME = tr("Postoji")
+ACTION_ERROR = tr("Greška")
 
 FIELDS = [
-    ImportField("name", "Naziv / ime i prezime", True,
+    ImportField("name", tr("Naziv / ime i prezime"), True,
                 ("naziv", "ime i prezime", "ime", "partner", "naziv partnera", "kupac", "naziv kupca", "primalac",
-                 "firma", "komitent", "naziv komitenta", "name"),
-                "Naziv firme ili ime i prezime."),
-    ImportField("kind", "Vrsta lica", False, ("vrsta", "tip", "tip lica", "vrsta primaoca", "fizicko/pravno"),
-                "„Fizičko lice“ ili „Pravno lice“. Ako je prazno: pravno lice kada je upisan PIB, inače fizičko."),
+                 "firma", "komitent", "naziv komitenta", "name", "full name", "company name"),
+                tr("Naziv firme ili ime i prezime.")),
+    ImportField("kind", tr("Vrsta lica"), False, ("vrsta", "tip", "tip lica", "vrsta primaoca", "fizicko/pravno"),
+                tr("„Fizičko lice“ ili „Pravno lice“. Ako je prazno: pravno lice kada je upisan PIB, inače fizičko.")),
     ImportField("pib", "PIB", False, ("pib", "poreski broj", "poreski identifikacioni broj", "tax id"),
-                "9 cifara."),
-    ImportField("mb", "Matični broj", False, ("mb", "maticni broj", "mat. broj", "maticni br"), "8 cifara."),
-    ImportField("phone", "Telefon", False, ("telefon", "tel", "tel.", "mobilni", "mob", "broj telefona", "phone"),
+                tr("9 cifara.")),
+    ImportField("mb", tr("Matični broj"), False, ("mb", "maticni broj", "mat. broj", "maticni br"), tr("8 cifara.")),
+    ImportField("phone", tr("Telefon"), False, ("telefon", "tel", "tel.", "mobilni", "mob", "broj telefona", "phone"),
                 ""),
-    ImportField("phone2", "Dodatni telefon", False, ("telefon 2", "telefon2", "drugi telefon", "fiksni"), ""),
-    ImportField("address", "Adresa", False, ("adresa", "ulica", "ulica i broj", "adresa isporuke", "address"),
+    ImportField("phone2", tr("Dodatni telefon"), False, ("telefon 2", "telefon2", "drugi telefon", "fiksni"), ""),
+    ImportField("address", tr("Adresa"), False, ("adresa", "ulica", "ulica i broj", "adresa isporuke", "address"),
                 ""),
-    ImportField("city", "Mesto", False, ("mesto", "grad", "opstina", "postanski broj i mesto", "ptt i mesto",
+    ImportField("city", tr("Mesto"), False, ("mesto", "grad", "opstina", "postanski broj i mesto", "ptt i mesto",
                                          "city"),
-                "Npr. „16000 Leskovac“."),
-    ImportField("note", "Napomena", False, ("napomena", "komentar", "opis", "note"), ""),
+                tr("Npr. „16000 Leskovac“.")),
+    ImportField("note", tr("Napomena"), False, ("napomena", "komentar", "opis", "note"), ""),
 ]
 
 _FILL = ("pib", "registration_number", "phone", "phone2", "address", "city", "note")
@@ -48,9 +49,9 @@ _FILL = ("pib", "registration_number", "phone", "phone2", "address", "city", "no
 
 def _kind(text: str, pib: str) -> RecipientKind:
     folded = fold(text)
-    if folded.startswith("pravn") or folded in ("p", "pl", "firma", "company"):
+    if folded.startswith("pravn") or folded in ("p", "pl", "firma", "company") or folded in both_languages(["Pravno lice"], fold):
         return RecipientKind.COMPANY
-    if folded.startswith("fizi") or folded in ("f", "fl", "person"):
+    if folded.startswith("fizi") or folded in ("f", "fl", "person") or folded in both_languages(["Fizičko lice"], fold):
         return RecipientKind.PERSON
     return RecipientKind.COMPANY if pib.strip() else RecipientKind.PERSON
 
@@ -101,20 +102,20 @@ def preview_recipients(session: Session, table: Table, mapping: dict[str, int | 
             continue
         key = (clean["pib"],) if clean["pib"] else (fold(clean["name"]), phone_digits(clean["phone"]))
         if key in seen:
-            items.append(ImportItem(number, ACTION_ERROR, values, ["isti primalac se ponavlja u fajlu"]))
+            items.append(ImportItem(number, ACTION_ERROR, values, [tr("isti primalac se ponavlja u fajlu")]))
             continue
         seen.add(key)
         old = index.find(clean)
         if old is None:
             items.append(ImportItem(number, ACTION_NEW, values))
         elif _missing(old, clean):
-            names = {"pib": "PIB", "registration_number": "matični broj", "phone": "telefon",
-                     "phone2": "dodatni telefon", "address": "adresa", "city": "mesto", "note": "napomena"}
+            names = {"pib": "PIB", "registration_number": tr("matični broj"), "phone": tr("telefon"),
+                     "phone2": tr("dodatni telefon"), "address": tr("adresa"), "city": tr("mesto"), "note": tr("napomena")}
             items.append(ImportItem(number, ACTION_FILL, values,
-                                    [f"postoji „{old.name}“ — dopunjuje se: "
+                                    [tr("postoji „{0}“ — dopunjuje se: ", old.name)
                                      + ", ".join(names[k] for k in _missing(old, clean))]))
         else:
-            items.append(ImportItem(number, ACTION_SAME, values, [f"već postoji: „{old.name}“"]))
+            items.append(ImportItem(number, ACTION_SAME, values, [tr("već postoji: „{0}“", old.name)]))
     return ImportPreview(items)
 
 
@@ -147,9 +148,9 @@ def apply_recipients(session: Session, preview: ImportPreview) -> tuple[int, int
 
 
 def export_template(path: Path) -> Path:
-    return save_template(path, "Primaoci", FIELDS, "Uvoz primalaca (partnera) — uputstvo", [
-        "Popunite list „Primaoci“ od drugog reda, jedan primalac u redu. Kolona sa * je obavezna.",
-        "Može se uvesti i drugi Excel (.xlsx, .xls) ili CSV fajl (npr. spisak kupaca iz knjigovodstvenog programa):"
-        " posle izbora fajla birate koja kolona fajla odgovara kom podatku.",
-        "Primalac koji već postoji (isti PIB, ili isto ime i telefon) se ne duplira: popune mu se samo prazna polja.",
+    return save_template(path, tr("Primaoci"), FIELDS, tr("Uvoz primalaca (partnera) — uputstvo"), [
+        tr("Popunite list „Primaoci“ od drugog reda, jedan primalac u redu. Kolona sa * je obavezna."),
+        tr("Može se uvesti i drugi Excel (.xlsx, .xls) ili CSV fajl (npr. spisak kupaca iz knjigovodstvenog programa):"
+        " posle izbora fajla birate koja kolona fajla odgovara kom podatku."),
+        tr("Primalac koji već postoji (isti PIB, ili isto ime i telefon) se ne duplira: popune mu se samo prazna polja."),
     ])

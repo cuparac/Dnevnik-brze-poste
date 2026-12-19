@@ -11,6 +11,7 @@ tada se menjaju samo kolone koje postoje u fajlu.
 from __future__ import annotations
 
 import unicodedata
+from functools import lru_cache
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from dnevnik.dates import DateError, format_date, parse_date
 from dnevnik.db.models import Company, Courier, DeliveryStatus, PickupStatus, PostagePayer, RecipientKind, Shipment
+from dnevnik.i18n import both_languages, tr
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError
 from dnevnik.services.shipments import (
@@ -45,38 +47,38 @@ class ImportColumn:
 
 
 IMPORT_COLUMNS: list[ImportColumn] = [
-    ImportColumn("sent_date", "Datum slanja", ("datum slanja", "datum"), False,
-                 "datum kada je kurir preuzeo (dan.mesec.godina ili Excel datum); prazno = još nije preuzeta, "
-                 "a uz Preuzeto = Da upisuje se današnji datum"),
-    ImportColumn("company", "Firma", ("firma", "firma posiljalac", "posiljalac"), False,
-                 "naziv firme iz programa; ako kolone nema ili je prazna, koristi se firma izabrana pri uvozu"),
-    ImportColumn("courier", "Kurir", ("kurir", "kurirska sluzba"), True, "naziv kurirske službe iz programa"),
-    ImportColumn("recipient_name", "Primalac", ("primalac", "ime i prezime", "naziv primaoca"), True,
-                 "ime i prezime ili naziv firme"),
-    ImportColumn("recipient_kind", "Vrsta primaoca", ("vrsta primaoca", "vrsta lica"), False,
-                 "Fizičko lice ili Pravno lice (prazno = fizičko)"),
-    ImportColumn("recipient_phone", "Telefon", ("telefon", "telefon primaoca"), False),
-    ImportColumn("address", "Adresa", ("adresa",), False),
-    ImportColumn("city", "Mesto", ("mesto", "grad"), False),
-    ImportColumn("article", "Artikal", ("artikal",), False),
-    ImportColumn("postage_payer", "Plaća poštarinu", ("placa postarinu", "placa", "nacin placanja postarine"), False,
-                 "Pošiljalac ili Primalac (prazno = pošiljalac)"),
-    ImportColumn("postage", "Poštarina", ("postarina", "iznos postarine"), False,
-                 "obavezna kada plaća pošiljalac; npr. 350,00"),
-    ImportColumn("cod_amount", "Otkup", ("otkup", "iznos otkupa"), False, "prazno ili 0 = bez otkupa"),
-    ImportColumn("tracking_number", "Broj pošiljke", ("broj posiljke", "broj za pracenje"), False,
-                 "proverava se prema pravilima kurira"),
-    ImportColumn("note", "Napomena", ("napomena",), False),
-    ImportColumn("picked_up", "Preuzeto", ("preuzeto", "preuzimanje", "status preuzimanja"), False,
-                 "Da / Kurir preuzeo ili prazno / Čeka kurira"),
-    ImportColumn("delivery_status", "Isporuka", ("isporuka", "status isporuke"), False,
-                 "U transportu, Isporučena, Vraćena ili Problem sa isporukom (prazno = u transportu)"),
+    ImportColumn("sent_date", tr("Datum slanja"), ("datum slanja", "datum"), False,
+                 tr("datum kada je kurir preuzeo (dan.mesec.godina ili Excel datum); prazno = još nije preuzeta, "
+                 "a uz Preuzeto = Da upisuje se današnji datum")),
+    ImportColumn("company", tr("Firma"), ("firma", "firma posiljalac", "posiljalac"), False,
+                 tr("naziv firme iz programa; ako kolone nema ili je prazna, koristi se firma izabrana pri uvozu")),
+    ImportColumn("courier", tr("Kurir"), ("kurir", "kurirska sluzba"), True, tr("naziv kurirske službe iz programa")),
+    ImportColumn("recipient_name", tr("Primalac"), ("primalac", "ime i prezime", "naziv primaoca"), True,
+                 tr("ime i prezime ili naziv firme")),
+    ImportColumn("recipient_kind", tr("Vrsta primaoca"), ("vrsta primaoca", "vrsta lica"), False,
+                 tr("Fizičko lice ili Pravno lice (prazno = fizičko)")),
+    ImportColumn("recipient_phone", tr("Telefon"), ("telefon", "telefon primaoca"), False),
+    ImportColumn("address", tr("Adresa"), ("adresa",), False),
+    ImportColumn("city", tr("Mesto"), ("mesto", "grad"), False),
+    ImportColumn("article", tr("Artikal"), ("artikal",), False),
+    ImportColumn("postage_payer", tr("Plaća poštarinu"), ("placa postarinu", "placa", "nacin placanja postarine"), False,
+                 tr("Pošiljalac ili Primalac (prazno = pošiljalac)")),
+    ImportColumn("postage", tr("Poštarina"), ("postarina", "iznos postarine"), False,
+                 tr("obavezna kada plaća pošiljalac; npr. 350,00")),
+    ImportColumn("cod_amount", tr("Otkup"), ("otkup", "iznos otkupa"), False, tr("prazno ili 0 = bez otkupa")),
+    ImportColumn("tracking_number", tr("Broj pošiljke"), ("broj posiljke", "broj za pracenje"), False,
+                 tr("proverava se prema pravilima kurira")),
+    ImportColumn("note", tr("Napomena"), ("napomena",), False),
+    ImportColumn("picked_up", tr("Preuzeto"), ("preuzeto", "preuzimanje", "status preuzimanja"), False,
+                 tr("Da / Kurir preuzeo ili prazno / Čeka kurira")),
+    ImportColumn("delivery_status", tr("Isporuka"), ("isporuka", "status isporuke"), False,
+                 tr("U transportu, Isporučena, Vraćena ili Problem sa isporukom (prazno = u transportu)")),
 ]
 
-ACTION_NEW = "Novo"
-ACTION_UPDATE = "Izmena"
-ACTION_DUPLICATE = "Duplikat"
-ACTION_ERROR = "Greška"
+ACTION_NEW = tr("Novo")
+ACTION_UPDATE = tr("Izmena")
+ACTION_DUPLICATE = tr("Duplikat")
+ACTION_ERROR = tr("Greška")
 
 
 def _fold(text) -> str:
@@ -85,7 +87,17 @@ def _fold(text) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFD", text) if unicodedata.category(ch) != "Mn").strip()
 
 
-ALIASES = {_fold(a): c.field for c in IMPORT_COLUMNS for a in (c.aliases + (c.label,))}
+@lru_cache(maxsize=1)
+def _aliases() -> dict[str, str]:
+    """Naziv kolone (srpski i engleski) → polje."""
+    own = {_fold(a): c.field for c in IMPORT_COLUMNS for a in (c.aliases + (c.label,))}
+    other = {n: c.field for c in IMPORT_COLUMNS for n in both_languages(c.aliases + (c.label,), _fold)}
+    return other | own
+
+
+def _is(value, *serbian: str) -> bool:
+    """Da li je vrednost iz fajla jedan od ovih tekstova, na srpskom ili engleskom."""
+    return _fold(value) in both_languages(serbian, _fold)
 
 
 @dataclass
@@ -121,7 +133,7 @@ class ImportPreview:
 
 
 # Naslov zbirnog pregleda u Excel izvozu programa (od 1.1.3 „Zbirni pregled“, ranije „Zbirni finansijski pregled“).
-SUMMARY_TITLES = ("zbirni pregled", "zbirni finansijski pregled")
+SUMMARY_TITLES = ("zbirni pregled", "zbirni finansijski pregled", "summary")
 
 
 class ImportFileError(ValueError):
@@ -164,21 +176,21 @@ def _date(value, errors: list[str]) -> date | None:
     try:
         return parse_date(text)
     except DateError as err:
-        errors.append(f"Datum slanja: {err}")
+        errors.append(tr("Datum slanja: {0}", err))
         return None
 
 
 def _kind(value) -> RecipientKind:
-    return RecipientKind.COMPANY if _fold(value).startswith("pravn") else RecipientKind.PERSON
+    return RecipientKind.COMPANY if _fold(value).startswith("pravn") or _is(value, "Pravno lice", "Firma") else RecipientKind.PERSON
 
 
 def _payer(value, errors: list[str]) -> PostagePayer:
     v = _fold(value)
-    if not v or v.startswith("posiljalac"):
+    if not v or v.startswith("posiljalac") or _is(value, "Pošiljalac"):
         return PostagePayer.SENDER
-    if v.startswith("primalac"):
+    if v.startswith("primalac") or _is(value, "Primalac"):
         return PostagePayer.RECIPIENT
-    errors.append(f"Plaća poštarinu: nepoznata vrednost „{value}“ (Pošiljalac ili Primalac).")
+    errors.append(tr("Plaća poštarinu: nepoznata vrednost „{0}“ (Pošiljalac ili Primalac).", value))
     return PostagePayer.SENDER
 
 
@@ -186,7 +198,7 @@ def _picked(value) -> bool:
     if isinstance(value, bool):
         return value
     v = _fold(value)
-    return v in ("da", "1", "x", "true", "preuzeto", "kurir preuzeo")
+    return v in ("da", "1", "x", "true", "preuzeto", "kurir preuzeo") or _is(value, "Da", "Preuzeto", "Kurir preuzeo")
 
 
 def _delivery(value, errors: list[str]) -> DeliveryStatus:
@@ -194,9 +206,9 @@ def _delivery(value, errors: list[str]) -> DeliveryStatus:
     if not v:
         return DeliveryStatus.IN_TRANSIT
     for status in DeliveryStatus:
-        if v in (_fold(status.label), status.value) or (status == DeliveryStatus.PROBLEM and v == "problem"):
+        if _is(value, status.label) or v == status.value or (status == DeliveryStatus.PROBLEM and v == "problem"):
             return status
-    errors.append(f"Isporuka: nepoznat status „{value}“.")
+    errors.append(tr("Isporuka: nepoznat status „{0}“.", value))
     return DeliveryStatus.IN_TRANSIT
 
 
@@ -207,15 +219,15 @@ def _find_header(ws) -> tuple[int, dict[str, int], list[str]]:
         found: dict[str, int] = {}
         unknown = []
         for c_idx, value in enumerate(row):
-            key = ALIASES.get(_fold(value))
+            key = _aliases().get(_fold(value))
             if key and key not in found:
                 found[key] = c_idx
-            elif value not in (None, "") and _fold(value) not in ("rb", "rb.", "redni broj"):
+            elif value not in (None, "") and _fold(value) not in ("rb", "rb.", "redni broj", "no", "no."):
                 unknown.append(str(value))
         if required <= set(found):
             return r_idx, found, unknown
     names = ", ".join(c.label for c in IMPORT_COLUMNS if c.required)
-    raise ImportFileError(f"U prvih 30 redova nije pronađen red sa nazivima kolona ({names}).")
+    raise ImportFileError(tr("U prvih 30 redova nije pronađen red sa nazivima kolona ({0}).", names))
 
 
 def preview_import(session: Session, path: Path, default_company_id: int | None,
@@ -226,7 +238,7 @@ def preview_import(session: Session, path: Path, default_company_id: int | None,
     try:
         wb = load_workbook(path, read_only=True, data_only=True)
     except Exception as err:  # oštećen ili pogrešan fajl
-        raise ImportFileError(f"Fajl nije moguće otvoriti kao Excel (.xlsx): {err}") from err
+        raise ImportFileError(tr("Fajl nije moguće otvoriti kao Excel (.xlsx): {0}", err)) from err
     try:
         ws = wb.worksheets[0]
         header_row, columns, unknown = _find_header(ws)
@@ -259,14 +271,14 @@ def _check_row(session, r_idx, get, columns, companies, couriers, default_compan
     company_name = _text(get("company"))
     company = companies.get(_fold(company_name)) if company_name else default_company
     if company_name and company is None:
-        errors.append(f"Firma „{company_name}“ ne postoji u programu.")
+        errors.append(tr("Firma „{0}“ ne postoji u programu.", company_name))
     elif company is None:
-        errors.append("Firma nije navedena, a pri uvozu nije izabrana firma.")
+        errors.append(tr("Firma nije navedena, a pri uvozu nije izabrana firma."))
     courier_name = _text(get("courier"))
     courier = couriers.get(_fold(courier_name))
     if courier is None:
-        errors.append(f"Kurirska služba „{courier_name}“ ne postoji u programu." if courier_name
-                      else "Kurirska služba je obavezna.")
+        errors.append(tr("Kurirska služba „{0}“ ne postoji u programu.", courier_name) if courier_name
+                      else tr("Kurirska služba je obavezna."))
     row = ImportRow(r_idx, ACTION_ERROR, sent_date=sent, company=company.name if company else company_name,
                     courier=courier.name if courier else courier_name, recipient=_text(get("recipient_name")),
                     tracking=_text(get("tracking_number")), postage=_amount(get("postage")), cod=_amount(get("cod_amount")))
@@ -297,7 +309,7 @@ def _check_row(session, r_idx, get, columns, companies, couriers, default_compan
     if tracking:
         key = (courier.id, tracking)
         if key in seen:
-            row.action, row.messages = ACTION_DUPLICATE, ["Isti kurir i broj pošiljke već postoje ranije u fajlu."]
+            row.action, row.messages = ACTION_DUPLICATE, [tr("Isti kurir i broj pošiljke već postoje ranije u fajlu.")]
             return row
         seen.add(key)
         existing = session.scalar(select(Shipment).where(
@@ -305,14 +317,14 @@ def _check_row(session, r_idx, get, columns, companies, couriers, default_compan
     if existing is not None:
         if not update_existing:
             row.action = ACTION_DUPLICATE
-            row.messages = [f"Pošiljka {tracking} ({courier.name}) već postoji — preskače se."]
+            row.messages = [tr("Pošiljka {0} ({1}) već postoji — preskače se.", tracking, courier.name)]
             row.existing_id = existing.id
             return row
         data = _merge(shipment_to_input(session, existing.id), data, columns)
         row.existing_id = existing.id
     elif not tracking and _same_shipment_exists(session, data):
         row.action = ACTION_DUPLICATE
-        row.messages = ["Pošiljka sa istim datumom, firmom, kurirom, primaocem i iznosima već postoji — preskače se."]
+        row.messages = [tr("Pošiljka sa istim datumom, firmom, kurirom, primaocem i iznosima već postoji — preskače se.")]
         return row
     try:
         _validate(session, data, existing)
@@ -376,8 +388,8 @@ def run_import(session: Session, preview: ImportPreview) -> ImportResult:
                     update_shipment(session, row.existing_id, row.data, commit=False, source="uvoz")
                     updated += 1
             except ValidationError as err:
-                raise ValidationError([f"Red {row.row_number}: " + " ".join(err.errors),
-                                       "Uvoz je prekinut i ništa nije upisano."]) from err
+                raise ValidationError([tr("Red {0}: ", row.row_number) + " ".join(err.errors),
+                                       tr("Uvoz je prekinut i ništa nije upisano.")]) from err
         session.commit()
     except Exception:
         session.rollback()
@@ -394,30 +406,30 @@ def export_import_template(session: Session, path: Path) -> Path:
     path = Path(path)
     wb = Workbook()
     ws = wb.active
-    ws.title = "Pošiljke"
+    ws.title = tr("Pošiljke")
     for idx, c in enumerate(IMPORT_COLUMNS, start=1):
         cell = ws.cell(row=1, column=idx, value=c.label + (" *" if c.required else ""))
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="1F3A5F")
         ws.column_dimensions[get_column_letter(idx)].width = max(12, len(c.label) + 6)
     ws.freeze_panes = "A2"
-    help_ws = wb.create_sheet("Uputstvo")
+    help_ws = wb.create_sheet(tr("Uputstvo"))
     help_ws.column_dimensions["A"].width = 20
     help_ws.column_dimensions["B"].width = 90
-    help_ws.append(["Uvoz pošiljaka — uputstvo"])
+    help_ws.append([tr("Uvoz pošiljaka — uputstvo")])
     help_ws["A1"].font = Font(bold=True, size=13)
-    help_ws.append(["Popunite list „Pošiljke“ od drugog reda. Kolone sa * su obavezne. Redosled kolona nije važan;"
-                    " program prepoznaje kolone po nazivu (radi i sa fajlom iz Excel izvoza programa)."])
+    help_ws.append([tr("Popunite list „Pošiljke“ od drugog reda. Kolone sa * su obavezne. Redosled kolona nije važan;"
+                    " program prepoznaje kolone po nazivu (radi i sa fajlom iz Excel izvoza programa).")])
     help_ws.append([])
-    help_ws.append(["Kolona", "Opis"])
+    help_ws.append([tr("Kolona"), tr("Opis")])
     for c in IMPORT_COLUMNS:
         help_ws.append([c.label + (" *" if c.required else ""), c.help])
     help_ws.append([])
-    help_ws.append(["Firme u programu", ", ".join(c.name for c in session.scalars(select(Company).order_by(Company.name)))])
-    help_ws.append(["Kurirske službe", ", ".join(c.name for c in session.scalars(select(Courier).order_by(Courier.id)))])
+    help_ws.append([tr("Firme u programu"), ", ".join(c.name for c in session.scalars(select(Company).order_by(Company.name)))])
+    help_ws.append([tr("Kurirske službe"), ", ".join(c.name for c in session.scalars(select(Courier).order_by(Courier.id)))])
     help_ws.append([])
-    help_ws.append(["Duplikati", "Pošiljka sa istim kurirom i brojem pošiljke koja već postoji se preskače, osim ako"
-                    " pri uvozu izaberete „Izmeni postojeće pošiljke“. Pre upisa program prikazuje pregled svih redova."])
+    help_ws.append([tr("Duplikati"), tr("Pošiljka sa istim kurirom i brojem pošiljke koja već postoji se preskače, osim ako"
+                    " pri uvozu izaberete „Izmeni postojeće pošiljke“. Pre upisa program prikazuje pregled svih redova.")])
     wb.save(path)
     return path
 

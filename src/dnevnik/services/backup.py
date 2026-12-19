@@ -18,6 +18,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import BackupRecord, Setting
+from dnevnik.i18n import tr
 
 KIND_MANUAL = "rucna"
 KIND_AUTO = "automatska"
@@ -26,12 +27,12 @@ KIND_RESTORE = "vracanje"
 KIND_BEFORE_COMPACT = "pre_sazimanja"
 KIND_COMPACT = "sazimanje"
 KIND_LABELS = {
-    KIND_MANUAL: "Ručna kopija",
-    KIND_AUTO: "Automatska kopija",
-    KIND_BEFORE_RESTORE: "Kopija pre vraćanja",
-    KIND_RESTORE: "Vraćanje baze",
-    KIND_BEFORE_COMPACT: "Kopija pre sažimanja",
-    KIND_COMPACT: "Sažimanje i provera",
+    KIND_MANUAL: tr("Ručna kopija"),
+    KIND_AUTO: tr("Automatska kopija"),
+    KIND_BEFORE_RESTORE: tr("Kopija pre vraćanja"),
+    KIND_RESTORE: tr("Vraćanje baze"),
+    KIND_BEFORE_COMPACT: tr("Kopija pre sažimanja"),
+    KIND_COMPACT: tr("Sažimanje i provera"),
 }
 
 AUTO_PREFIX = "dnevnik_auto_"
@@ -61,9 +62,9 @@ def create_backup(db_file: Path, target_dir: Path, prefix: str = MANUAL_PREFIX) 
     """Pravi ispravnu kopiju i dok je baza otvorena (SQLite backup API) i proverava je."""
     db_file, target_dir = Path(db_file), Path(target_dir)
     if not db_file.is_file():
-        raise BackupError(f"Baza ne postoji: {db_file}")
+        raise BackupError(tr("Baza ne postoji: {0}", db_file))
     if not target_dir.is_dir():
-        raise BackupError(f"Folder za rezervnu kopiju ne postoji: {target_dir}")
+        raise BackupError(tr("Folder za rezervnu kopiju ne postoji: {0}", target_dir))
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     target = target_dir / f"{prefix}{stamp}.sqlite3"
     n = 1
@@ -79,7 +80,7 @@ def create_backup(db_file: Path, target_dir: Path, prefix: str = MANUAL_PREFIX) 
         src.close()
     if not integrity_ok(target):
         target.unlink(missing_ok=True)
-        raise BackupError("Provera integriteta rezervne kopije nije uspela; kopija je obrisana.")
+        raise BackupError(tr("Provera integriteta rezervne kopije nije uspela; kopija je obrisana."))
     return target
 
 
@@ -139,7 +140,7 @@ def save_auto_settings(session: Session, settings: AutoSettings) -> None:
     from dnevnik.services.settings import set_setting
 
     if settings.keep < 1 or settings.keep > 100:
-        raise BackupError("Broj automatskih kopija koje se čuvaju mora biti između 1 i 100.")
+        raise BackupError(tr("Broj automatskih kopija koje se čuvaju mora biti između 1 i 100."))
     set_setting(session, SETTING_AUTO, "1" if settings.enabled else "0")
     set_setting(session, SETTING_AUTO_DIR, str(settings.folder))
     set_setting(session, SETTING_AUTO_KEEP, str(settings.keep))
@@ -166,7 +167,7 @@ def auto_backup(db) -> Path | None:
     except OSError as err:
         with db.session() as s:
             record(s, KIND_AUTO, settings.folder, ok=False, message=str(err))
-        raise BackupError(f"Folder za automatsku kopiju nije dostupan: {settings.folder}\n{err}") from err
+        raise BackupError(tr("Folder za automatsku kopiju nije dostupan: {0}\n{1}", settings.folder, err)) from err
     path = backup_with_record(db, settings.folder, KIND_AUTO)
     prune_auto_backups(settings.folder, settings.keep)
     return path
@@ -186,9 +187,9 @@ def compact_database(db, safety_dir: Path | None = None) -> CompactResult:
     path = Path(db.path)
     if not integrity_ok(path):
         with db.session() as s:
-            record(s, KIND_COMPACT, path, ok=False, message="provera ispravnosti nije prošla, baza nije menjana")
-        raise BackupError("Provera ispravnosti baze nije prošla — baza nije menjana. Vratite bazu iz poslednje "
-                          "ispravne rezervne kopije (Vrati bazu iz kopije…).")
+            record(s, KIND_COMPACT, path, ok=False, message=tr("provera ispravnosti nije prošla, baza nije menjana"))
+        raise BackupError(tr("Provera ispravnosti baze nije prošla — baza nije menjana. Vratite bazu iz poslednje "
+                          "ispravne rezervne kopije (Vrati bazu iz kopije…)."))
     if safety_dir is None:  # folder automatskih kopija iz podešavanja
         with db.session() as s:
             safety_dir = auto_settings(s, path).folder
@@ -196,7 +197,7 @@ def compact_database(db, safety_dir: Path | None = None) -> CompactResult:
     try:
         safety_dir.mkdir(parents=True, exist_ok=True)
     except OSError as err:
-        raise BackupError(f"Folder za kopiju pre sažimanja nije dostupan: {safety_dir}\n{err}") from err
+        raise BackupError(tr("Folder za kopiju pre sažimanja nije dostupan: {0}\n{1}", safety_dir, err)) from err
     safety = backup_with_record(db, safety_dir, KIND_BEFORE_COMPACT)
     before = path.stat().st_size
     db.engine.dispose()  # VACUUM traži da nijedna druga veza nema otvorenu transakciju
@@ -207,16 +208,16 @@ def compact_database(db, safety_dir: Path | None = None) -> CompactResult:
     except sqlite3.Error as err:
         with db.session() as s:
             record(s, KIND_COMPACT, path, ok=False, message=str(err))
-        raise BackupError(f"Sažimanje baze nije uspelo (baza nije menjana): {err}") from err
+        raise BackupError(tr("Sažimanje baze nije uspelo (baza nije menjana): {0}", err)) from err
     finally:
         con.close()
     if not integrity_ok(path):  # ne bi trebalo da se desi; kopija od malopre ostaje za vraćanje
         with db.session() as s:
-            record(s, KIND_COMPACT, path, ok=False, message="provera posle sažimanja nije prošla")
-        raise BackupError(f"Provera posle sažimanja nije prošla. Vratite bazu iz kopije:\n{safety}")
+            record(s, KIND_COMPACT, path, ok=False, message=tr("provera posle sažimanja nije prošla"))
+        raise BackupError(tr("Provera posle sažimanja nije prošla. Vratite bazu iz kopije:\n{0}", safety))
     after = path.stat().st_size
     with db.session() as s:
-        record(s, KIND_COMPACT, path, message=f"baza je ispravna; veličina pre {before} B, posle {after} B")
+        record(s, KIND_COMPACT, path, message=tr("baza je ispravna; veličina pre {0} B, posle {1} B", before, after))
     return CompactResult(before, after, safety)
 
 
@@ -230,27 +231,27 @@ def check_backup_file(path: Path) -> str:
 
     path = Path(path)
     if not path.is_file():
-        raise BackupError(f"Fajl ne postoji: {path}")
+        raise BackupError(tr("Fajl ne postoji: {0}", path))
     try:
         con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
         try:
             if con.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise BackupError("Izabrani fajl je oštećen (provera integriteta nije prošla).")
+                raise BackupError(tr("Izabrani fajl je oštećen (provera integriteta nije prošla)."))
             tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if not {"shipment", "company", "courier", "alembic_version"} <= tables:
-                raise BackupError("Izabrani fajl nije baza programa Dnevnik brze pošte.")
+                raise BackupError(tr("Izabrani fajl nije baza programa Dnevnik brze pošte."))
             version = con.execute("SELECT version_num FROM alembic_version").fetchone()
         finally:
             con.close()
     except sqlite3.DatabaseError as err:
-        raise BackupError(f"Izabrani fajl nije SQLite baza: {err}") from err
+        raise BackupError(tr("Izabrani fajl nije SQLite baza: {0}", err)) from err
     if not version:
-        raise BackupError("U izabranom fajlu nije upisana verzija baze.")
+        raise BackupError(tr("U izabranom fajlu nije upisana verzija baze."))
     cfg = Config()
     cfg.set_main_option("script_location", str(migrations_dir()))
     known = {rev.revision for rev in ScriptDirectory.from_config(cfg).walk_revisions()}
     if version[0] not in known:
-        raise BackupError("Kopija je napravljena novijom verzijom programa; prvo instalirajte noviju verziju.")
+        raise BackupError(tr("Kopija je napravljena novijom verzijom programa; prvo instalirajte noviju verziju."))
     return version[0]
 
 
@@ -268,7 +269,7 @@ def restore_backup(db, source: Path, safety_dir: Path | None = None) -> RestoreR
     source = Path(source)
     version = check_backup_file(source)
     if source.resolve() == Path(db.path).resolve():
-        raise BackupError("Izabrani fajl je trenutna baza programa.")
+        raise BackupError(tr("Izabrani fajl je trenutna baza programa."))
     safety_dir = Path(safety_dir) if safety_dir else default_auto_folder(db.path)
     safety_dir.mkdir(parents=True, exist_ok=True)
     safety = backup_with_record(db, safety_dir, KIND_BEFORE_RESTORE)
@@ -285,14 +286,14 @@ def restore_backup(db, source: Path, safety_dir: Path | None = None) -> RestoreR
     except Exception as err:
         _copy_into(safety, Path(db.path))  # vrati stanje od pre pokušaja
         open_database(db.path).close()
-        raise BackupError(f"Vraćanje nije uspelo, baza je ostala kakva je bila: {err}") from err
+        raise BackupError(tr("Vraćanje nije uspelo, baza je ostala kakva je bila: {0}", err)) from err
     with new_db.session() as s:
         s.execute(delete(BackupRecord))
         s.add_all(BackupRecord(**values) for values in history)
         s.execute(delete(Setting))
         s.add_all(Setting(key=key, value=value) for key, value in settings.items())
         s.commit()
-        record(s, KIND_RESTORE, source, message=f"verzija baze u kopiji: {version}")
+        record(s, KIND_RESTORE, source, message=tr("verzija baze u kopiji: {0}", version))
     return RestoreResult(new_db, safety, version)
 
 

@@ -14,25 +14,26 @@ from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Article
 from dnevnik.db.session import fold_text, sql_fold
+from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
 from dnevnik.services.pricing import format_weight, parse_weight
 from dnevnik.services.tables import ImportField, Table, save_template
 
-ACTION_NEW = "Novo"
-ACTION_UPDATE = "Izmena"
-ACTION_SAME = "Bez izmene"
-ACTION_ERROR = "Greška"
+ACTION_NEW = tr("Novo")
+ACTION_UPDATE = tr("Izmena")
+ACTION_SAME = tr("Bez izmene")
+ACTION_ERROR = tr("Greška")
 
 FIELDS = [
-    ImportField("code", "Šifra", True, ("sifra", "šifra artikla", "sifra artikla", "code", "kod", "id artikla",
+    ImportField("code", tr("Šifra"), True, ("sifra", "šifra artikla", "sifra artikla", "code", "kod", "id artikla",
                                         "artikal sifra", "kataloski broj", "kat. broj", "sku"),
-                "Šifra artikla (jedinstvena). Po njoj se artikal bira pri unosu pošiljke."),
-    ImportField("name", "Naziv", True, ("naziv artikla", "artikal", "naziv proizvoda", "proizvod", "opis",
+                tr("Šifra artikla (jedinstvena). Po njoj se artikal bira pri unosu pošiljke.")),
+    ImportField("name", tr("Naziv"), True, ("naziv artikla", "artikal", "naziv proizvoda", "proizvod", "opis",
                                         "name", "roba", "naziv robe"),
-                "Naziv artikla; upisuje se u polje Artikal pošiljke."),
-    ImportField("weight", "Težina (kg)", False, ("tezina", "težina", "masa", "kg", "tezina kg", "neto tezina",
+                tr("Naziv artikla; upisuje se u polje Artikal pošiljke.")),
+    ImportField("weight", tr("Težina (kg)"), False, ("tezina", "težina", "masa", "kg", "tezina kg", "neto tezina",
                                                  "bruto tezina", "weight"),
-                "Nije obavezno. Težina u kg (npr. 2,5); ako je upisana, izbor artikla doda paket te težine."),
+                tr("Nije obavezno. Težina u kg (npr. 2,5); ako je upisana, izbor artikla doda paket te težine.")),
 ]
 
 
@@ -48,19 +49,19 @@ def _values(data: ArticleInput) -> dict:
     code = (data.code or "").strip()
     name = (data.name or "").strip()
     if not code:
-        errors.append("Šifra artikla je obavezna.")
+        errors.append(tr("Šifra artikla je obavezna."))
     elif len(code) > 50:
-        errors.append("Šifra artikla može imati najviše 50 znakova.")
+        errors.append(tr("Šifra artikla može imati najviše 50 znakova."))
     if not name:
-        errors.append("Naziv artikla je obavezan.")
+        errors.append(tr("Naziv artikla je obavezan."))
     elif len(name) > 200:
-        errors.append("Naziv artikla može imati najviše 200 znakova.")
+        errors.append(tr("Naziv artikla može imati najviše 200 znakova."))
     weight_g = None
     if (data.weight or "").strip():
         try:
             weight_g = parse_weight(data.weight)
         except ValueError as err:
-            errors.append(f"Težina: {err}")
+            errors.append(tr("Težina: {0}", err))
     if errors:
         raise ValidationError(errors)
     return dict(code=code, name=name, weight_g=weight_g)
@@ -73,7 +74,7 @@ def _find_code(session: Session, code: str) -> Article | None:
 def create_article(session: Session, data: ArticleInput) -> Article:
     values = _values(data)
     if _find_code(session, values["code"]) is not None:
-        raise ValidationError([f"Artikal sa šifrom „{values['code']}“ već postoji."])
+        raise ValidationError([tr("Artikal sa šifrom „{0}“ već postoji.", values['code'])])
     article = Article(**values)
     session.add(article)
     session.commit()
@@ -83,11 +84,11 @@ def create_article(session: Session, data: ArticleInput) -> Article:
 def update_article(session: Session, article_id: int, data: ArticleInput) -> Article:
     article = session.get(Article, article_id)
     if article is None:
-        raise ValidationError(["Artikal ne postoji."])
+        raise ValidationError([tr("Artikal ne postoji.")])
     values = _values(data)
     other = _find_code(session, values["code"])
     if other is not None and other.id != article_id:
-        raise ValidationError([f"Artikal sa šifrom „{values['code']}“ već postoji."])
+        raise ValidationError([tr("Artikal sa šifrom „{0}“ već postoji.", values['code'])])
     for key, value in values.items():
         setattr(article, key, value)
     session.commit()
@@ -179,7 +180,7 @@ def preview_articles(session: Session, table: Table, mapping: dict[str, int | No
             continue
         key = clean["code"].lower()
         if key in seen:
-            items.append(ImportItem(number, ACTION_ERROR, values, ["šifra se ponavlja u fajlu"]))
+            items.append(ImportItem(number, ACTION_ERROR, values, [tr("šifra se ponavlja u fajlu")]))
             continue
         seen.add(key)
         old = existing.get(key)
@@ -190,7 +191,7 @@ def preview_articles(session: Session, table: Table, mapping: dict[str, int | No
         if (old.name, old.weight_g) == (clean["name"], weight_g):
             items.append(ImportItem(number, ACTION_SAME, values))
         else:
-            items.append(ImportItem(number, ACTION_UPDATE, values, ["naziv/težina se menja prema fajlu"]))
+            items.append(ImportItem(number, ACTION_UPDATE, values, [tr("naziv/težina se menja prema fajlu")]))
     return ImportPreview(items)
 
 
@@ -215,9 +216,9 @@ def apply_articles(session: Session, preview: ImportPreview) -> tuple[int, int]:
 
 
 def export_template(path: Path) -> Path:
-    return save_template(path, "Artikli", FIELDS, "Uvoz artikala — uputstvo", [
-        "Popunite list „Artikli“ od drugog reda, jedan artikal u redu. Kolone sa * su obavezne.",
-        "Može se uvesti i drugi Excel (.xlsx, .xls) ili CSV fajl: posle izbora fajla birate koja kolona fajla je"
-        " šifra, naziv i težina.",
-        "Artikal čija šifra već postoji dobija naziv i težinu iz fajla.",
+    return save_template(path, tr("Artikli"), FIELDS, tr("Uvoz artikala — uputstvo"), [
+        tr("Popunite list „Artikli“ od drugog reda, jedan artikal u redu. Kolone sa * su obavezne."),
+        tr("Može se uvesti i drugi Excel (.xlsx, .xls) ili CSV fajl: posle izbora fajla birate koja kolona fajla je"
+        " šifra, naziv i težina."),
+        tr("Artikal čija šifra već postoji dobija naziv i težinu iz fajla."),
     ])

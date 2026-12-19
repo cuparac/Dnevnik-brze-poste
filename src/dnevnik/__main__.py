@@ -14,6 +14,8 @@ import time
 import traceback
 from pathlib import Path
 
+from dnevnik.i18n import tr
+
 _T0 = time.perf_counter()  # početak rada Python dela programa (merenje pokretanja, FAZA 5)
 
 
@@ -43,15 +45,17 @@ def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path
     import wx
 
     marks["wx"] = time.perf_counter() - _T0
-    from dnevnik import APP_NAME
-    from dnevnik.db.session import open_database
+    from dnevnik import APP_NAME, i18n
     from dnevnik.paths import database_path
+
+    db_path = db_path or database_path()
+    i18n.set_language(i18n.saved_language(db_path))  # pre ostalih modula: nazivi se prave pri njihovom učitavanju
+    from dnevnik.db.session import open_database
     from dnevnik.ui.main_window import MainFrame
 
     marks["kod"] = time.perf_counter() - _T0
     app = wx.App(False)
     configure_app(app)
-    db_path = db_path or database_path()
     instance = None
     if measure is None:  # merenje dijagnostike radi nad svojom test bazom i samo se zatvara
         from dnevnik import single_instance
@@ -69,7 +73,7 @@ def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path
         db = open_database(db_path)
     except Exception:  # noqa: BLE001 - korisniku prikazujemo tačan uzrok
         wx.MessageBox(
-            f"Baza podataka ne može da se otvori:\n{db_path}\n\n{traceback.format_exc(limit=3)}",
+            tr("Baza podataka ne može da se otvori:\n{0}\n\n{1}", db_path, traceback.format_exc(limit=3)),
             APP_NAME, wx.OK | wx.ICON_ERROR,
         )
         return 1

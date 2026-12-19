@@ -27,6 +27,7 @@ from dnevnik.db.models import (
     Shipment,
 )
 from dnevnik.dates import format_date
+from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services.finance import DocumentDetail
 from dnevnik.services.shipments import SENT_OR_CREATED, ShipmentRow, Totals
@@ -47,6 +48,12 @@ def _weight_text(grams: int | None) -> str:
     return format_weight(grams)
 
 
+def _kind_text(stored: str | None) -> str:
+    from dnevnik.services.pricing import display_kind
+
+    return display_kind(stored)
+
+
 # Kolone koje nisu u glavnoj tabeli, a nude se u izvozu (u Excel izvozu su podrazumevano uključene).
 EXPORT_ONLY_COLUMNS = ["package_type", "weight"]
 
@@ -56,29 +63,29 @@ def _label(enum_cls, value) -> str:
 
 
 REPORT_COLUMNS: list[ReportColumn] = [
-    ReportColumn("rb", "Rb.", 12, lambda r: "", "index"),
-    ReportColumn("created_at", "Kreirano", 20, lambda r: r.created_at.strftime("%d.%m.%Y."), "date"),
-    ReportColumn("sent_date", "Datum slanja", 20, lambda r: format_date(r.sent_date), "date"),
-    ReportColumn("company_name", "Firma", 34, lambda r: r.company_name),
-    ReportColumn("courier_name", "Kurir", 24, lambda r: r.courier_name),
-    ReportColumn("recipient_name", "Primalac", 40, lambda r: r.recipient_name),
-    ReportColumn("recipient_kind", "Vrsta primaoca", 22, lambda r: _label(RecipientKind, r.recipient_kind)),
-    ReportColumn("recipient_phone", "Telefon", 26, lambda r: r.recipient_phone or ""),
-    ReportColumn("address", "Adresa", 36, lambda r: r.address or ""),
-    ReportColumn("city", "Mesto", 24, lambda r: r.city or ""),
-    ReportColumn("article", "Artikal", 30, lambda r: r.article or ""),
-    ReportColumn("postage_payer", "Plaća", 20, lambda r: PostagePayer(r.postage_payer).label),
-    ReportColumn("postage", "Poštarina", 20, lambda r: format_amount(r.postage), "money"),
-    ReportColumn("cod_amount", "Otkup", 20, lambda r: format_amount(r.cod_amount), "money"),
+    ReportColumn("rb", tr("Rb."), 12, lambda r: "", "index"),
+    ReportColumn("created_at", tr("Kreirano"), 20, lambda r: r.created_at.strftime("%d.%m.%Y."), "date"),
+    ReportColumn("sent_date", tr("Datum slanja"), 20, lambda r: format_date(r.sent_date), "date"),
+    ReportColumn("company_name", tr("Firma"), 34, lambda r: r.company_name),
+    ReportColumn("courier_name", tr("Kurir"), 24, lambda r: r.courier_name),
+    ReportColumn("recipient_name", tr("Primalac"), 40, lambda r: r.recipient_name),
+    ReportColumn("recipient_kind", tr("Vrsta primaoca"), 22, lambda r: _label(RecipientKind, r.recipient_kind)),
+    ReportColumn("recipient_phone", tr("Telefon"), 26, lambda r: r.recipient_phone or ""),
+    ReportColumn("address", tr("Adresa"), 36, lambda r: r.address or ""),
+    ReportColumn("city", tr("Mesto"), 24, lambda r: r.city or ""),
+    ReportColumn("article", tr("Artikal"), 30, lambda r: r.article or ""),
+    ReportColumn("postage_payer", tr("Plaća"), 20, lambda r: PostagePayer(r.postage_payer).label),
+    ReportColumn("postage", tr("Poštarina"), 20, lambda r: format_amount(r.postage), "money"),
+    ReportColumn("cod_amount", tr("Otkup"), 20, lambda r: format_amount(r.cod_amount), "money"),
     # Vrsta i težina iz cenovnika: samo u izvozu, ne i u glavnoj tabeli (zahtev vlasnika 2026-12-10).
-    ReportColumn("package_type", "Vrsta pošiljke", 28, lambda r: r.package_type or ""),
-    ReportColumn("weight", "Težina (kg)", 16, lambda r: _weight_text(r.weight_g), "weight"),
-    ReportColumn("tracking_number", "Broj pošiljke", 34, lambda r: r.tracking_number or ""),
-    ReportColumn("picked_up", "Preuzimanje", 22, lambda r: PickupStatus.from_bool(bool(r.picked_up)).label),
-    ReportColumn("delivery_status", "Isporuka", 24, lambda r: DeliveryStatus(r.delivery_status).label),
-    ReportColumn("invoice_status", "Fakturisanje", 26, lambda r: _label(InvoiceStatus, r.invoice_status)),
-    ReportColumn("cod_status", "Isplata otkupa", 26, lambda r: _label(CodStatus, r.cod_status)),
-    ReportColumn("note", "Napomena", 36, lambda r: r.note or ""),
+    ReportColumn("package_type", tr("Vrsta pošiljke"), 28, lambda r: _kind_text(r.package_type)),
+    ReportColumn("weight", tr("Težina (kg)"), 16, lambda r: _weight_text(r.weight_g), "weight"),
+    ReportColumn("tracking_number", tr("Broj pošiljke"), 34, lambda r: r.tracking_number or ""),
+    ReportColumn("picked_up", tr("Preuzimanje"), 22, lambda r: PickupStatus.from_bool(bool(r.picked_up)).label),
+    ReportColumn("delivery_status", tr("Isporuka"), 24, lambda r: DeliveryStatus(r.delivery_status).label),
+    ReportColumn("invoice_status", tr("Fakturisanje"), 26, lambda r: _label(InvoiceStatus, r.invoice_status)),
+    ReportColumn("cod_status", tr("Isplata otkupa"), 26, lambda r: _label(CodStatus, r.cod_status)),
+    ReportColumn("note", tr("Napomena"), 36, lambda r: r.note or ""),
 ]
 COLUMN_BY_KEY = {c.key: c for c in REPORT_COLUMNS}
 
@@ -137,7 +144,7 @@ def register_fonts() -> tuple[str, str]:
             pdfmetrics.registerFont(TTFont("DnevnikSans-Bold", bold))
             return "DnevnikSans", "DnevnikSans-Bold"
     raise FontNotFoundError(
-        "Nije pronađen sistemski font sa srpskim slovima (Arial, Tahoma ili Segoe UI)."
+        tr("Nije pronađen sistemski font sa srpskim slovima (Arial, Tahoma ili Segoe UI).")
     )
 
 
@@ -147,13 +154,13 @@ def resolve_columns(keys: list[str] | None, default: list[str]) -> list[ReportCo
     return [COLUMN_BY_KEY[k] for k in dict.fromkeys(wanted) if k in COLUMN_BY_KEY]
 
 
-SUMMARY_TITLE = "Zbirni pregled"
+SUMMARY_TITLE = tr("Zbirni pregled")
 
 
 def weight_note(totals: Totals) -> str:
     """Napomena uz ukupnu težinu kada neke pošiljke nemaju upisanu težinu (one se ne računaju u zbir)."""
     if totals.weight_count < totals.count:
-        return f"težina je upisana za {totals.weight_count} od {totals.count} pošiljaka"
+        return tr("težina je upisana za {0} od {1} pošiljaka", totals.weight_count, totals.count)
     return ""
 
 
@@ -161,15 +168,15 @@ def finance_summary(totals: Totals) -> list[tuple[str, str, str]]:
     """Zbirni pregled na kraju izveštaja (oznaka, vrednost, napomena): broj, ukupna težina (program sabira težine
     pošiljaka iz izveštaja), poštarina i otkup (odvojeni)."""
     return [
-        ("Broj pošiljaka", str(totals.count), ""),
-        ("Ukupna težina", f"{_weight_text(totals.weight_g) or '0'} kg", weight_note(totals)),
-        ("Poštarina koju plaća pošiljalac", f"{format_amount(totals.postage_sender)} RSD", ""),
-        ("— fakturisano", f"{format_amount(totals.postage_invoiced)} RSD", ""),
-        ("— nefakturisano", f"{format_amount(totals.postage_not_invoiced)} RSD", ""),
-        ("Poštarina koju plaća primalac (kada je poznata)", f"{format_amount(totals.postage_recipient)} RSD", ""),
-        ("Ukupan otkup", f"{format_amount(totals.cod_total)} RSD", ""),
-        ("— isplaćeno", f"{format_amount(totals.cod_paid)} RSD", ""),
-        ("— neisplaćeno", f"{format_amount(totals.cod_unpaid)} RSD", ""),
+        (tr("Broj pošiljaka"), str(totals.count), ""),
+        (tr("Ukupna težina"), f"{_weight_text(totals.weight_g) or '0'} kg", weight_note(totals)),
+        (tr("Poštarina koju plaća pošiljalac"), f"{format_amount(totals.postage_sender)} RSD", ""),
+        (tr("— fakturisano"), f"{format_amount(totals.postage_invoiced)} RSD", ""),
+        (tr("— nefakturisano"), f"{format_amount(totals.postage_not_invoiced)} RSD", ""),
+        (tr("Poštarina koju plaća primalac (kada je poznata)"), f"{format_amount(totals.postage_recipient)} RSD", ""),
+        (tr("Ukupan otkup"), f"{format_amount(totals.cod_total)} RSD", ""),
+        (tr("— isplaćeno"), f"{format_amount(totals.cod_paid)} RSD", ""),
+        (tr("— neisplaćeno"), f"{format_amount(totals.cod_unpaid)} RSD", ""),
     ]
 
 
@@ -276,8 +283,8 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
         canvas.saveState()
         canvas.setFont(regular, 8)
         width, _height = doc.pagesize
-        canvas.drawString(doc.leftMargin, 8 * mm, f"{info.title} — {info.company_label} — generisano: {generated}")
-        canvas.drawRightString(width - doc.rightMargin, 8 * mm, f"Strana {doc.page}")
+        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — {1} — generisano: {2}", info.title, info.company_label, generated))
+        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
         canvas.restoreState()
 
     doc = SimpleDocTemplate(
@@ -296,8 +303,7 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
 
     story = [
         Paragraph(_escape(info.title), title_style),
-        Paragraph(f"Firma: {_escape(info.company_label)} &nbsp;&nbsp; Period: {_escape(info.period_label)}"
-                  f" &nbsp;&nbsp; Generisano: {generated}", meta_style),
+        Paragraph(tr("Firma: {0} &nbsp;&nbsp; Period: {1} &nbsp;&nbsp; Generisano: {2}", _escape(info.company_label), _escape(info.period_label), generated), meta_style),
         Spacer(1, 4 * mm),
     ]
     # Zaglavlja se prelamaju samo između reči (širina kolone je bar najduža reč naziva).
@@ -364,14 +370,14 @@ def export_document_pdf(detail: DocumentDetail, path: Path) -> Path:
     regular, bold = register_fonts()
     path = Path(path)
     generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
-    what = "Poštarina" if detail.invoice else "Otkup"
+    what = tr("Poštarina") if detail.invoice else tr("Otkup")
 
     def on_page(canvas, doc):
         canvas.saveState()
         canvas.setFont(regular, 8)
         width, _height = doc.pagesize
-        canvas.drawString(doc.leftMargin, 8 * mm, f"{detail.title} — generisano: {generated}")
-        canvas.drawRightString(width - doc.rightMargin, 8 * mm, f"Strana {doc.page}")
+        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", detail.title, generated))
+        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
         canvas.restoreState()
 
     doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
@@ -386,26 +392,26 @@ def export_document_pdf(detail: DocumentDetail, path: Path) -> Path:
         return [Paragraph(_escape(label), meta_bold), Paragraph(_escape(value), meta_style)]
 
     head = [
-        pair("Firma:", detail.company_name),
+        pair(tr("Firma:"), detail.company_name),
         *[pair("", line) for line in detail.company_details],
-        pair("Kurirska služba:", detail.courier_name),
-        pair("Broj fakture:" if detail.invoice else "Izvod / nalog:", detail.number or "—"),
-        pair("Datum fakture:" if detail.invoice else "Datum isplate:", format_date(detail.doc_date)),
+        pair(tr("Kurirska služba:"), detail.courier_name),
+        pair(tr("Broj fakture:") if detail.invoice else tr("Izvod / nalog:"), detail.number or "—"),
+        pair(tr("Datum fakture:") if detail.invoice else tr("Datum isplate:"), format_date(detail.doc_date)),
     ]
     if detail.note:
-        head.append(pair("Napomena:", detail.note))
+        head.append(pair(tr("Napomena:"), detail.note))
     head_table = Table(head, colWidths=[38 * mm, 142 * mm], hAlign="LEFT")
     head_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
                                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                     ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1)]))
-    labels = ["Rb.", "Datum slanja", "Primalac", "Mesto", "Broj pošiljke", f"{what} ukupno",
-              "Na ovoj fakturi" if detail.invoice else "Isplaćeno"]
+    labels = [tr("Rb."), tr("Datum slanja"), tr("Primalac"), tr("Mesto"), tr("Broj pošiljke"), tr("{0} ukupno", what),
+              tr("Na ovoj fakturi") if detail.invoice else tr("Isplaćeno")]
     data = [[Paragraph(_escape(x), head_style) for x in labels]]
     for i, line in enumerate(detail.lines, start=1):
         data.append([str(i), format_date(line.sent_date), Paragraph(_escape(line.recipient_name), cell_style),
                      Paragraph(_escape(line.city), cell_style), Paragraph(_escape(line.tracking_number), cell_style),
                      format_amount(line.total), format_amount(line.amount)])
-    data.append(["", "", Paragraph("Ukupno", ParagraphStyle("u", fontName=bold, fontSize=8, leading=10)),
+    data.append(["", "", Paragraph(tr("Ukupno"), ParagraphStyle("u", fontName=bold, fontSize=8, leading=10)),
                  "", "", "", format_amount(detail.total)])
     widths = [10, 21, 48, 26, 33, 21, 21]
     table = LongTable(data, colWidths=[w * mm for w in widths], repeatRows=1)
@@ -424,8 +430,8 @@ def export_document_pdf(detail: DocumentDetail, path: Path) -> Path:
     story = [
         Paragraph(_escape(detail.title), title_style), Spacer(1, 4 * mm), head_table, Spacer(1, 6 * mm), table,
         Spacer(1, 5 * mm),
-        Paragraph(f"Pošiljaka: {len(detail.lines)} &nbsp;&nbsp; Ukupno "
-                  + ("na fakturi" if detail.invoice else "isplaćeno") + f": <font name=\"{bold}\">{format_amount(detail.total)} RSD</font>",
+        Paragraph(tr("Pošiljaka: {0} &nbsp;&nbsp; Ukupno ", len(detail.lines))
+                  + (tr("na fakturi") if detail.invoice else tr("isplaćeno")) + f": <font name=\"{bold}\">{format_amount(detail.total)} RSD</font>",
                   meta_style),
     ]
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
@@ -462,7 +468,7 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
     path = Path(path)
     cols = resolve_columns(columns, [c.key for c in REPORT_COLUMNS])
     wb = Workbook(write_only=True)
-    ws = wb.create_sheet("Pošiljke")
+    ws = wb.create_sheet(tr("Pošiljke"))
     # Širina kolone prema najdužem tekstu (naziv ili sadržaj), od 6 do 50 znakova.
     widths = []
     for idx, c in enumerate(cols, start=1):
@@ -479,8 +485,8 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
         return _xlsx_cell(ws, value, **kw)
 
     ws.append([cell(info.title, bold=True, size=14)])
-    ws.append([f"Firma: {info.company_label}", None, None, f"Period: {info.period_label}"])
-    ws.append([f"Generisano: {datetime.now().strftime('%d.%m.%Y. %H:%M')}"])
+    ws.append([tr("Firma: {0}", info.company_label), None, None, tr("Period: {0}", info.period_label)])
+    ws.append([tr("Generisano: {0}", datetime.now().strftime('%d.%m.%Y. %H:%M'))])
     ws.append([])
     ws.append([cell(c.label, header=True) for c in cols])
     for i, row in enumerate(rows, start=1):
@@ -520,9 +526,9 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
 
 
 # --- izvoz primalaca --------------------------------------------------------------------
-RECIPIENT_COLUMNS = [("Ime i prezime / naziv", 34), ("Vrsta lica", 14), ("PIB", 12), ("Matični broj", 13),
-                     ("Telefon", 16), ("Dodatni telefon", 16), ("Adresa", 32), ("Mesto", 18), ("Napomena", 30),
-                     ("Broj pošiljaka", 14), ("Poslednja pošiljka", 16)]
+RECIPIENT_COLUMNS = [(tr("Ime i prezime / naziv"), 34), (tr("Vrsta lica"), 14), ("PIB", 12), (tr("Matični broj"), 13),
+                     (tr("Telefon"), 16), (tr("Dodatni telefon"), 16), (tr("Adresa"), 32), (tr("Mesto"), 18), (tr("Napomena"), 30),
+                     (tr("Broj pošiljaka"), 14), (tr("Poslednja pošiljka"), 16)]
 
 
 def export_recipients_xlsx(session: Session, path: Path) -> int:
@@ -536,7 +542,7 @@ def export_recipients_xlsx(session: Session, path: Path) -> int:
     stmt = (select(Recipient, stats.c.n, stats.c.last).outerjoin(stats, stats.c.recipient_id == Recipient.id)
             .order_by(Recipient.name, Recipient.id))
     wb = Workbook(write_only=True)
-    ws = wb.create_sheet("Primaoci")
+    ws = wb.create_sheet(tr("Primaoci"))
     for idx, (_l, width) in enumerate(RECIPIENT_COLUMNS, start=1):
         ws.column_dimensions[get_column_letter(idx)].width = width
     ws.freeze_panes = "A2"

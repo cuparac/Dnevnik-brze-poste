@@ -25,23 +25,24 @@ from dnevnik.db.models import (
     PostagePayer,
     Shipment,
 )
+from dnevnik.i18n import tr
 from dnevnik.money import ZERO, from_para
 from dnevnik.services.shipments import (NOT_DELIVERED, NOT_INVOICED_ANY, NOT_PAID_ANY, SENT_OR_CREATED, ShipmentFilter,
                                         _apply_filter)
 
-MONTHS = ["januar", "februar", "mart", "april", "maj", "jun", "jul", "avgust", "septembar", "oktobar",
-          "novembar", "decembar"]
+MONTHS = [tr("januar"), tr("februar"), tr("mart"), tr("april"), tr("maj"), tr("jun"), tr("jul"), tr("avgust"), tr("septembar"), tr("oktobar"),
+          tr("novembar"), tr("decembar")]
 
 # Raspodele: ključ → naziv za prikaz.
 GROUPINGS: list[tuple[str, str]] = [
-    ("courier", "Kurirska služba"),
-    ("company", "Firma"),
-    ("year", "Godina"),
-    ("month", "Mesec"),
-    ("delivery", "Status isporuke"),
-    ("pickup", "Status preuzimanja"),
-    ("invoice", "Status fakturisanja"),
-    ("cod", "Status isplate otkupa"),
+    ("courier", tr("Kurirska služba")),
+    ("company", tr("Firma")),
+    ("year", tr("Godina")),
+    ("month", tr("Mesec")),
+    ("delivery", tr("Status isporuke")),
+    ("pickup", tr("Status preuzimanja")),
+    ("invoice", tr("Status fakturisanja")),
+    ("cod", tr("Status isplate otkupa")),
 ]
 
 
@@ -134,16 +135,16 @@ def tiles(fig: Figures) -> list[Tile]:
         return f"{format_amount(v)} RSD"
 
     return [
-        Tile("count", "Ukupno pošiljaka", str(fig.count), {}),
-        Tile("delivered", "Isporučeno", str(fig.delivered), {"delivery": DeliveryStatus.DELIVERED.value}),
-        Tile("not_delivered", "Neisporučeno", str(fig.not_delivered), {"delivery": NOT_DELIVERED}),
-        Tile("waiting", "Čeka preuzimanje", str(fig.waiting_pickup), {"picked_up": False}),
-        Tile("postage", "Poštarina (plaća pošiljalac)", money(fig.postage_sender),
+        Tile("count", tr("Ukupno pošiljaka"), str(fig.count), {}),
+        Tile("delivered", tr("Isporučeno"), str(fig.delivered), {"delivery": DeliveryStatus.DELIVERED.value}),
+        Tile("not_delivered", tr("Neisporučeno"), str(fig.not_delivered), {"delivery": NOT_DELIVERED}),
+        Tile("waiting", tr("Čeka preuzimanje"), str(fig.waiting_pickup), {"picked_up": False}),
+        Tile("postage", tr("Poštarina (plaća pošiljalac)"), money(fig.postage_sender),
              {"postage_payer": PostagePayer.SENDER.value}),
-        Tile("not_invoiced", "Nefakturisana poštarina", money(fig.postage_not_invoiced), {"invoice": NOT_INVOICED_ANY}),
-        Tile("cod", "Ukupan otkup", money(fig.cod_total), {"with_cod": True}),
-        Tile("cod_paid", "Isplaćeni otkupi", money(fig.cod_paid), {"cod_paid": CodStatus.PAID.value}),
-        Tile("cod_unpaid", "Neisplaćeni otkupi", money(fig.cod_unpaid), {"cod_paid": NOT_PAID_ANY}),
+        Tile("not_invoiced", tr("Nefakturisana poštarina"), money(fig.postage_not_invoiced), {"invoice": NOT_INVOICED_ANY}),
+        Tile("cod", tr("Ukupan otkup"), money(fig.cod_total), {"with_cod": True}),
+        Tile("cod_paid", tr("Isplaćeni otkupi"), money(fig.cod_paid), {"cod_paid": CodStatus.PAID.value}),
+        Tile("cod_unpaid", tr("Neisplaćeni otkupi"), money(fig.cod_unpaid), {"cod_paid": NOT_PAID_ANY}),
     ]
 
 
@@ -194,7 +195,7 @@ def breakdown(session: Session, flt: ShipmentFilter, grouping: str) -> list[Stat
                 if status.value in found:
                     rows.append(StatRow(status.label, found[status.value], {fkey: status.value}))
             if None in found:
-                label = "Ne odnosi se (plaća primalac / bez iznosa)" if grouping == "invoice" else "Bez otkupa"
+                label = tr("Ne odnosi se (plaća primalac / bez iznosa)") if grouping == "invoice" else tr("Bez otkupa")
                 rows.append(StatRow(label, found[None], None))
     return rows
 

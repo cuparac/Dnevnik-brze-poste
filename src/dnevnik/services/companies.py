@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Company
+from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
 
 
@@ -31,16 +32,16 @@ def _clean(value: str) -> str | None:
 def validate_company(data: CompanyInput) -> list[str]:
     errors = []
     if not (data.name or "").strip():
-        errors.append("Naziv firme je obavezan.")
+        errors.append(tr("Naziv firme je obavezan."))
     pib = (data.pib or "").strip()
     if pib and not (pib.isdigit() and len(pib) == 9):
-        errors.append("PIB mora imati tačno 9 cifara.")
+        errors.append(tr("PIB mora imati tačno 9 cifara."))
     mb = (data.registration_number or "").strip()
     if mb and not (mb.isdigit() and len(mb) == 8):
-        errors.append("Matični broj mora imati tačno 8 cifara.")
+        errors.append(tr("Matični broj mora imati tačno 8 cifara."))
     email = (data.email or "").strip()
     if email and ("@" not in email or email.startswith("@") or email.endswith("@")):
-        errors.append("E-mail adresa nije ispravna.")
+        errors.append(tr("E-mail adresa nije ispravna."))
     return errors
 
 
@@ -70,7 +71,7 @@ def create_company(session: Session, data: CompanyInput) -> Company:
 def update_company(session: Session, company_id: int, data: CompanyInput) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise ValidationError(["Firma ne postoji."])
+        raise ValidationError([tr("Firma ne postoji.")])
     for key, value in _fields(data).items():
         setattr(company, key, value)
     session.commit()
@@ -81,7 +82,7 @@ def set_company_archived(session: Session, company_id: int, archived: bool) -> C
     """Arhivirana firma se ne nudi za nove pošiljke; njene pošiljke ostaju u evidenciji."""
     company = session.get(Company, company_id)
     if company is None:
-        raise ValidationError(["Firma ne postoji."])
+        raise ValidationError([tr("Firma ne postoji.")])
     company.is_archived = archived
     session.commit()
     return company
