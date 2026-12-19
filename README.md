@@ -11,7 +11,7 @@
 ![Platforme](https://img.shields.io/badge/platforme-Windows%20%7C%20macOS-blue)
 ![Prava](https://img.shields.io/badge/prava-sva%20prava%20zadr%C5%BEana-lightgrey)
 
-[**Preuzmi**](#preuzimanje) · [Mogućnosti](#mogućnosti) · [Snimci ekrana](#snimci-ekrana) · [Česta pitanja](#česta-pitanja) · [Razvoj](RAZVOJ.md)
+[**Preuzmi**](#preuzimanje) · [Mogućnosti](#mogućnosti) · [Snimci ekrana](#snimci-ekrana) · [Česta pitanja](#česta-pitanja) · [Razvoj](RAZVOJ.md) · [English](#english)
 
 <img src="src/dnevnik/resources/uputstvo/slike/glavni-prozor.png" alt="Glavni prozor programa" width="900">
 
@@ -25,6 +25,21 @@ isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni s
 > **Stanje:** verzija 1.2.0 — srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
 > ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
 > verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
+
+## English
+
+**Dnevnik brze pošte** ("Courier shipment journal") is a free desktop program for small companies that send parcels
+with courier services in Serbia. It keeps track of recipients, postage, cash on delivery (COD), pickup and delivery
+status, courier invoices and COD payouts, with statistics and PDF and Excel reports.
+
+- For one user on one computer: no accounts and no server. **All data stays on your computer.**
+- Runs on Windows 10 (including 32-bit), Windows 11 and macOS (Apple Silicon and Intel).
+- **Download:** [latest release](https://github.com/cuparac/Dnevnik-brze-poste/releases/latest). On Windows, use the
+  `…-setup.exe` file that matches your computer; `windows-x86` works on both 32-bit and 64-bit Windows.
+- **Switch to English:** the program starts in Serbian. Open *Datoteka → Podešavanja… → Jezik / Language*, choose
+  *English*, click *Sačuvaj* and then *Pokreni ponovo / Restart* (version 1.2.0 or later). On a Mac, *Podešavanja…*
+  is in the application menu.
+- The user manual, the version history and the rest of this page are in Serbian only.
 
 ## Sadržaj
 
