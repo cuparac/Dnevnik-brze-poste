@@ -531,13 +531,8 @@ class DocumentDetail:
         return tr("Isplata otkupa") + (f" — {self.number}" if self.number else "")
 
 
-def document_detail(session: Session, invoice: bool, doc_id: int) -> DocumentDetail:
-    """Podaci fakture ili isplate otkupa za štampu: zaglavlje i stavke (pošiljke po datumu slanja)."""
-    kind = INVOICE if invoice else PAYOUT
-    doc = session.get(kind.doc, doc_id)
-    if doc is None:
-        raise ValidationError([tr("Dokument ne postoji.")])
-    c = doc.company
+def company_details(c: Company) -> list[str]:
+    """Podaci firme za zaglavlje dokumenta: PIB, matični broj, adresa (samo ono što je upisano)."""
     details = []
     if c.pib:
         details.append(f"PIB: {c.pib}")
@@ -546,6 +541,16 @@ def document_detail(session: Session, invoice: bool, doc_id: int) -> DocumentDet
     address = ", ".join(x for x in (c.address, c.city) if x)
     if address:
         details.append(tr("Adresa: {0}", address))
+    return details
+
+
+def document_detail(session: Session, invoice: bool, doc_id: int) -> DocumentDetail:
+    """Podaci fakture ili isplate otkupa za štampu: zaglavlje i stavke (pošiljke po datumu slanja)."""
+    kind = INVOICE if invoice else PAYOUT
+    doc = session.get(kind.doc, doc_id)
+    if doc is None:
+        raise ValidationError([tr("Dokument ne postoji.")])
+    c = doc.company
     lines = [
         DocumentLine(i.shipment.sent_date, i.shipment.recipient_name, i.shipment.city or "",
                      i.shipment.tracking_number or "", kind.total(i.shipment), i.amount)
@@ -556,6 +561,6 @@ def document_detail(session: Session, invoice: bool, doc_id: int) -> DocumentDet
         invoice=invoice,
         number=(doc.number if invoice else doc.reference) or "",
         doc_date=doc.invoice_date if invoice else doc.payout_date,
-        company_name=c.name, company_details=details, courier_name=doc.courier.name,
+        company_name=c.name, company_details=company_details(c), courier_name=doc.courier.name,
         note=doc.note or "", lines=lines,
     )

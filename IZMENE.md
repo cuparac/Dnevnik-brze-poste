@@ -5,6 +5,16 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.2 — 19.12.2026.
+
+- Novi pregledi: „Kasne sa isporukom“ (nije isporučeno ni posle 5 dana od slanja) i „Otkup kasni“ (isporučeno, a otkup
+  nije isplaćen ni posle 14 dana). Kada nešto kasni, to piše i u donjoj traci. Broj dana se menja u *Datoteka →
+  Podešavanja… → Rokovi*.
+- *Pošiljke → Predaja kuriru…*: štiklirate šta kurir nosi i sve se odjednom označi kao „Kurir preuzeo“. Uz to i PDF
+  spisak za štampu, sa mestom za potpis kurira.
+- Pri unosu pošiljke: kada nalepite broj kurira City Express ili Post Express, a izabran je drugi kurir, program ponudi
+  da ga promeni jednim klikom.
+
 ## 1.2.1 — 19.12.2026.
 
 - Korisničko uputstvo i na engleskom, sa slikama prozora na engleskom. Kada je program na engleskom, *Help → User

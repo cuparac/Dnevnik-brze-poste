@@ -33,6 +33,8 @@ from dnevnik.services.importer import export_import_template
 from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.status_check import check_items
 from dnevnik.services.shipments import (
+    COD_LATE,
+    LATE,
     NOT_DELIVERED,
     NOT_INVOICED_ANY,
     NOT_PAID_ANY,
@@ -40,6 +42,8 @@ from dnevnik.services.shipments import (
     ShipmentFilter,
     copy_input,
     delete_shipments,
+    late_counts,
+    late_limits,
     list_rows,
     set_delivery_status,
     set_picked_up,
@@ -76,12 +80,14 @@ WIDTHS_SETTING = "column_widths"  # širine kolona: "ključ:širina|..." (samo o
 MIN_COL_WIDTH = 20  # Prikaz → Kućice za označavanje ("1" = uključeno)
 
 PICKUP_CHOICES = [(tr("Svi"), None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
-DELIVERY_CHOICES = [(tr("Sve"), None), (tr("Nisu isporučene"), NOT_DELIVERED)] + [(s.label, s.value) for s in DeliveryStatus]
+DELIVERY_CHOICES = [(tr("Sve"), None), (tr("Nisu isporučene"), NOT_DELIVERED),
+                    (tr("Kasne sa isporukom"), LATE)] + [(s.label, s.value) for s in DeliveryStatus]
 PAYER_CHOICES = [(tr("Svi"), None), (PostagePayer.SENDER.label, PostagePayer.SENDER.value),
                  (PostagePayer.RECIPIENT.label, PostagePayer.RECIPIENT.value)]
 COD_CHOICES = [(tr("Sve"), None), (tr("Sa otkupom"), True), (tr("Bez otkupa"), False)]
 INVOICE_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično fakturisano"), NOT_INVOICED_ANY)] + [(s.label, s.value) for s in InvoiceStatus]
-COD_PAID_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično isplaćen"), NOT_PAID_ANY)] + [(s.label, s.value) for s in CodStatus]
+COD_PAID_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično isplaćen"), NOT_PAID_ANY),
+                    (tr("Otkup kasni"), COD_LATE)] + [(s.label, s.value) for s in CodStatus]
 # Filteri koje postavljaju unapred definisani pregledi: ključ u ShipmentFilter → (polje u prozoru, izbori).
 VIEW_FILTERS = {
     "picked_up": ("pickup_choice", PICKUP_CHOICES),
@@ -100,6 +106,17 @@ def weight_status(t) -> str:
     if 0 < t.weight_count < t.count:
         text += tr(" ({0} od {1} pošiljaka)", t.weight_count, t.count)
     return text
+
+
+def late_status(deliveries: int, cods: int) -> str:
+    """Donja traka: koliko pošiljaka i otkupa kasni (prazno ako ništa ne kasni)."""
+    parts = []
+    if deliveries:
+        parts.append(tr("isporuka: {0}", deliveries))
+    if cods:
+        parts.append(tr("otkup: {0}", cods))
+    return tr("Kasni — {0}", ", ".join(parts)) if parts else ""
+
 
 class MainFrame(wx.Frame):
     def __init__(self, db: Database):
@@ -247,9 +264,9 @@ class MainFrame(wx.Frame):
         main.Add(self.pager, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
         root.SetSizer(main)
 
-        # Donja traka: broj pošiljaka (i kratke poruke) · poštarina i otkup · ukupna težina · baza
-        self.status = self.CreateStatusBar(4)
-        self.status.SetStatusWidths([-2, -12, -4, -3])
+        # Donja traka: broj pošiljaka (i kratke poruke) · poštarina i otkup · ukupna težina · šta kasni · baza
+        self.status = self.CreateStatusBar(5)
+        self._set_late_status("")
         self._build_menu()
 
         # --- događaji ---
@@ -376,6 +393,8 @@ class MainFrame(wx.Frame):
         self._menu(m_ship, tr("Čeka kurira"), lambda e: self.set_pickup_selected(False))
         self._menu(m_ship, tr("Promeni status…"), self.on_status)
         self._menu(m_ship, tr("Istorija pošiljke"), self.on_history)
+        m_ship.AppendSeparator()
+        self._menu(m_ship, tr("Predaja kuriru…"), lambda e: self.on_handover())
         m_ship.AppendSeparator()
         self._menu(m_ship, tr("Kopiraj broj pošiljke"), lambda e: self.copy_tracking_numbers())
         self._menu(m_ship, tr("Otvori stranicu za praćenje"), lambda e: self.open_tracking_page())
@@ -656,7 +675,10 @@ class MainFrame(wx.Frame):
             return options[i][1] if 0 <= i < len(options) else None
 
         ci = self.courier_choice.GetSelection()
+        with self.db.session() as s:
+            late_days, cod_late_days = late_limits(s)
         return ShipmentFilter(
+            late_days=late_days, cod_late_days=cod_late_days,
             company_id=self.current_company_id(),
             year=self.current_year(),
             search=self.search.GetValue(),
@@ -791,6 +813,7 @@ class MainFrame(wx.Frame):
         with self.db.session() as s:
             rows = list_rows(s, flt, self.sort_key, self.sort_desc)
             t = totals(s, flt)
+            late = late_counts(s, flt.company_id)
         self.all_rows = rows
         if self.paged and select_ids:  # npr. posle unosa ili izmene: strana na kojoj je ta pošiljka
             index = next((i for i, r in enumerate(rows) if r.id == select_ids[0]), None)
@@ -804,7 +827,14 @@ class MainFrame(wx.Frame):
             1,
         )
         self.status.SetStatusText(weight_status(t), 2)
-        self.status.SetStatusText(tr("Baza: {0}", self.db.path), 3)
+        self._set_late_status(late_status(*late))
+        self.status.SetStatusText(tr("Baza: {0}", self.db.path), 4)
+
+    def _set_late_status(self, text: str) -> None:
+        """Polje „Kasni“ u donjoj traci zauzima mesto samo kada nešto kasni (za izabranu firmu, bez drugih filtera)."""
+        width = self.status.GetTextExtent(text)[0] + self.FromDIP(16) if text else 1
+        self.status.SetStatusWidths([-2, -12, -4, width, -2 if text else -3])
+        self.status.SetStatusText(text, 3)
 
     # --- prikaz po stranama ------------------------------------------------------
     def page_size(self) -> int:
@@ -1113,6 +1143,24 @@ class MainFrame(wx.Frame):
         # posle osvežavanja (ono upisuje broj pošiljaka u isto polje donje trake)
         self.status.SetStatusText(status_check_ui.summary_text(len(set(changed)), total), 0)
         return changed
+
+    def on_handover(self) -> list[int]:
+        """Pošiljke → Predaja kuriru: zbirno „Kurir preuzeo“ i PDF spisak sa mestom za potpis."""
+        from dnevnik.ui.handover import HandoverDialog
+
+        ci = self.courier_choice.GetSelection()
+        with HandoverDialog(self, self.db, self.current_company_id(),
+                            self.courier_ids[ci] if 0 <= ci < len(self.courier_ids) else None) as dlg:
+            if not dlg.companies:
+                wx.MessageBox(tr("Nema pošiljaka koje čekaju kurira."), tr("Predaja kuriru"),
+                              wx.OK | wx.ICON_INFORMATION, self)
+                return []
+            dlg.ShowModal()
+            handed = dlg.handed_ids
+        if handed:
+            self.after_change(handed)
+            self.status.SetStatusText(tr("Predato kuriru: {0}", len(handed)), 0)
+        return handed
 
     def after_change(self, select_ids: list[int]) -> None:
         self.reload_choices()

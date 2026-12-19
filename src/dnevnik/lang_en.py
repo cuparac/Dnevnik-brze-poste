@@ -1769,4 +1769,72 @@ EN = {
         "Later",
     "Program nije mogao ponovo da se pokrene:\n{0}\n\nPokrenite ga ručno.":
         "The program could not be restarted:\n{0}\n\nStart it manually.",
+    "Broj pošiljaka: {0}":
+        "Number of shipments: {0}",
+    "Ukupan otkup: {0} RSD":
+        "Total COD: {0} RSD",
+    "Paketa":
+        "Packages",
+    "Predao (potpis):":
+        "Handed over by (signature):",
+    "Preuzeo kurir (ime i potpis):":
+        "Received by courier (name and signature):",
+    "Datum predaje:":
+        "Handover date:",
+    "Spisak pošiljaka predatih kuriru":
+        "List of shipments handed to the courier",
+    "Označite bar jednu pošiljku.":
+        "Select at least one shipment.",
+    "Pošiljke moraju biti iste firme i istog kurira.":
+        "The shipments must be from the same company and with the same courier.",
+    "Predaja kuriru":
+        "Courier handover",
+    "Predaja kuriru…":
+        "Courier handover…",
+    "Kasne sa isporukom":
+        "Late delivery",
+    "Otkup kasni":
+        "COD payout late",
+    "Broj pošiljke odgovara ovom kuriru — klik ga bira":
+        "The tracking number matches this courier — click to choose it",
+    "Kurir: {0}?":
+        "Courier: {0}?",
+    "Označeno {0} od {1}":
+        "Selected {0} of {1}",
+    "   ·   otkup {0} RSD":
+        "   ·   COD {0} RSD",
+    "   ·   težina {0} kg":
+        "   ·   weight {0} kg",
+    "Označi sve":
+        "Select all",
+    "Poništi oznake":
+        "Clear selection",
+    "PDF spisak…":
+        "PDF list…",
+    "Nema pošiljaka koje čekaju kurira.":
+        "No shipments are waiting for the courier.",
+    "Označiti kao „Kurir preuzeo“ (broj pošiljaka: {0})?\n\nDatum slanja biće današnji.":
+        "Mark as “Picked up” (number of shipments: {0})?\n\nThe ship date will be today.",
+    "Pošiljke su označene kao preuzete.\n\nDa li želite PDF spisak sa mestom za potpis kurira?":
+        "The shipments are marked as picked up.\n\nDo you want a PDF list with space for the courier's signature?",
+    "Pošiljke koje čekaju kurira. Štiklirajte one koje kurir nosi.":
+        "Shipments waiting for the courier. Tick the ones the courier is taking.",
+    "Kasni — {0}":
+        "Late — {0}",
+    "isporuka: {0}":
+        "delivery: {0}",
+    "otkup: {0}":
+        "COD: {0}",
+    "Predato kuriru: {0}":
+        "Handed over: {0}",
+    "Rokovi":
+        "Deadlines",
+    "Pošiljka kasni ako nije isporučena posle:":
+        "A shipment is late if not delivered after:",
+    "dana od slanja":
+        "days from the ship date",
+    "Otkup kasni ako nije isplaćen posle:":
+        "COD is late if not paid out after:",
+    "dana od isporuke":
+        "days from delivery",
 }

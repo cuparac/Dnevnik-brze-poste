@@ -32,7 +32,7 @@ from dnevnik.services.recipients import (
 from dnevnik.services.places import suggest_places
 from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.shipments import ShipmentInput, create_shipment, update_shipment
-from dnevnik.services.tracking import compact, format_digit_count
+from dnevnik.services.tracking import compact, format_digit_count, recognize_courier
 from dnevnik.ui.widgets import DateField, SuggestionPopup, date_row, screen_area
 
 
@@ -359,6 +359,12 @@ class ShipmentDialog(_FormDialog):
         tracking_row = wx.BoxSizer(wx.HORIZONTAL)
         tracking_row.Add(self.prefix, 0, wx.RIGHT, 6)
         tracking_row.Add(self.tracking, 1, wx.EXPAND)
+        # Broj drugog kurira (nalepljen ili otkucan): program predloži kurira, a menja ga korisnik klikom (1.2.2).
+        self.suggested_courier: int | None = None
+        self.courier_btn = wx.Button(p, style=wx.BU_EXACTFIT)
+        self.courier_btn.SetToolTip(tr("Broj pošiljke odgovara ovom kuriru — klik ga bira"))
+        self.courier_btn.Hide()
+        tracking_row.Add(self.courier_btn, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, 6)
         self.add_field(tr("Broj pošiljke"), self.tracking, tracking_row)
         self._tracking_row = tracking_row
         self.note = self.add_field(tr("Napomena"), wx.TextCtrl(p))
@@ -382,6 +388,8 @@ class ShipmentDialog(_FormDialog):
         self.remove_package_btn.Bind(wx.EVT_BUTTON, lambda _e: self.remove_package())
         self.postage.Bind(wx.EVT_TEXT, lambda _e: self._on_postage_text())
         self.restore_price_btn.Bind(wx.EVT_BUTTON, lambda _e: self.restore_price())
+        self.tracking.Bind(wx.EVT_TEXT, self._on_tracking_text)
+        self.courier_btn.Bind(wx.EVT_BUTTON, lambda _e: self.use_suggested_courier())
         self.address.Bind(wx.EVT_COMBOBOX, self._on_address_chosen)
         self.recipient.Bind(wx.EVT_TEXT, self._on_recipient_text)
         self.suggestions = SuggestionPopup(self.recipient, self._fetch_recipients, self._pick_recipient)
@@ -688,7 +696,33 @@ class ShipmentDialog(_FormDialog):
             else:
                 self.tracking.SetValue(keep_tracking)
         self.tracking.SetHint(self._tracking_hint())
+        self._suggest_courier()
         self.panel.Layout()
+
+    def _on_tracking_text(self, event) -> None:
+        event.Skip()
+        self._suggest_courier()
+
+    def _suggest_courier(self) -> None:
+        found = recognize_courier(self.couriers, self.tracking.GetValue())
+        self.suggested_courier = found if found != self._courier_id() else None
+        name = next((c[1] for c in self.couriers if c[0] == self.suggested_courier), "")
+        if name:
+            self.courier_btn.SetLabel(tr("Kurir: {0}?", name))
+        if self.courier_btn.IsShown() != bool(name):
+            self.courier_btn.Show(bool(name))
+        self.panel.Layout()
+
+    def use_suggested_courier(self) -> None:
+        """Bira predloženog kurira; broj se podeli na početak i ostatak, a cenovnik prelazi na novog kurira."""
+        if self.suggested_courier is None:
+            return
+        number = compact(self.tracking.GetValue()).upper()
+        self.courier.SetSelection([c[0] for c in self.couriers].index(self.suggested_courier))
+        self._on_courier()
+        self._update_prefixes(keep_tracking=number)
+        self.tracking.SetFocus()
+        self.tracking.SetInsertionPointEnd()
 
     def _tracking_hint(self) -> str:
         """Pomoć u praznom polju: koliko cifara i primer broja izabrane kurirske službe."""

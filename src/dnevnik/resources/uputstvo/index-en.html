@@ -168,7 +168,8 @@
     <li><strong>Status bar</strong> at the bottom: the number of shipments shown; the total postage paid by the sender
         and how much of it is not invoiced; the total COD and how much is not paid out; the <strong>total weight</strong>
         (the program adds up the package weights; if some shipments have no weight, it says how many do, e.g. “10 of 30
-        shipments”); the path of the database. The totals cover the shipments currently shown (after filtering).</li>
+        shipments”); <strong>what is late</strong> (only if something is, <a href="#kasni">chapter 9</a>); the path of the
+        database. The totals cover the shipments currently shown (after filtering).</li>
   </ul>
   <p>On a smaller screen the buttons and filters move to the next row, and the window opens over the whole screen.</p>
 </section>
@@ -293,7 +294,10 @@
         with a comma for decimals (e.g. <code>1.250,50</code> is one thousand two hundred and fifty dinars and 50
         paras).</li>
     <li><strong>Tracking number.</strong> For couriers with set prefixes (e.g. City Express) you choose the prefix on the
-        left and type the rest; the empty field shows how many digits are expected and a sample.</li>
+        left and type the rest; the empty field shows how many digits are expected and a sample. If you paste the whole
+        number of another courier, a button such as <em>Courier: City Express?</em> appears next to the field — click it to
+        choose that courier. Only couriers with set prefixes are recognized (City Express and Post Express); choose the others
+        yourself.</li>
     <li><strong>Note</strong> and <strong>status</strong> (picked up, delivery) — can be set right away.</li>
   </ul>
   <div class="savet"><strong>Fast entry:</strong> <kbd>Enter</kbd> moves to the next field, and in the last field it saves
@@ -349,11 +353,25 @@
         the ship date. You can always correct the date in the shipment window.</li>
     <li><em>Change status…</em> — pickup and/or delivery for one or more selected shipments (“— do not change —” leaves
         the existing value).</li>
+    <li><strong>Several shipments at once when the courier arrives:</strong> <a href="#predaja">Courier handover</a>
+        (below).</li>
     <li><em>History</em> (<span class="meni">Shipments → Shipment history</span>) — all status changes with the date, time
-        and source (manual, Excel import, courier status check, invoice, COD payout, shipment edit), financial changes, and
+        and source (manual, Excel import, courier status check, courier handover, invoice, COD payout, shipment
+        edit), financial changes, and
         the invoices and payouts the shipment is on. The description of a financial change stays in the language the
         program was using at the time.</li>
   </ul>
+  <h3 id="predaja">Courier handover</h3>
+  <p><span class="meni">Shipments → Courier handover…</span> shows the shipments waiting for the courier. Only companies and
+     couriers with waiting shipments are offered, with the number of shipments.</p>
+  <ol>
+    <li>Choose the company and the courier. All shipments are ticked; clear the ones the courier is not taking. Below the
+        list you see how many are selected, the total COD and the weight.</li>
+    <li><em>PDF list…</em> makes a list for printing: tracking number, recipient, address, number of packages, weight and COD,
+        with space for the signatures of the sender and the courier at the bottom.</li>
+    <li><em>Picked up</em> marks all ticked shipments at once (after you confirm); the ship date becomes today's date and the
+        history says “Courier handover”. If you have not made the list yet, the program offers it then.</li>
+  </ol>
 </section>
 
 <section id="pracenje">
@@ -407,8 +425,19 @@
         invoiced” shows both kinds at once, while “Not invoiced” shows only those that are not on any invoice; the same goes
         for “Not or partly paid out” under COD payout.</li>
     <li><strong>View</strong> — ready-made choices: All shipments, Waiting for pickup, In transit, Not delivered, Not
-        invoiced, COD not paid out. When you change the status filters yourself, the view becomes “Custom view”.</li>
+        invoiced, COD not paid out, Late delivery, COD payout late. When you change the status filters yourself, the view becomes “Custom view”.</li>
     <li><em>Clear filters</em> resets all filters except the selected company.</li>
+  </ul>
+  <h3 id="kasni">What is late</h3>
+  <ul>
+    <li><strong>Late delivery:</strong> the courier has picked up the shipment, and more than 5 days after the ship date it is
+        still not delivered (it is in transit or has a delivery problem). A returned shipment does not count.</li>
+    <li><strong>COD payout late:</strong> the shipment is delivered, and after more than 14 days the COD is not fully paid out.
+        The days are counted from the day you marked it as delivered; if that day is not recorded (e.g. the shipment was
+        imported from Excel as delivered), from the ship date.</li>
+    <li>You can change the number of days in <a href="#podesavanja">Settings</a> (<em>Deadlines</em>).</li>
+    <li>When something is late, the bar at the bottom says e.g. “Late — delivery: 5, COD: 2”, for the selected company and
+        regardless of the other filters.</li>
   </ul>
 </section>
 
@@ -644,6 +673,7 @@
         written the same way in both languages. The version history is in Serbian only. An Excel file made in one language can
         be imported in the other.</li>
     <li><strong>Appearance and view:</strong> appearance (see below), selection checkboxes, showing shipments in pages.</li>
+    <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>.</li>
     <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many backups are kept
         (the same as in the <a href="#kopije">Backups</a> window).</li>
     <li><strong>Updates:</strong> the check for a new version at startup; if you chose “Remind me in…”, you can see for which
@@ -653,7 +683,7 @@
      something, the program asks: <em>Save</em>, <em>Don't save</em> (everything stays as it was) or <em>Go back</em> (the
      window stays open). Without changes the window closes without asking.</p>
   <p><em>Restore default settings</em> fills the window with the original values (the original appearance, no checkboxes or
-     pages, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, update check on, no
+     pages, deadlines of 5 and 14 days, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, update check on, no
      reminder); this too is saved only with <em>Save</em>. The layout and widths of the table columns and the language are not
      changed here.</p>
   <p>The same settings are also available in the menus (Appearance, View, Help) and in the Backups window — whatever you change

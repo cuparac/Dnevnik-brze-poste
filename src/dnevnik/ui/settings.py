@@ -21,6 +21,8 @@ from dnevnik.services import updates
 from dnevnik.services.backup import DEFAULT_KEEP, AutoSettings, BackupError, auto_settings, default_auto_folder
 from dnevnik.services.backup import save_auto_settings
 from dnevnik.services.settings import get_setting, set_setting
+from dnevnik.services.shipments import (DEFAULT_COD_LATE_DAYS, DEFAULT_LATE_DAYS, MAX_LATE_DAYS, late_limits,
+                                        save_late_limits)
 from dnevnik.ui import appearance, dialogs
 from dnevnik.ui.backup import FolderField
 
@@ -39,6 +41,8 @@ class Values:
     update_check: bool
     clear_reminder: bool = False
     language: str = SERBIAN
+    late_days: int = DEFAULT_LATE_DAYS
+    cod_late_days: int = DEFAULT_COD_LATE_DAYS
 
 
 def default_values(db_path: Path) -> Values:
@@ -78,6 +82,19 @@ class SettingsDialog(wx.Dialog):
         general.Add(look_row, 0, wx.ALL, 8)
         general.Add(self.checkboxes, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         general.Add(self.paged, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        # Rokovi (pregledi „Kasne sa isporukom“ i „Otkup kasni“)
+        limits = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Rokovi"))
+        lb = limits.GetStaticBox()
+        self.late_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_LATE_DAYS)
+        self.cod_late_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_COD_LATE_DAYS)
+        limit_grid = wx.FlexGridSizer(cols=3, vgap=6, hgap=8)
+        for label, field, unit in (
+                (tr("Pošiljka kasni ako nije isporučena posle:"), self.late_days, tr("dana od slanja")),
+                (tr("Otkup kasni ako nije isplaćen posle:"), self.cod_late_days, tr("dana od isporuke"))):
+            for ctrl in (wx.StaticText(lb, label=label), field, wx.StaticText(lb, label=unit)):
+                limit_grid.Add(ctrl, 0, wx.ALIGN_CENTER_VERTICAL)
+        limits.Add(limit_grid, 0, wx.ALL, 8)
 
         # Rezervne kopije
         backup = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Automatska rezervna kopija"))
@@ -130,7 +147,7 @@ class SettingsDialog(wx.Dialog):
         buttons.Add(cancel, 0)
 
         sizer = wx.BoxSizer(wx.VERTICAL)
-        for box in (general, backup, upd):
+        for box in (general, limits, backup, upd):
             sizer.Add(box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
         sizer.Add(buttons, 0, wx.EXPAND | wx.ALL, 12)
         self.SetSizer(sizer)
@@ -147,8 +164,10 @@ class SettingsDialog(wx.Dialog):
             cfg = auto_settings(s, self.db.path)
             update_check = updates.auto_check_enabled(s)
             language = get_setting(s, LANGUAGE_SETTING)
+            late_days, cod_late_days = late_limits(s)
         return Values(look, self.frame.checkboxes_shown(), self.frame.paged, cfg.enabled, str(cfg.folder),
-                      cfg.keep, update_check, language=language if language in LANGUAGE_CODES else SERBIAN)
+                      cfg.keep, update_check, language=language if language in LANGUAGE_CODES else SERBIAN,
+                      late_days=late_days, cod_late_days=cod_late_days)
 
     def show(self, v: Values) -> None:
         self.language.SetSelection(LANGUAGE_CODES.index(v.language))
@@ -159,6 +178,8 @@ class SettingsDialog(wx.Dialog):
         self.backup_folder.SetPath(v.backup_folder)
         self.backup_keep.SetValue(v.backup_keep)
         self.update_check.SetValue(v.update_check)
+        self.late_days.SetValue(v.late_days)
+        self.cod_late_days.SetValue(v.cod_late_days)
         self.clear_pending = v.clear_reminder
         self._show_reminder()
 
@@ -166,7 +187,8 @@ class SettingsDialog(wx.Dialog):
         return Values(appearance.VALUES[self.look.GetSelection()], self.checkboxes.GetValue(), self.paged.GetValue(),
                       self.backup_enabled.GetValue(), self.backup_folder.GetPath().strip(),
                       self.backup_keep.GetValue(), self.update_check.GetValue(), self.clear_pending,
-                      LANGUAGE_CODES[self.language.GetSelection()])
+                      LANGUAGE_CODES[self.language.GetSelection()], self.late_days.GetValue(),
+                      self.cod_late_days.GetValue())
 
     def is_dirty(self) -> bool:
         current = self.values()
@@ -207,6 +229,7 @@ class SettingsDialog(wx.Dialog):
         try:
             with self.db.session() as s:
                 save_auto_settings(s, AutoSettings(v.backup_enabled, Path(v.backup_folder), v.backup_keep))
+                save_late_limits(s, v.late_days, v.cod_late_days)
                 if v.clear_reminder:
                     updates.clear_reminder(s)
                 if v.language != self.saved.language:
@@ -219,6 +242,8 @@ class SettingsDialog(wx.Dialog):
         if v.paged != self.frame.paged:
             self.frame.set_paged(v.paged)
         self.frame.set_auto_update(v.update_check)
+        if (v.late_days, v.cod_late_days) != (self.saved.late_days, self.saved.cod_late_days):
+            self.frame.refresh()
         # Glavni prozor posle zatvaranja ovog ponudi ponovno pokretanje (jezik; na Windows-u i izgled).
         self.language_changed = v.language != self.saved.language and v.language != i18n.language()
         look = self.frame.set_appearance(v.appearance, ask=False)

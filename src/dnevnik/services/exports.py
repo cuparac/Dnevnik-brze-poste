@@ -438,6 +438,82 @@ def export_document_pdf(detail: DocumentDetail, path: Path) -> Path:
     return path
 
 
+def export_handover_pdf(detail, path: Path) -> Path:
+    """Spisak predatih pošiljaka (A4 uspravno) sa mestom za potpis kurira; `detail` je `handover.HandoverDetail`."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    regular, bold = register_fonts()
+    path = Path(path)
+    generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
+
+    def on_page(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(regular, 8)
+        width, _height = doc.pagesize
+        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", detail.title, generated))
+        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
+                            topMargin=15 * mm, bottomMargin=15 * mm, title=detail.title)
+    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=19)
+    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
+    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
+    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8, leading=10)
+    head_style = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
+    head_right = ParagraphStyle("hr", parent=head_style, alignment=2)
+
+    head = [[Paragraph(_escape(a), meta_bold), Paragraph(_escape(b), meta_style)] for a, b in (
+        (tr("Firma:"), detail.company_name), *(("", line) for line in detail.company_details),
+        (tr("Kurirska služba:"), detail.courier_name), (tr("Datum predaje:"), format_date(detail.day)))]
+    head_table = Table(head, colWidths=[38 * mm, 142 * mm], hAlign="LEFT")
+    head_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1)]))
+    labels = [(tr("Rb."), False), (tr("Broj pošiljke"), False), (tr("Primalac"), False), (tr("Adresa"), False),
+              (tr("Paketa"), True), (tr("Težina (kg)"), True), (tr("Otkup"), True)]
+    data = [[Paragraph(_escape(label), head_right if right else head_style) for label, right in labels]]
+    for i, line in enumerate(detail.lines, start=1):
+        address = ", ".join(x for x in (line.address, line.city) if x)
+        data.append([str(i), Paragraph(_escape(line.tracking_number), cell_style),
+                     Paragraph(_escape(line.recipient_name), cell_style), Paragraph(_escape(address), cell_style),
+                     str(line.packages or ""), _weight_text(line.weight_g),
+                     format_amount(line.cod_amount) if line.cod_amount else ""])
+    table = LongTable(data, colWidths=[w * mm for w in (10, 34, 41, 40, 19, 16, 20)], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), regular),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#B0B7C3")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F2F4F7")]),
+        ("ALIGN", (4, 0), (6, -1), "RIGHT"),
+        ("ALIGN", (0, 1), (0, -1), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("VALIGN", (0, 0), (-1, 0), "BOTTOM"),
+    ]))
+    count = len(detail.lines)
+    totals = [tr("Broj pošiljaka: {0}", count), tr("Ukupan otkup: {0} RSD", format_amount(detail.cod_total))]
+    if detail.weight_g:
+        weight = tr("Ukupna težina: {0} kg", _weight_text(detail.weight_g))
+        if detail.weight_count < count:
+            weight += " (" + tr("težina je upisana za {0} od {1} pošiljaka", detail.weight_count, count) + ")"
+        totals.append(weight)
+    line = "_" * 34
+    signatures = Table([[tr("Predao (potpis):"), tr("Preuzeo kurir (ime i potpis):")], [line, line]],
+                       colWidths=[90 * mm, 90 * mm], rowHeights=[6 * mm, 14 * mm], hAlign="LEFT")
+    signatures.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), regular), ("FONTSIZE", (0, 0), (-1, -1), 9.5),
+                                    ("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 1), (-1, 1), "BOTTOM")]))
+    story = [
+        Paragraph(_escape(detail.title), title_style), Spacer(1, 4 * mm), head_table, Spacer(1, 6 * mm), table,
+        Spacer(1, 5 * mm),
+        KeepTogether([*(Paragraph(_escape(t), meta_bold) for t in totals), Spacer(1, 10 * mm), signatures]),
+    ]
+    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    return path
+
+
 def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 

@@ -161,7 +161,8 @@
     <li><strong>Statusna traka</strong> na dnu: broj prikazanih pošiljaka; zbir poštarine koju plaća pošiljalac i
         koliko od nje nije fakturisano; zbir otkupa i koliko nije isplaćeno; <strong>ukupna težina</strong> (program
         sabira upisane težine paketa; ako neke pošiljke nemaju težinu, piše za koliko je upisana, npr.
-        „10 od 30 pošiljaka“); putanja baze. Zbirovi važe za
+        „10 od 30 pošiljaka“); <strong>šta kasni</strong> (samo ako nešto kasni, <a href="#kasni">poglavlje 9</a>);
+        putanja baze. Zbirovi važe za
         pošiljke koje su trenutno prikazane (posle filtera).</li>
   </ul>
   <p>Na manjem ekranu dugmad i filteri prelaze u sledeći red, a prozor se otvara preko celog ekrana.</p>
@@ -279,7 +280,9 @@
     <li><strong>Otkup</strong> — iznos koji kurir naplaćuje od primaoca (prazno ili 0 = bez otkupa). Iznosi se
         kucaju sa zarezom za decimale (npr. <code>1.250,50</code>).</li>
     <li><strong>Broj pošiljke.</strong> Za kurire sa zadatim početkom (npr. City Express) početak se bira levo, a
-        kuca se ostatak; u praznom polju piše koliko cifara se očekuje i primer.</li>
+        kuca se ostatak; u praznom polju piše koliko cifara se očekuje i primer. Ako nalepite ceo broj drugog
+        kurira, pored polja se pojavi dugme npr. <em>Kurir: City Express?</em> — klik bira tog kurira. Prepoznaju se
+        samo kuriri sa zadatim početkom broja (City Express i Post Express); ostale birate sami.</li>
     <li><strong>Napomena</strong> i <strong>status</strong> (kurir preuzeo, isporuka) — mogu se odmah postaviti.</li>
   </ul>
   <div class="savet"><strong>Brz unos:</strong> <kbd>Enter</kbd> prelazi na sledeće polje, a na poslednjem polju čuva
@@ -333,10 +336,22 @@
         slanja. Datum se uvek može ispraviti u prozoru pošiljke.</li>
     <li><em>Promeni status…</em> — preuzimanje i/ili isporuka za jednu ili više označenih pošiljaka
         („— ne menjaj —“ ostavlja postojeću vrednost).</li>
+    <li><strong>Više pošiljaka odjednom pri dolasku kurira:</strong> <a href="#predaja">Predaja kuriru</a> (ispod).</li>
     <li><em>Istorija</em> (<span class="meni">Pošiljke → Istorija pošiljke</span>) — sve promene statusa sa datumom i
-        vremenom i izvorom (ručno, uvoz iz Excel-a, provera statusa kod kurira, faktura, isplata otkupa, izmena pošiljke), finansijske izmene i fakture/isplate na kojima je
+        vremenom i izvorom (ručno, uvoz iz Excel-a, provera statusa kod kurira, predaja kuriru, faktura, isplata otkupa, izmena pošiljke), finansijske izmene i fakture/isplate na kojima je
         pošiljka.</li>
   </ul>
+  <h3 id="predaja">Predaja kuriru</h3>
+  <p><span class="meni">Pošiljke → Predaja kuriru…</span> prikazuje pošiljke koje čekaju kurira. Nude se samo firme i
+     kuriri za koje nešto čeka, sa brojem pošiljaka.</p>
+  <ol>
+    <li>Izaberite firmu i kurira. Sve pošiljke su štiklirane; skinite kvačicu sa onih koje kurir ne nosi.
+        Ispod spiska piše koliko je označeno, ukupan otkup i težina.</li>
+    <li><em>PDF spisak…</em> pravi spisak za štampu: broj pošiljke, primalac, adresa, broj paketa, težina i otkup, a na
+        dnu je mesto za potpis pošiljaoca i kurira.</li>
+    <li><em>Kurir preuzeo</em> označava sve štiklirane pošiljke odjednom (posle potvrde); datum slanja postaje
+        današnji, a u istoriji piše „Predaja kuriru“. Ako spisak još niste napravili, program ga tada ponudi.</li>
+  </ol>
 </section>
 
 <section id="pracenje">
@@ -390,9 +405,20 @@
         Fakturisanja „Nije ili delimično fakturisano“ prikazuje obe vrste odjednom, a „Nije fakturisano“ samo one
         koje uopšte nisu na fakturi; isto važi za „Nije ili delimično isplaćen“ kod isplate otkupa.</li>
     <li><strong>Pregled</strong> — gotovi izbori: Sve pošiljke, Čekaju preuzimanje, U transportu, Nisu isporučene,
-        Nisu fakturisane, Otkupi nisu isplaćeni. Kada sami promenite filtere statusa, pregled postaje
+        Nisu fakturisane, Otkupi nisu isplaćeni, Kasne sa isporukom, Otkup kasni. Kada sami promenite filtere statusa, pregled postaje
         „Prilagođen pregled“.</li>
     <li><em>Poništi filtere</em> vraća sve filtere osim izabrane firme.</li>
+  </ul>
+  <h3 id="kasni">Šta kasni</h3>
+  <ul>
+    <li><strong>Kasne sa isporukom:</strong> kurir je preuzeo pošiljku, a ona ni posle 5 dana od slanja nije isporučena
+        (u transportu je ili ima problem sa isporukom). Vraćena pošiljka se ne računa.</li>
+    <li><strong>Otkup kasni:</strong> pošiljka je isporučena, a otkup ni posle 14 dana nije isplaćen u celosti. Dani se
+        broje od dana kada ste upisali da je isporučena; ako taj dan nije zapisan (npr. pošiljka je uvezena iz
+        Excel-a kao isporučena), od datuma slanja.</li>
+    <li>Broj dana se menja u <a href="#podesavanja">Podešavanjima</a> (<em>Rokovi</em>).</li>
+    <li>Kada nešto kasni, u donjoj traci piše npr. „Kasni — isporuka: 5, otkup: 2“, za izabranu firmu i bez obzira na
+        ostale filtere.</li>
   </ul>
 </section>
 
@@ -629,6 +655,7 @@
         Spisak izmena je samo na srpskom. Excel fajl napravljen na jednom jeziku može da se uveze i na
         drugom.</li>
     <li><strong>Izgled i prikaz:</strong> izgled (vidi ispod), kućice za označavanje redova, prikaz po stranama.</li>
+    <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>.</li>
     <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko kopija se čuva
         (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>).</li>
     <li><strong>Ažuriranja:</strong> provera nove verzije pri pokretanju; ako ste izabrali „Podseti me za…“, vidi
@@ -639,7 +666,7 @@
      ste izmenili, program pita: <em>Sačuvaj</em>, <em>Ne čuvaj</em> (sve ostaje kako je bilo) ili <em>Vrati
      se</em> (prozor ostaje otvoren). Bez izmena se prozor zatvara bez pitanja.</p>
   <p><em>Vrati podrazumevana podešavanja</em> popuni prozor početnim vrednostima (izgled kao na početku, bez
-     kućica i strana, automatska kopija uključena — 7 kopija u folderu <code>rezervne-kopije</code> pored baze,
+     kućica i strana, rokovi 5 i 14 dana, automatska kopija uključena — 7 kopija u folderu <code>rezervne-kopije</code> pored baze,
      provera ažuriranja uključena, bez podsećanja); i to se čuva tek na <em>Sačuvaj</em>. Raspored i širine
      kolona tabele i jezik se ovde ne menjaju.</p>
   <p>Ista podešavanja su dostupna i u menijima (Izgled, Prikaz, Pomoć) i u prozoru Rezervne kopije — šta god

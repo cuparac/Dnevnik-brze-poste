@@ -34,6 +34,25 @@ def _or_list(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + tr(" ili ") + items[-1]
 
 
+def _shape(number: str) -> str:
+    return "".join("9" if ch.isdigit() else "A" for ch in number)
+
+
+def recognize_courier(couriers: list[tuple], text: str | None) -> int | None:
+    """Id kurira čijem pravilu odgovara ceo broj (1.2.2), ili None ako se ne zna pouzdano.
+
+    Prepoznaje se samo kurir sa zadatim početkom broja (City Express 688…, Post Express PE…), i to kada broj ima
+    i dužinu i raspored cifara kao njegov oblik ili primer. `couriers`: (id, naziv, početci, oblik, primer).
+    """
+    number = compact(text).upper()
+    found = []
+    for courier_id, _name, prefixes, number_format, example in couriers:
+        pattern = "9" * format_digit_count(number_format) or _shape(compact(example))
+        if prefixes and pattern and number.startswith(tuple(p.upper() for p in prefixes)) and _shape(number) == pattern:
+            found.append(courier_id)
+    return found[0] if len(found) == 1 else None
+
+
 def normalize_tracking(courier: Courier | None, text: str | None) -> tuple[str | None, list[str]]:
     """Vraća (broj za čuvanje, greške). Prazan broj je dozvoljen (vraća None)."""
     raw = "".join((text or "").split()).upper()  # slova u broju se čuvaju kao velika (pe → PE)

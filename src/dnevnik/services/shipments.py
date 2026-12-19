@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Date, Integer, Select, extract, func, or_, select, type_coerce
+from sqlalchemy import Date, Integer, Select, and_, extract, func, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import (
@@ -31,6 +31,7 @@ from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
 from dnevnik.services import finance, pricing
+from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.recipients import _sql_digits, phone_digits, resolve_recipient
 from dnevnik.services.tracking import compact, normalize_tracking
 
@@ -67,6 +68,14 @@ SENT_OR_CREATED = type_coerce(func.coalesce(Shipment.sent_date, func.date(Shipme
 NOT_DELIVERED = "neisporucene"
 NOT_INVOICED_ANY = "nefakturisane"  # nije fakturisano ili delimično
 NOT_PAID_ANY = "neisplaceni"  # otkup nije isplaćen ili je delimično
+LATE = "kasne"  # kurir je preuzeo, a nije isporučeno više od `late_days` dana
+COD_LATE = "otkup_kasni"  # isporučeno pre više od `cod_late_days` dana, a otkup nije (ceo) isplaćen
+
+# Rokovi posle kojih pošiljka / otkup „kasni“ (Podešavanja → Rokovi; 1.2.2, zahtev vlasnika).
+LATE_DAYS_SETTING, COD_LATE_DAYS_SETTING = "rok.isporuka_dana", "rok.otkup_dana"
+DEFAULT_LATE_DAYS, DEFAULT_COD_LATE_DAYS = 5, 14
+MAX_LATE_DAYS = 365
+SOURCE_HANDOVER = "predaja"  # izvor u istoriji: prozor „Predaja kuriru“
 
 
 @dataclass
@@ -80,12 +89,14 @@ class ShipmentFilter:
     date_to: date | None = None
     courier_id: int | None = None
     picked_up: bool | None = None
-    delivery: str | None = None  # vrednost DeliveryStatus ili NOT_DELIVERED
+    delivery: str | None = None  # vrednost DeliveryStatus, NOT_DELIVERED ili LATE
     postage_payer: str | None = None
     with_cod: bool | None = None
     recipient_id: int | None = None
     invoice: str | None = None  # vrednost InvoiceStatus ili NOT_INVOICED_ANY
-    cod_paid: str | None = None  # vrednost CodStatus ili NOT_PAID_ANY
+    cod_paid: str | None = None  # vrednost CodStatus, NOT_PAID_ANY ili COD_LATE
+    late_days: int = DEFAULT_LATE_DAYS
+    cod_late_days: int = DEFAULT_COD_LATE_DAYS
 
 
 # Unapred definisani pregledi.
@@ -96,6 +107,8 @@ PRESET_VIEWS: list[tuple[str, dict]] = [
     (tr("Nisu isporučene"), {"delivery": NOT_DELIVERED}),
     (tr("Nisu fakturisane"), {"invoice": NOT_INVOICED_ANY}),
     (tr("Otkupi nisu isplaćeni"), {"cod_paid": NOT_PAID_ANY}),
+    (tr("Kasne sa isporukom"), {"delivery": LATE}),
+    (tr("Otkup kasni"), {"cod_paid": COD_LATE}),
 ]
 
 
@@ -474,6 +487,7 @@ SOURCE_LABELS = {
     "rucno": tr("Ručno"),
     "uvoz": tr("Uvoz iz Excel-a"),
     "provera": tr("Provera statusa kod kurira"),
+    SOURCE_HANDOVER: tr("Predaja kuriru"),
     finance.SOURCE_INVOICE: tr("Faktura"),
     finance.SOURCE_PAYOUT: tr("Isplata otkupa"),
     finance.SOURCE_SHIPMENT: tr("Izmena pošiljke"),
@@ -510,6 +524,53 @@ def status_history(session: Session, shipment_id: int) -> list[HistoryEntry]:
     ]
 
 
+def late_limits(session: Session) -> tuple[int, int]:
+    """(dana za isporuku, dana za isplatu otkupa) iz podešavanja; neispravan zapis = podrazumevano."""
+    def days(key: str, default: int) -> int:
+        value = get_setting(session, key, "") or ""
+        return int(value) if value.isdigit() and 1 <= int(value) <= MAX_LATE_DAYS else default
+
+    return days(LATE_DAYS_SETTING, DEFAULT_LATE_DAYS), days(COD_LATE_DAYS_SETTING, DEFAULT_COD_LATE_DAYS)
+
+
+def save_late_limits(session: Session, late_days: int, cod_late_days: int) -> None:
+    set_setting(session, LATE_DAYS_SETTING, str(late_days))
+    set_setting(session, COD_LATE_DAYS_SETTING, str(cod_late_days))
+
+
+def _late(days: int):
+    """Kurir je preuzeo pre više od `days` dana, a pošiljka je još u transportu ili ima problem (vraćena ne kasni)."""
+    return and_(Shipment.picked_up.is_(True), Shipment.sent_date < date.today() - timedelta(days=days),
+                Shipment.delivery_status.in_([DeliveryStatus.IN_TRANSIT.value, DeliveryStatus.PROBLEM.value]))
+
+
+def _cod_late(days: int):
+    """Isporučeno pre više od `days` dana, a otkup nije isplaćen u celosti. Dan isporuke je dan kada je status
+    „Isporučena“ upisan (istorija); ako ga nema (npr. uvoz iz Excel-a) — datum slanja, odnosno unosa."""
+    delivered = (
+        select(func.date(func.max(StatusChange.changed_at)))
+        .where(StatusChange.shipment_id == Shipment.id, StatusChange.kind == StatusKind.DELIVERY.value,
+               StatusChange.new_value == DeliveryStatus.DELIVERED.value)
+        .correlate(Shipment).scalar_subquery()
+    )
+    day = type_coerce(func.coalesce(delivered, SENT_OR_CREATED), Date)
+    return and_(Shipment.delivery_status == DeliveryStatus.DELIVERED.value,
+                Shipment.cod_status.in_([CodStatus.NOT_PAID.value, CodStatus.PARTIAL.value]),
+                day < date.today() - timedelta(days=days))
+
+
+def late_counts(session: Session, company_id: int | None) -> tuple[int, int]:
+    """Koliko pošiljaka firme (None = svih) kasni sa isporukom i koliko otkupa kasni."""
+    late_days, cod_days = late_limits(session)
+    counts = []
+    for condition in (_late(late_days), _cod_late(cod_days)):
+        stmt = select(func.count(Shipment.id)).where(Shipment.is_deleted.is_(False), condition)
+        if company_id is not None:
+            stmt = stmt.where(Shipment.company_id == company_id)
+        counts.append(session.scalar(stmt) or 0)
+    return counts[0], counts[1]
+
+
 def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
     stmt = stmt.where(Shipment.is_deleted.is_(False))
     if flt.company_id is not None:
@@ -526,6 +587,8 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
         stmt = stmt.where(Shipment.picked_up.is_(flt.picked_up))
     if flt.delivery == NOT_DELIVERED:
         stmt = stmt.where(Shipment.delivery_status != DeliveryStatus.DELIVERED.value)
+    elif flt.delivery == LATE:
+        stmt = stmt.where(_late(flt.late_days))
     elif flt.delivery is not None:
         stmt = stmt.where(Shipment.delivery_status == flt.delivery)
     if flt.postage_payer is not None:
@@ -543,6 +606,8 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
         stmt = stmt.where(Shipment.invoice_status == flt.invoice)
     if flt.cod_paid == NOT_PAID_ANY:
         stmt = stmt.where(Shipment.cod_status.in_([CodStatus.NOT_PAID.value, CodStatus.PARTIAL.value]))
+    elif flt.cod_paid == COD_LATE:
+        stmt = stmt.where(_cod_late(flt.cod_late_days))
     elif flt.cod_paid is not None:
         stmt = stmt.where(Shipment.cod_status == flt.cod_paid)
     text = (flt.search or "").strip()
