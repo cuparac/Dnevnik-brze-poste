@@ -106,6 +106,7 @@ FIELD_LABELS = {
     "postage": tr("Poštarina"),
     "cod_amount": tr("Otkup"),
     "postage_payer": tr("Plaća poštarinu"),
+    "return_cost": tr("Trošak povrata"),
     "invoice": tr("Faktura"),
     "payout": tr("Isplata otkupa"),
 }

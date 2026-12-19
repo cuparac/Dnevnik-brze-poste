@@ -10,7 +10,7 @@ from dnevnik.dates import DateError
 from dnevnik.db.models import Company, Courier, DeliveryStatus, PickupStatus, PostagePayer, Recipient, RecipientKind
 from dnevnik.db.session import Database
 from dnevnik.i18n import tr
-from dnevnik.money import format_amount
+from dnevnik.money import MoneyError, format_amount, parse_amount
 from dnevnik.services import ValidationError, pricing
 from dnevnik.services.companies import (
     CompanyInput,
@@ -377,6 +377,11 @@ class ShipmentDialog(_FormDialog):
         status_row.Add(self.delivery, 1)
         self.add_field("Status", self.picked_up, status_row)
         self._fields.append(self.delivery)
+        # Trošak povrata se vidi samo za „Vraćena“ (1.2.3, zahtev vlasnika).
+        self.return_cost = self.add_field(tr("Trošak povrata (RSD)"), wx.TextCtrl(p))
+        self._saved_return_cost = ""
+        self.return_cost.SetHint(tr("koliko vas je povrat koštao (može i kasnije)"))
+        self.delivery.Bind(wx.EVT_CHOICE, lambda _e: self._update_return_cost())
 
         self.payer.Bind(wx.EVT_RADIOBOX, self._on_payer)
         self.kind.Bind(wx.EVT_RADIOBOX, lambda _e: self._update_pib())
@@ -409,6 +414,7 @@ class ShipmentDialog(_FormDialog):
         self.finish_layout(tr("Sačuvaj izmene") if shipment_id is not None else tr("Sačuvaj pošiljku"), width=580)
         self.show_field(self.packages_box, self.package_type() == pricing.PACKAGE)
         self._update_pib()
+        self._update_return_cost()
         if initial is not None and shipment_id is None:
             self.recipient.SetFocus()
 
@@ -622,6 +628,10 @@ class ShipmentDialog(_FormDialog):
         """Polje PIB se vidi samo kada je izabrano „Pravno lice“."""
         self.show_field(self.pib, self.kind.GetSelection() == 1)
 
+    def _update_return_cost(self) -> None:
+        returned = list(DeliveryStatus)[self.delivery.GetSelection()] == DeliveryStatus.RETURNED
+        self.show_field(self.return_cost, returned)
+
     def _on_picked_up(self, _event=None) -> None:
         """„Kurir preuzeo“ upisuje današnji datum slanja (može se izmeniti); poništavanje ga briše."""
         self.sent.set_date(date.today() if self.picked_up.GetValue() else None)
@@ -656,6 +666,8 @@ class ShipmentDialog(_FormDialog):
         self.note.SetValue(d.note)
         self.picked_up.SetValue(d.picked_up)
         self.delivery.SetSelection(list(DeliveryStatus).index(d.delivery_status))
+        self.return_cost.SetValue(d.return_cost)
+        self._saved_return_cost = d.return_cost
         if self.recipient_id:
             self._load_addresses(self.recipient_id)
         self.address.SetValue(d.address)
@@ -835,6 +847,8 @@ class ShipmentDialog(_FormDialog):
             package_type=self.package_type(),
             weights=([pricing.format_weight(g) for g in self.packages_g] + [self.weight.GetValue()]
                      if self.package_type() == pricing.PACKAGE else []),
+            # Skriveno polje (status nije „Vraćena“) ne menja ranije upisan trošak.
+            return_cost=self.return_cost.GetValue() if self.return_cost.IsShown() else self._saved_return_cost,
         )
 
     def save(self) -> bool:
@@ -1037,6 +1051,15 @@ class StatusDialog(wx.Dialog):
                                   majorDimension=1, style=wx.RA_SPECIFY_COLS)
         self.delivery = wx.RadioBox(self, label=tr("Isporuka"), choices=[KEEP] + [s.label for s in DeliveryStatus],
                                     majorDimension=1, style=wx.RA_SPECIFY_COLS)
+        # Trošak povrata može odmah uz status „Vraćena“ (1.2.3, zahtev vlasnika); prazno = ne menja se.
+        self.return_cost = wx.TextCtrl(self, size=self.FromDIP(wx.Size(110, -1)))
+        self.return_cost.Enable(False)
+        self.delivery.Bind(wx.EVT_RADIOBOX, lambda _e: self._update_return_cost())
+        cost_row = wx.BoxSizer(wx.HORIZONTAL)
+        cost_row.Add(wx.StaticText(self, label=tr("Trošak povrata (RSD)") if count == 1
+                                   else tr("Trošak povrata po pošiljci (RSD)")), 0,
+                     wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        cost_row.Add(self.return_cost, 0)
         buttons = wx.StdDialogButtonSizer()
         ok = wx.Button(self, wx.ID_OK, tr("Primeni"))
         ok.SetDefault()
@@ -1050,9 +1073,17 @@ class StatusDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(info, 0, wx.ALL, 12)
         sizer.Add(row, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+        sizer.Add(cost_row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
         sizer.Add(buttons, 0, wx.EXPAND | wx.ALL, 12)
         self.SetSizerAndFit(sizer)
         self.CentreOnParent()
+
+    def _update_return_cost(self) -> None:
+        self.return_cost.Enable(self.chosen_delivery() == DeliveryStatus.RETURNED)
+
+    def chosen_return_cost(self) -> str:
+        """Trošak povrata (tekst); prazno ako nije izabrano „Vraćena“ ili nije upisan."""
+        return self.return_cost.GetValue().strip() if self.chosen_delivery() == DeliveryStatus.RETURNED else ""
 
     def chosen_pickup(self) -> bool | None:
         idx = self.pickup.GetSelection()
@@ -1065,6 +1096,13 @@ class StatusDialog(wx.Dialog):
     def _on_ok(self, _event) -> None:
         if self.chosen_pickup() is None and self.chosen_delivery() is None:
             show_errors(self, [tr("Izaberite bar jedan novi status.")])
+            return
+        try:
+            valid = not self.chosen_return_cost() or parse_amount(self.chosen_return_cost()) >= 0
+        except MoneyError:
+            valid = False
+        if not valid:
+            show_errors(self, [tr("{0}: neispravan iznos.", tr("Trošak povrata"))])
             return
         if self.count > 1 and not confirm(self, tr("Promeniti status za {0} pošiljaka?", self.count)):
             return

@@ -70,7 +70,7 @@ def migrations_dir() -> Path:
 
 # Poslednja migracija (test proverava da je ista kao u Alembic-u). Kad je baza već na njoj, Alembic se pri
 # pokretanju ni ne učitava (FAZA 5: brže pokretanje). Uz svaku novu migraciju ovde se upisuje njena oznaka.
-HEAD_REVISION = "0011"
+HEAD_REVISION = "0012"
 
 
 def current_revision(engine: Engine) -> str | None:

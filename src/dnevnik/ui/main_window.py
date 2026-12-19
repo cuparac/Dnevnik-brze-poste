@@ -18,7 +18,7 @@ from dnevnik import i18n
 from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError
-from dnevnik.services.backup import BackupError, auto_backup
+from dnevnik.services.backup import BackupError, SecondBackupError, auto_backup
 from dnevnik.services.companies import list_companies
 from dnevnik.services.couriers import list_couriers
 from dnevnik.services.exports import (
@@ -47,6 +47,7 @@ from dnevnik.services.shipments import (
     list_rows,
     set_delivery_status,
     set_picked_up,
+    set_return_cost,
     totals,
     years_with_data,
 )
@@ -413,6 +414,7 @@ class MainFrame(wx.Frame):
         self._menu(m_fin, tr("Isplate otkupa…"), lambda e: self.show_documents(False))
         m_rep = wx.Menu()
         self._menu(m_rep, tr("Statistika…"), self.on_statistics)
+        self._menu(m_rep, tr("Mesečni izveštaj…"), lambda e: self.on_monthly_report())
         m_rep.AppendSeparator()
         self._menu(m_rep, tr("PDF izveštaj…"), lambda e: self._export("pdf"))
         self._menu(m_rep, tr("Excel izvoz…"), lambda e: self._export("xlsx"))
@@ -766,6 +768,12 @@ class MainFrame(wx.Frame):
         if chosen is not None:
             self.show_filter(chosen)
 
+    def on_monthly_report(self) -> None:
+        from dnevnik.ui.monthly import MonthlyReportDialog
+
+        with MonthlyReportDialog(self, self.db, self.current_company_id()) as dlg:
+            dlg.ShowModal()
+
     def reset_filters(self) -> None:
         """Poništava sve filtere osim aktivne firme."""
         for c in (self.courier_choice, self.pickup_choice, self.delivery_choice, self.payer_choice,
@@ -1019,14 +1027,18 @@ class MainFrame(wx.Frame):
             if dlg.ShowModal() != wx.ID_OK:
                 return
             pickup, delivery = dlg.chosen_pickup(), dlg.chosen_delivery()
-        self.change_status(ids, pickup, delivery)
+            return_cost = dlg.chosen_return_cost()
+        self.change_status(ids, pickup, delivery, return_cost)
 
-    def change_status(self, ids: list[int], pickup: bool | None, delivery: DeliveryStatus | None) -> None:
+    def change_status(self, ids: list[int], pickup: bool | None, delivery: DeliveryStatus | None,
+                      return_cost: str = "") -> None:
         with self.db.session() as s:
             if pickup is not None:
                 set_picked_up(s, ids, pickup)
             if delivery is not None:
                 set_delivery_status(s, ids, delivery)
+            if return_cost:
+                set_return_cost(s, ids, return_cost)
         self.refresh(ids)
 
     def set_pickup_selected(self, picked_up: bool) -> None:
@@ -1504,6 +1516,9 @@ class MainFrame(wx.Frame):
         try:
             with wx.BusyInfo(tr("Pravim automatsku rezervnu kopiju...")):
                 auto_backup(self.db)
+        except SecondBackupError as err:
+            return confirm(self, tr("Glavna rezervna kopija je napravljena.\n\n{0}\n\nZatvoriti program bez druge "
+                                    "kopije?", err), tr("Rezervna kopija"))
         except BackupError as err:
             return confirm(self, tr("Automatska rezervna kopija nije napravljena:\n{0}\n\nZatvoriti program bez "
                                     "kopije?", err), tr("Rezervna kopija"))

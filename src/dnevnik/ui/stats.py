@@ -13,14 +13,16 @@ from dnevnik.services.shipments import ShipmentFilter, years_with_data
 from dnevnik.services.stats import GROUPINGS, Figures, apply, breakdown, summary, tiles
 from dnevnik.ui.widgets import fit_to_screen
 
-COLUMNS = [("", 210), (tr("Pošiljaka"), 75), (tr("Isporučeno"), 80), (tr("Neisporučeno"), 90), (tr("Čeka preuzimanje"), 110),
-           (tr("Poštarina"), 105), (tr("Nefakturisano"), 105), (tr("Otkup"), 110), (tr("Neisplaćeno"), 110)]
+COLUMNS = [("", 190), (tr("Pošiljaka"), 75), (tr("Isporučeno"), 80), (tr("Neisporučeno"), 90), (tr("Vraćeno"), 70), (tr("Čeka preuzimanje"), 110),
+           (tr("Poštarina"), 105), (tr("Nefakturisano"), 105), (tr("Otkup"), 110), (tr("Neisplaćeno"), 110),
+           (tr("Trošak povrata"), 105)]
 
 
 def _values(fig: Figures) -> list[str]:
-    return [str(fig.count), str(fig.delivered), str(fig.not_delivered), str(fig.waiting_pickup),
+    return [str(fig.count), str(fig.delivered), str(fig.not_delivered), str(fig.returned), str(fig.waiting_pickup),
             format_amount(fig.postage_sender), format_amount(fig.postage_not_invoiced),
-            format_amount(fig.cod_total), format_amount(fig.cod_unpaid)]
+            format_amount(fig.cod_total), format_amount(fig.cod_unpaid),
+            format_amount(fig.return_cost)]
 
 
 class StatisticsDialog(wx.Dialog):
@@ -28,7 +30,7 @@ class StatisticsDialog(wx.Dialog):
 
     def __init__(self, parent, db: Database, company_id: int | None, year: int | None):
         super().__init__(parent, title=tr("Statistika"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        fit_to_screen(self, 1080, 640)
+        fit_to_screen(self, 1200, 640)
         self.db = db
         self.chosen_filter: ShipmentFilter | None = None
         with db.session() as s:
@@ -50,7 +52,7 @@ class StatisticsDialog(wx.Dialog):
             top.Add(ctrl, 0, wx.RIGHT, 16)
 
         # Zbirne vrednosti (klik otvara listu pošiljaka).
-        self.tile_grid = wx.GridSizer(cols=3, vgap=8, hgap=8)
+        self.tile_grid = wx.GridSizer(cols=4, vgap=8, hgap=8)
         self.tile_values: dict[str, wx.StaticText] = {}
         self.tile_filters: dict[str, dict] = {}
         for t in tiles(Figures()):

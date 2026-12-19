@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
@@ -22,6 +23,7 @@ from dnevnik.i18n import tr
 
 KIND_MANUAL = "rucna"
 KIND_AUTO = "automatska"
+KIND_SECOND = "druga"
 KIND_BEFORE_RESTORE = "pre_vracanja"
 KIND_RESTORE = "vracanje"
 KIND_BEFORE_COMPACT = "pre_sazimanja"
@@ -29,6 +31,7 @@ KIND_COMPACT = "sazimanje"
 KIND_LABELS = {
     KIND_MANUAL: tr("Ručna kopija"),
     KIND_AUTO: tr("Automatska kopija"),
+    KIND_SECOND: tr("Druga kopija"),
     KIND_BEFORE_RESTORE: tr("Kopija pre vraćanja"),
     KIND_RESTORE: tr("Vraćanje baze"),
     KIND_BEFORE_COMPACT: tr("Kopija pre sažimanja"),
@@ -44,10 +47,16 @@ DEFAULT_KEEP = 7
 SETTING_AUTO = "auto_backup"
 SETTING_AUTO_DIR = "auto_backup_dir"
 SETTING_AUTO_KEEP = "auto_backup_keep"
+SETTING_SECOND = "auto_backup_second"
+SETTING_SECOND_DIR = "auto_backup_second_dir"
 
 
 class BackupError(RuntimeError):
     pass
+
+
+class SecondBackupError(BackupError):
+    """Automatska kopija je napravljena, ali druga (npr. na USB-u) nije."""
 
 
 def integrity_ok(db_file: Path) -> bool:
@@ -102,7 +111,7 @@ def list_records(session: Session, limit: int = 500) -> list[BackupRecord]:
 
 def backup_with_record(db, target_dir: Path, kind: str = KIND_MANUAL) -> Path:
     """Kopija + upis u evidenciju (i neuspeh se upisuje)."""
-    prefix = {KIND_AUTO: AUTO_PREFIX, KIND_BEFORE_COMPACT: COMPACT_PREFIX}.get(kind, MANUAL_PREFIX)
+    prefix = {KIND_AUTO: AUTO_PREFIX, KIND_SECOND: AUTO_PREFIX, KIND_BEFORE_COMPACT: COMPACT_PREFIX}.get(kind, MANUAL_PREFIX)
     try:
         path = create_backup(db.path, target_dir, prefix)
     except (BackupError, OSError, sqlite3.Error) as err:
@@ -120,6 +129,9 @@ class AutoSettings:
     enabled: bool
     folder: Path
     keep: int
+    # Druga kopija na drugom mestu (npr. USB); opciono, podrazumevano isključeno (1.2.3, zahtev vlasnika).
+    second_enabled: bool = False
+    second_folder: Path | None = None
 
 
 def default_auto_folder(db_path: Path) -> Path:
@@ -133,7 +145,13 @@ def auto_settings(session: Session, db_path: Path) -> AutoSettings:
     folder = get_setting(session, SETTING_AUTO_DIR, "") or str(default_auto_folder(db_path))
     keep_text = get_setting(session, SETTING_AUTO_KEEP, str(DEFAULT_KEEP)) or str(DEFAULT_KEEP)
     keep = int(keep_text) if keep_text.isdigit() and int(keep_text) > 0 else DEFAULT_KEEP
-    return AutoSettings(enabled, Path(folder), keep)
+    second = (get_setting(session, SETTING_SECOND_DIR, "") or "").strip()
+    return AutoSettings(enabled, Path(folder), keep, get_setting(session, SETTING_SECOND, "0") == "1" and bool(second),
+                        Path(second) if second else None)
+
+
+def _same_folder(a: Path, b: Path) -> bool:
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
 def save_auto_settings(session: Session, settings: AutoSettings) -> None:
@@ -141,9 +159,16 @@ def save_auto_settings(session: Session, settings: AutoSettings) -> None:
 
     if settings.keep < 1 or settings.keep > 100:
         raise BackupError(tr("Broj automatskih kopija koje se čuvaju mora biti između 1 i 100."))
+    if settings.second_enabled:
+        if settings.second_folder is None:
+            raise BackupError(tr("Izaberite folder za drugu kopiju."))
+        if _same_folder(settings.folder, settings.second_folder):
+            raise BackupError(tr("Druga kopija mora biti u drugom folderu (najbolje na USB-u ili drugom disku)."))
     set_setting(session, SETTING_AUTO, "1" if settings.enabled else "0")
     set_setting(session, SETTING_AUTO_DIR, str(settings.folder))
     set_setting(session, SETTING_AUTO_KEEP, str(settings.keep))
+    set_setting(session, SETTING_SECOND, "1" if settings.second_enabled else "0")
+    set_setting(session, SETTING_SECOND_DIR, str(settings.second_folder or ""))
 
 
 def prune_auto_backups(folder: Path, keep: int) -> list[Path]:
@@ -157,11 +182,40 @@ def prune_auto_backups(folder: Path, keep: int) -> list[Path]:
 
 
 def auto_backup(db) -> Path | None:
-    """Pri zatvaranju programa: kopija ako je uključena u podešavanjima; None ako je isključena."""
+    """Pri zatvaranju programa: kopija ako je uključena u podešavanjima; None ako je isključena.
+
+    Ako je uključena i druga kopija, pravi se i kada prva ne uspe. Folder druge kopije se ne pravi: ako ga nema (USB
+    nije priključen), javlja se `SecondBackupError`.
+    """
     with db.session() as s:
         settings = auto_settings(s, db.path)
     if not settings.enabled:
         return None
+    try:
+        path = _first_copy(db, settings)
+    except BackupError as err:
+        if settings.second_enabled:
+            try:
+                second = _second_copy(db, settings)
+            except SecondBackupError as second_err:
+                raise BackupError(f"{err}\n\n{second_err}") from err
+            raise BackupError(tr("{0}\n\nDruga kopija je napravljena: {1}", err, second)) from err
+        raise
+    if settings.second_enabled:
+        _second_copy(db, settings)
+    return path
+
+
+def _second_copy(db, settings: AutoSettings) -> Path:
+    try:
+        path = backup_with_record(db, settings.second_folder, KIND_SECOND)
+        prune_auto_backups(settings.second_folder, settings.keep)
+    except (BackupError, OSError) as err:
+        raise SecondBackupError(tr("Druga kopija nije napravljena (da li je USB priključen?):\n{0}", err)) from err
+    return path
+
+
+def _first_copy(db, settings: AutoSettings) -> Path:
     try:
         settings.folder.mkdir(parents=True, exist_ok=True)
     except OSError as err:

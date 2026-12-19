@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -11,7 +12,6 @@ from dnevnik.i18n import tr
 from dnevnik.ui.appearance import error_text
 from dnevnik.services.backup import (
     KIND_LABELS,
-    AutoSettings,
     BackupError,
     auto_settings,
     backup_with_record,
@@ -37,7 +37,7 @@ class FolderField(wx.BoxSizer):
     def __init__(self, parent: wx.Window, message: str):
         super().__init__(wx.HORIZONTAL)
         self.text = wx.TextCtrl(parent)
-        button = wx.Button(parent, label=tr("Izaberi…"))
+        self.button = button = wx.Button(parent, label=tr("Izaberi…"))
         button.Bind(wx.EVT_BUTTON, lambda e: self._choose(parent, message))
         self.Add(self.text, 1, wx.EXPAND | wx.RIGHT, 6)
         self.Add(button, 0)
@@ -46,6 +46,10 @@ class FolderField(wx.BoxSizer):
         with wx.DirDialog(parent.GetTopLevelParent(), message, defaultPath=self.GetPath()) as dlg:
             if dlg.ShowModal() == wx.ID_OK:
                 self.SetPath(dlg.GetPath())
+
+    def Enable(self, enable: bool = True) -> None:  # noqa: N802
+        self.text.Enable(enable)
+        self.button.Enable(enable)
 
     def GetPath(self) -> str:  # noqa: N802 - isti nazivi kao wx kontrole
         return self.text.GetValue()
@@ -96,7 +100,8 @@ class BackupDialog(wx.Dialog):
         grid.Add(krow)
         box.Add(grid, 0, wx.EXPAND | wx.ALL, 8)
         box.Add(wx.StaticText(sb, label=tr("Savet: izaberite folder na drugom disku ili USB-u — kopija na istom disku "
-                                        "ne štiti od kvara diska.")), 0, wx.LEFT | wx.RIGHT, 8)
+                                        "ne štiti od kvara diska.\nDruga kopija na još jednom mestu uključuje se u Datoteka → "
+                                        "Podešavanja…")), 0, wx.LEFT | wx.RIGHT, 8)
         box.Add(save, 0, wx.ALL, 8)
 
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
@@ -132,7 +137,9 @@ class BackupDialog(wx.Dialog):
             return False
         try:
             with self.db.session() as s:
-                save_auto_settings(s, AutoSettings(self.auto.GetValue(), Path(folder), self.keep.GetValue()))
+                # Druga kopija se podešava u Datoteka → Podešavanja…; ovde ostaje kakva jeste.
+                save_auto_settings(s, replace(auto_settings(s, self.db.path), enabled=self.auto.GetValue(),
+                                              folder=Path(folder), keep=self.keep.GetValue()))
         except BackupError as err:
             dialogs.show_errors(self, [str(err)])
             return False

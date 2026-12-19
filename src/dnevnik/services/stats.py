@@ -55,6 +55,9 @@ class Figures:
     postage_invoiced: Decimal = field(default_factory=lambda: ZERO)
     cod_total: Decimal = field(default_factory=lambda: ZERO)
     cod_paid: Decimal = field(default_factory=lambda: ZERO)
+    returned: int = 0
+    return_cost: Decimal = field(default_factory=lambda: ZERO)  # samo vraćene pošiljke sa upisanim troškom
+    return_cost_count: int = 0
 
     @property
     def not_delivered(self) -> int:
@@ -99,6 +102,7 @@ def _measures():
     inv = _per_shipment(InvoiceItem)
     paid = _per_shipment(CodPayoutItem)
     sender = Shipment.postage_payer == PostagePayer.SENDER.value
+    returned = Shipment.delivery_status == DeliveryStatus.RETURNED.value
     cols = [
         func.count(Shipment.id),
         _sum(case((Shipment.delivery_status == DeliveryStatus.DELIVERED.value, 1), else_=0)),
@@ -107,13 +111,17 @@ def _measures():
         _sum(case((sender, func.coalesce(inv.c.amount, 0)), else_=0)),
         _sum(Shipment.cod_amount),
         _sum(func.coalesce(paid.c.amount, 0)),
+        _sum(case((returned, 1), else_=0)),
+        _sum(case((returned, func.coalesce(Shipment.return_cost, 0)), else_=0)),
+        func.count(case((returned, Shipment.return_cost))),
     ]
     return cols, inv, paid
 
 
 def _figures(row) -> Figures:
     return Figures(int(row[0] or 0), int(row[1] or 0), int(row[2] or 0), from_para(row[3] or 0),
-                   from_para(row[4] or 0), from_para(row[5] or 0), from_para(row[6] or 0))
+                   from_para(row[4] or 0), from_para(row[5] or 0), from_para(row[6] or 0),
+                   int(row[7] or 0), from_para(row[8] or 0), int(row[9] or 0))
 
 
 def _query(flt: ShipmentFilter, extra: list):
@@ -138,10 +146,13 @@ def tiles(fig: Figures) -> list[Tile]:
         Tile("count", tr("Ukupno pošiljaka"), str(fig.count), {}),
         Tile("delivered", tr("Isporučeno"), str(fig.delivered), {"delivery": DeliveryStatus.DELIVERED.value}),
         Tile("not_delivered", tr("Neisporučeno"), str(fig.not_delivered), {"delivery": NOT_DELIVERED}),
+        Tile("returned", tr("Vraćeno"), str(fig.returned), {"delivery": DeliveryStatus.RETURNED.value}),
         Tile("waiting", tr("Čeka preuzimanje"), str(fig.waiting_pickup), {"picked_up": False}),
         Tile("postage", tr("Poštarina (plaća pošiljalac)"), money(fig.postage_sender),
              {"postage_payer": PostagePayer.SENDER.value}),
         Tile("not_invoiced", tr("Nefakturisana poštarina"), money(fig.postage_not_invoiced), {"invoice": NOT_INVOICED_ANY}),
+        Tile("return_cost", tr("Trošak povrata"), money(fig.return_cost),
+             {"delivery": DeliveryStatus.RETURNED.value}),
         Tile("cod", tr("Ukupan otkup"), money(fig.cod_total), {"with_cod": True}),
         Tile("cod_paid", tr("Isplaćeni otkupi"), money(fig.cod_paid), {"cod_paid": CodStatus.PAID.value}),
         Tile("cod_unpaid", tr("Neisplaćeni otkupi"), money(fig.cod_unpaid), {"cod_paid": NOT_PAID_ANY}),

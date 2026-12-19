@@ -2180,7 +2180,7 @@ def test_excel_export_has_package_type_and_weight(frame, db, tmp_path, no_dialog
     frame.refresh()
     assert not any(c.key in EXPORT_ONLY_COLUMNS for c in COLUMNS)  # nisu u glavnoj tabeli
     selected, order = frame.report_columns("xlsx")
-    assert order[order.index("cod_amount") + 1:order.index("cod_amount") + 3] == EXPORT_ONLY_COLUMNS
+    assert order[order.index("cod_amount") + 1:order.index("cod_amount") + 4] == EXPORT_ONLY_COLUMNS
     dlg = ColumnsDialog(frame, "Kolone", selected, order)
     columns = dlg.chosen()
     dlg.Destroy()

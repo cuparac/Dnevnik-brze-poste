@@ -823,8 +823,6 @@ EN = {
         "Keep the last:",
     "automatskih kopija (starije se brišu)":
         "automatic backups (older ones are deleted)",
-    "Savet: izaberite folder na drugom disku ili USB-u — kopija na istom disku ne štiti od kvara diska.":
-        "Tip: choose a folder on another disk or a USB drive — a backup on the same disk does not protect against disk failure.",
     "Datum i vreme":
         "Date and time",
     "Rezultat":
@@ -1837,4 +1835,56 @@ EN = {
         "COD is late if not paid out after:",
     "dana od isporuke":
         "days from delivery",
+    "Druga kopija":
+        "Second backup",
+    "Izaberite folder za drugu kopiju.":
+        "Choose a folder for the second backup.",
+    "Druga kopija mora biti u drugom folderu (najbolje na USB-u ili drugom disku).":
+        "The second backup must be in a different folder (preferably on a USB drive or another disk).",
+    "Druga kopija nije napravljena (da li je USB priključen?):\n{0}":
+        "The second backup was not made (is the USB drive connected?):\n{0}",
+    "{0}\n\nDruga kopija je napravljena: {1}":
+        "{0}\n\nThe second backup was made: {1}",
+    "vraćeno: {0}, trošak upisan za {1}":
+        "returned: {0}, cost entered for {1}",
+    "Mesečni izveštaj — {0}":
+        "Monthly report — {0}",
+    "Trošak povrata":
+        "Return cost",
+    "Vraćeno":
+        "Returned",
+    "U toku":
+        "In progress",
+    "Iznosi su u RSD. Poštarina je ona koju plaća pošiljalac. Poštarina i otkup se vode odvojeno.":
+        "Amounts are in RSD. Postage is the postage paid by the sender. Postage and COD are kept separately.",
+    "Pošiljka pripada mesecu po datumu slanja, a dok ga nema — po datumu unosa. Fakturisano i isplaćeno je stanje na dan pravljenja izveštaja.":
+        "A shipment belongs to a month by its ship date or, until it has one, by its entry date. Invoiced and paid out amounts are as of the day the report was made.",
+    "Savet: izaberite folder na drugom disku ili USB-u — kopija na istom disku ne štiti od kvara diska.\nDruga kopija na još jednom mestu uključuje se u Datoteka → Podešavanja…":
+        "Tip: choose a folder on another disk or a USB drive — a backup on the same disk does not protect against disk failure.\nA second backup in another place is turned on in File → Settings…",
+    "Trošak povrata (RSD)":
+        "Return cost (RSD)",
+    "koliko vas je povrat koštao (može i kasnije)":
+        "what the return cost you (can be added later)",
+    "Trošak povrata po pošiljci (RSD)":
+        "Return cost per shipment (RSD)",
+    "Mesečni izveštaj…":
+        "Monthly report…",
+    "Glavna rezervna kopija je napravljena.\n\n{0}\n\nZatvoriti program bez druge kopije?":
+        "The main backup was made.\n\n{0}\n\nClose the program without the second backup?",
+    "Pošiljaka u tom mesecu: {0}":
+        "Shipments in that month: {0}",
+    "Mesečni izveštaj":
+        "Monthly report",
+    "Sačuvaj PDF…":
+        "Save PDF…",
+    "Mesec:":
+        "Month:",
+    "Pošiljke, poštarina, otkup i povrati po kuriru. Pošiljka pripada mesecu po datumu slanja, a dok ga nema — po datumu unosa.":
+        "Shipments, postage, COD and returns by courier. A shipment belongs to a month by its ship date or, until it has one, by its entry date.",
+    "Folder za drugu kopiju":
+        "Folder for the second backup",
+    "Napravi i drugu kopiju na drugom mestu (USB ili drugi disk)":
+        "Also make a second backup in another place (USB drive or another disk)",
+    "Folder za drugu kopiju ne postoji (da li je USB priključen?): {0}":
+        "The folder for the second backup does not exist (is the USB drive connected?): {0}",
 }

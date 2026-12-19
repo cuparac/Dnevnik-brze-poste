@@ -25,6 +25,7 @@ from dnevnik.services.shipments import (DEFAULT_COD_LATE_DAYS, DEFAULT_LATE_DAYS
                                         save_late_limits)
 from dnevnik.ui import appearance, dialogs
 from dnevnik.ui.backup import FolderField
+from dnevnik.ui.widgets import screen_area
 
 LANGUAGE_CODES = [code for code, _name in LANGUAGES]
 SAVE, DISCARD, BACK = "sačuvaj", "ne čuvaj", "vrati se"
@@ -43,6 +44,8 @@ class Values:
     language: str = SERBIAN
     late_days: int = DEFAULT_LATE_DAYS
     cod_late_days: int = DEFAULT_COD_LATE_DAYS
+    second_enabled: bool = False
+    second_folder: str = ""
 
 
 def default_values(db_path: Path) -> Values:
@@ -59,8 +62,12 @@ class SettingsDialog(wx.Dialog):
         self.db = db
         self.needs_restart = self.language_changed = False
 
+        # Okviri su u delu koji se pomera ako prozor ne staje na manji ekran; dugmad su uvek vidljiva.
+        self.page = wx.ScrolledWindow(self, style=wx.VSCROLL)
+        self.page.SetScrollRate(0, 12)
+
         # Opšte
-        general = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Izgled i prikaz"))
+        general = wx.StaticBoxSizer(wx.VERTICAL, self.page, tr("Izgled i prikaz"))
         gb = general.GetStaticBox()
         self.look = wx.Choice(gb, choices=[label for _v, label in appearance.CHOICES])
         self.look.SetMinSize((self.FromDIP(300), -1))  # ceo naziv „Sistemski (kao operativni sistem)“
@@ -84,7 +91,7 @@ class SettingsDialog(wx.Dialog):
         general.Add(self.paged, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # Rokovi (pregledi „Kasne sa isporukom“ i „Otkup kasni“)
-        limits = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Rokovi"))
+        limits = wx.StaticBoxSizer(wx.VERTICAL, self.page, tr("Rokovi"))
         lb = limits.GetStaticBox()
         self.late_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_LATE_DAYS)
         self.cod_late_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_COD_LATE_DAYS)
@@ -97,7 +104,7 @@ class SettingsDialog(wx.Dialog):
         limits.Add(limit_grid, 0, wx.ALL, 8)
 
         # Rezervne kopije
-        backup = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Automatska rezervna kopija"))
+        backup = wx.StaticBoxSizer(wx.VERTICAL, self.page, tr("Automatska rezervna kopija"))
         bb = backup.GetStaticBox()
         self.backup_enabled = wx.CheckBox(bb, label=tr("Napravi kopiju pri svakom zatvaranju programa"))
         self.backup_folder = FolderField(bb, tr("Folder za automatske kopije"))
@@ -113,9 +120,19 @@ class SettingsDialog(wx.Dialog):
         grid.Add(keep_row)
         backup.Add(self.backup_enabled, 0, wx.ALL, 8)
         backup.Add(grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        # Druga kopija (1.2.3, zahtev vlasnika): opciono, npr. USB ili drugi disk.
+        self.second_enabled = wx.CheckBox(bb, label=tr("Napravi i drugu kopiju na drugom mestu (USB ili drugi disk)"))
+        self.second_folder = FolderField(bb, tr("Folder za drugu kopiju"))
+        second_row = wx.BoxSizer(wx.HORIZONTAL)
+        second_row.Add(wx.StaticText(bb, label=tr("Folder:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 10)
+        second_row.Add(self.second_folder, 1, wx.EXPAND)
+        backup.Add(self.second_enabled, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        backup.Add(second_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        for check in (self.backup_enabled, self.second_enabled):
+            check.Bind(wx.EVT_CHECKBOX, lambda e: self._update_second())
 
         # Ažuriranja
-        upd = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Ažuriranja"))
+        upd = wx.StaticBoxSizer(wx.VERTICAL, self.page, tr("Ažuriranja"))
         ub = upd.GetStaticBox()
         self.update_check = wx.CheckBox(ub, label=tr("Pri svakom pokretanju proveri da li postoji nova verzija"))
         self.reminder_label = wx.StaticText(ub, label="")
@@ -146,15 +163,24 @@ class SettingsDialog(wx.Dialog):
         buttons.Add(self.save_btn, 0, wx.RIGHT, 6)
         buttons.Add(cancel, 0)
 
-        sizer = wx.BoxSizer(wx.VERTICAL)
+        boxes = wx.BoxSizer(wx.VERTICAL)
         for box in (general, limits, backup, upd):
-            sizer.Add(box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
+            boxes.Add(box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
+        self.page.SetSizer(boxes)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.page, 1, wx.EXPAND)
         sizer.Add(buttons, 0, wx.EXPAND | wx.ALL, 12)
         self.SetSizer(sizer)
         self.saved = self.load()
         self.show(self.saved)
-        self.SetMinSize((self.FromDIP(660), -1))
+        natural = boxes.CalcMin()
+        area = screen_area(frame)
+        room = area.height - buttons.CalcMin().height - 24 - 80  # dugmad, margine, naslovna traka i ivice
+        width = min(max(self.FromDIP(660), natural.width + 20), area.width - 20)
+        self.page.SetMinSize((width, min(natural.height, room)))
+        self.page.SetVirtualSize(natural)
         self.Fit()
+        self.SetMinSize((min(width, self.FromDIP(420)), min(self.GetSize().height, self.FromDIP(320))))
         self.CentreOnParent()
 
     # --- vrednosti -----------------------------------------------------------------------
@@ -167,7 +193,8 @@ class SettingsDialog(wx.Dialog):
             late_days, cod_late_days = late_limits(s)
         return Values(look, self.frame.checkboxes_shown(), self.frame.paged, cfg.enabled, str(cfg.folder),
                       cfg.keep, update_check, language=language if language in LANGUAGE_CODES else SERBIAN,
-                      late_days=late_days, cod_late_days=cod_late_days)
+                      late_days=late_days, cod_late_days=cod_late_days, second_enabled=cfg.second_enabled,
+                      second_folder=str(cfg.second_folder or ""))
 
     def show(self, v: Values) -> None:
         self.language.SetSelection(LANGUAGE_CODES.index(v.language))
@@ -180,6 +207,9 @@ class SettingsDialog(wx.Dialog):
         self.update_check.SetValue(v.update_check)
         self.late_days.SetValue(v.late_days)
         self.cod_late_days.SetValue(v.cod_late_days)
+        self.second_enabled.SetValue(v.second_enabled)
+        self.second_folder.SetPath(v.second_folder)
+        self._update_second()
         self.clear_pending = v.clear_reminder
         self._show_reminder()
 
@@ -188,7 +218,14 @@ class SettingsDialog(wx.Dialog):
                       self.backup_enabled.GetValue(), self.backup_folder.GetPath().strip(),
                       self.backup_keep.GetValue(), self.update_check.GetValue(), self.clear_pending,
                       LANGUAGE_CODES[self.language.GetSelection()], self.late_days.GetValue(),
-                      self.cod_late_days.GetValue())
+                      self.cod_late_days.GetValue(), self.second_enabled.GetValue(),
+                      self.second_folder.GetPath().strip())
+
+    def _update_second(self) -> None:
+        """Druga kopija se pravi zajedno sa automatskom, pa zavisi od nje."""
+        auto = self.backup_enabled.GetValue()
+        self.second_enabled.Enable(auto)
+        self.second_folder.Enable(auto and self.second_enabled.GetValue())
 
     def is_dirty(self) -> bool:
         current = self.values()
@@ -210,7 +247,7 @@ class SettingsDialog(wx.Dialog):
         else:
             self.reminder_label.SetLabel(tr("Nema odloženog podsećanja."))
         self.clear_reminder_btn.Enable(bool(active) and not self.clear_pending)
-        self.Layout()
+        self.page.Layout()
 
     def _clear_reminder(self) -> None:
         self.clear_pending = True
@@ -226,9 +263,18 @@ class SettingsDialog(wx.Dialog):
         if not v.backup_folder:
             dialogs.show_errors(self, [tr("Izaberite folder za automatske rezervne kopije.")])
             return False
+        # Postojanje foldera se proverava samo kad se druga kopija menja: ostala podešavanja mogu i bez USB-a.
+        second = (v.second_enabled, v.second_folder)
+        if v.second_enabled and v.second_folder and second != (self.saved.second_enabled, self.saved.second_folder) \
+                and not Path(v.second_folder).is_dir():
+            dialogs.show_errors(self, [tr("Folder za drugu kopiju ne postoji (da li je USB priključen?): {0}",
+                                          v.second_folder)])
+            return False
         try:
             with self.db.session() as s:
-                save_auto_settings(s, AutoSettings(v.backup_enabled, Path(v.backup_folder), v.backup_keep))
+                save_auto_settings(s, AutoSettings(v.backup_enabled, Path(v.backup_folder), v.backup_keep,
+                                                   v.second_enabled,
+                                                   Path(v.second_folder) if v.second_folder else None))
                 save_late_limits(s, v.late_days, v.cod_late_days)
                 if v.clear_reminder:
                     updates.clear_reminder(s)

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import Date, Integer, Select, and_, extract, func, or_, select, type_coerce
+from sqlalchemy import Date, Integer, Select, and_, case, extract, func, or_, select, type_coerce
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import (
@@ -58,6 +58,7 @@ class ShipmentInput:
     package_type: str = ""  # vrsta iz cenovnika kurira („Pojedinačni paket“ ili posebna stavka); prazno = ručno
     weights: list[str] = field(default_factory=list)  # težine paketa u kg (tekst iz forme), za „Pojedinačni paket“
     delivery_status: DeliveryStatus = DeliveryStatus.IN_TRANSIT
+    return_cost: str = ""  # trošak povrata (samo za „Vraćena“); prazno = nije upisan
 
 
 # Datum slanja je datum kada je kurir preuzeo pošiljku (prazan dok ne preuzme). Filteri po datumu i godini,
@@ -136,6 +137,7 @@ class ShipmentRow:
     cod_status: str | None = None
     package_type: str | None = None  # samo za izvoz (u tabeli se ne prikazuje)
     weight_g: int | None = None
+    return_cost: Decimal | None = None  # samo dok je status „Vraćena“
 
 
 @dataclass
@@ -150,6 +152,9 @@ class Totals:
     postage_recipient: Decimal = field(default_factory=lambda: ZERO)  # kada je iznos poznat
     weight_g: int = 0  # ukupna težina pošiljaka sa upisanom težinom (grami)
     weight_count: int = 0  # koliko pošiljaka ima upisanu težinu
+    returned: int = 0
+    return_cost: Decimal = field(default_factory=lambda: ZERO)  # zbir upisanih troškova povrata vraćenih pošiljaka
+    return_cost_count: int = 0  # za koliko vraćenih je trošak upisan
 
     @property
     def postage_not_invoiced(self) -> Decimal:
@@ -240,6 +245,7 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     cod = _optional_amount(data.cod_amount, tr("Otkup"), errors)
     if data.postage_payer == PostagePayer.SENDER and postage is None and not errors:
         errors.append(tr("Poštarina je obavezna kada je plaća pošiljalac."))
+    return_cost = _optional_amount(data.return_cost, tr("Trošak povrata"), errors)
     tracking, tracking_errors = normalize_tracking(courier, data.tracking_number)
     errors += tracking_errors
     if existing is not None and not errors:
@@ -264,6 +270,7 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
         postage_payer=PostagePayer(data.postage_payer).value,
         postage=postage,
         cod_amount=cod if cod is not None else ZERO,
+        return_cost=return_cost,
         tracking_number=tracking,
         note=_clean(data.note),
     )
@@ -327,6 +334,8 @@ def update_shipment(session: Session, shipment_id: int, data: ShipmentInput, com
                        finance.money_text(values["postage"]))
     finance.log_change(session, shipment.id, "cod_amount", finance.money_text(shipment.cod_amount),
                        finance.money_text(values["cod_amount"]))
+    finance.log_change(session, shipment.id, "return_cost", finance.money_text(shipment.return_cost),
+                       finance.money_text(values["return_cost"]))
     for key, value in values.items():
         setattr(shipment, key, value)
     shipment.updated_at = datetime.now()
@@ -355,6 +364,7 @@ def shipment_to_input(session: Session, shipment_id: int) -> ShipmentInput:
         recipient_pib=(s.recipient.pib or "") if s.recipient is not None else "",
         package_type=s.package_type or "",
         weights=[pricing.format_weight(g) for g in pricing.split_weights(s.package_weights, s.weight_g)],
+        return_cost="" if s.return_cost is None else format_amount(s.return_cost),
     )
 
 
@@ -365,6 +375,7 @@ def copy_input(session: Session, shipment_id: int) -> ShipmentInput:
     data.tracking_number = ""
     data.picked_up = False
     data.delivery_status = DeliveryStatus.IN_TRANSIT
+    data.return_cost = ""
     return data
 
 
@@ -479,6 +490,28 @@ def set_delivery_status(session: Session, shipment_ids: list[int], status: Deliv
                         source: str = "rucno") -> int:
     """Ručna promena statusa isporuke (jedna ili više pošiljaka); vraća broj promenjenih."""
     changed = sum(_change_delivery(session, _get_active(session, sid), status, source) for sid in shipment_ids)
+    session.commit()
+    return changed
+
+
+def set_return_cost(session: Session, shipment_ids: list[int], amount_text: str) -> int:
+    """Upisuje trošak povrata svakoj od vraćenih pošiljaka (ostale se preskaču); prazan tekst ne menja ništa."""
+    errors: list[str] = []
+    amount = _optional_amount(amount_text, tr("Trošak povrata"), errors)
+    if errors:
+        raise ValidationError(errors)
+    if amount is None:
+        return 0
+    changed = 0
+    for sid in shipment_ids:
+        shipment = _get_active(session, sid)
+        if shipment.delivery_status != DeliveryStatus.RETURNED.value or shipment.return_cost == amount:
+            continue
+        finance.log_change(session, sid, "return_cost", finance.money_text(shipment.return_cost),
+                           finance.money_text(amount))
+        shipment.return_cost = amount
+        shipment.updated_at = datetime.now()
+        changed += 1
     session.commit()
     return changed
 
@@ -655,6 +688,7 @@ def list_rows(
             Shipment.cod_status,
             Shipment.package_type,
             Shipment.weight_g,
+            case((Shipment.delivery_status == DeliveryStatus.RETURNED.value, Shipment.return_cost)),
         )
         .join(Company, Shipment.company_id == Company.id)
         .join(Courier, Shipment.courier_id == Courier.id)
@@ -687,6 +721,10 @@ def totals(session: Session, flt: ShipmentFilter) -> Totals:
         select(_sum_para(CodPayoutItem.amount)).join(Shipment, CodPayoutItem.shipment_id == Shipment.id), flt)
     weight_g, weight_count = session.execute(_apply_filter(
         select(func.coalesce(func.sum(Shipment.weight_g), 0), func.count(Shipment.weight_g)), flt)).one()
+    returned = Shipment.delivery_status == DeliveryStatus.RETURNED.value
+    returned_count, return_cost, return_cost_count = session.execute(_apply_filter(
+        select(func.count(Shipment.id), _sum_para(Shipment.return_cost), func.count(Shipment.return_cost)), flt)
+        .where(returned)).one()
     return Totals(
         count=count,
         postage_sender=from_para(session.scalar(postage_stmt) or 0),
@@ -696,6 +734,9 @@ def totals(session: Session, flt: ShipmentFilter) -> Totals:
         postage_recipient=from_para(session.scalar(recipient_stmt) or 0),
         weight_g=int(weight_g or 0),
         weight_count=int(weight_count or 0),
+        returned=returned_count,
+        return_cost=from_para(return_cost or 0),
+        return_cost_count=return_cost_count,
     )
 
 

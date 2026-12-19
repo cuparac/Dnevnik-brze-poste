@@ -22,7 +22,7 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.2 — pregledi „Kasne sa isporukom“ i „Otkup kasni“, predaja kuriru sa PDF spiskom za potpis; srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
+> **Stanje:** verzija 1.2.3 — mesečni izveštaj, trošak povrata i druga rezervna kopija (po želji); pregledi „Kasne sa isporukom“ i „Otkup kasni“, predaja kuriru sa PDF spiskom za potpis; srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
 > ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
 > verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
 
@@ -76,10 +76,12 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 **Finansije**
 - Fakture kurira za poštarinu i isplate otkupa (i delimične), sa statusima i istorijom.
 - Faktura i isplata otkupa kao PDF za štampu.
+- Trošak povrata vraćenih pošiljaka.
 - Zbir poštarine i otkupa za trenutni prikaz, uvek vidljiv na dnu prozora.
 
 **Pretraga, statistika i izveštaji**
 - Pretraga i filteri (firma, godina, kurir, statusi, otkup, datumi) i gotovi pregledi, npr. „Nisu isporučene“.
+- Mesečni izveštaj po kuriru (PDF) za izabranu firmu i mesec.
 - Statistika — klik na podatak otvara filtriranu listu pošiljaka.
 - PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom.
 - Uvoz pošiljaka iz Excel-a sa pregledom pre upisa; izvoz primalaca u Excel.
@@ -91,7 +93,7 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 - Brza tabela i sa 50.000 pošiljaka.
 
 **Sigurnost podataka i ostalo**
-- Automatska rezervna kopija pri svakom zatvaranju, ručna kopija i vraćanje baze iz kopije.
+- Automatska rezervna kopija pri svakom zatvaranju (po želji i druga, npr. na USB), ručna kopija i vraćanje baze iz kopije.
 - Svetli i tamni izgled; sva podešavanja na jednom mestu (*Datoteka → Podešavanja…*), uz vraćanje
   podrazumevanih.
 - Pregledi pošiljaka koje kasne i otkupa koji nisu isplaćeni na vreme (rokovi se podešavaju).

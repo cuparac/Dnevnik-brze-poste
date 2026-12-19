@@ -55,7 +55,7 @@ def _kind_text(stored: str | None) -> str:
 
 
 # Kolone koje nisu u glavnoj tabeli, a nude se u izvozu (u Excel izvozu su podrazumevano uključene).
-EXPORT_ONLY_COLUMNS = ["package_type", "weight"]
+EXPORT_ONLY_COLUMNS = ["package_type", "weight", "return_cost"]
 
 
 def _label(enum_cls, value) -> str:
@@ -80,6 +80,7 @@ REPORT_COLUMNS: list[ReportColumn] = [
     # Vrsta i težina iz cenovnika: samo u izvozu, ne i u glavnoj tabeli (zahtev vlasnika 2026-12-10).
     ReportColumn("package_type", tr("Vrsta pošiljke"), 28, lambda r: _kind_text(r.package_type)),
     ReportColumn("weight", tr("Težina (kg)"), 16, lambda r: _weight_text(r.weight_g), "weight"),
+    ReportColumn("return_cost", tr("Trošak povrata"), 20, lambda r: format_amount(r.return_cost), "money"),
     ReportColumn("tracking_number", tr("Broj pošiljke"), 34, lambda r: r.tracking_number or ""),
     ReportColumn("picked_up", tr("Preuzimanje"), 22, lambda r: PickupStatus.from_bool(bool(r.picked_up)).label),
     ReportColumn("delivery_status", tr("Isporuka"), 24, lambda r: DeliveryStatus(r.delivery_status).label),
@@ -166,8 +167,8 @@ def weight_note(totals: Totals) -> str:
 
 def finance_summary(totals: Totals) -> list[tuple[str, str, str]]:
     """Zbirni pregled na kraju izveštaja (oznaka, vrednost, napomena): broj, ukupna težina (program sabira težine
-    pošiljaka iz izveštaja), poštarina i otkup (odvojeni)."""
-    return [
+    pošiljaka iz izveštaja), poštarina i otkup (odvojeni), a ako ima vraćenih pošiljaka i trošak povrata."""
+    lines = [
         (tr("Broj pošiljaka"), str(totals.count), ""),
         (tr("Ukupna težina"), f"{_weight_text(totals.weight_g) or '0'} kg", weight_note(totals)),
         (tr("Poštarina koju plaća pošiljalac"), f"{format_amount(totals.postage_sender)} RSD", ""),
@@ -178,6 +179,15 @@ def finance_summary(totals: Totals) -> list[tuple[str, str, str]]:
         (tr("— isplaćeno"), f"{format_amount(totals.cod_paid)} RSD", ""),
         (tr("— neisplaćeno"), f"{format_amount(totals.cod_unpaid)} RSD", ""),
     ]
+    if totals.returned:
+        lines.append((tr("Trošak povrata"), f"{format_amount(totals.return_cost)} RSD",
+                      return_note(totals.return_cost_count, totals.returned)))
+    return lines
+
+
+def return_note(with_cost: int, returned: int) -> str:
+    """Napomena uz trošak povrata: koliko je vraćenih i za koliko je trošak upisan."""
+    return tr("vraćeno: {0}, trošak upisan za {1}", returned, with_cost)
 
 
 NUMERIC_KINDS = ("index", "date", "money", "weight")
@@ -514,6 +524,75 @@ def export_handover_pdf(detail, path: Path) -> Path:
     return path
 
 
+def export_monthly_pdf(report, path: Path) -> Path:
+    """Mesečni izveštaj po kuriru (A4 položeno); `report` je `monthly.MonthlyReport`."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    regular, bold = register_fonts()
+    path = Path(path)
+    generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
+    title = tr("Mesečni izveštaj — {0}", report.period)
+
+    def on_page(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(regular, 8)
+        width, _height = doc.pagesize
+        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", title, generated))
+        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(str(path), pagesize=landscape(A4), leftMargin=10 * mm, rightMargin=10 * mm,
+                            topMargin=12 * mm, bottomMargin=15 * mm, title=title)
+    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=20)
+    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
+    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
+    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8.5, leading=10.5)
+    head_style = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
+    head_right = ParagraphStyle("hr", parent=head_style, alignment=2)
+    total_style = ParagraphStyle("u", parent=cell_style, fontName=bold)
+
+    def line(fig) -> list[str]:
+        return [str(fig.count), str(fig.delivered), str(fig.returned), str(fig.not_delivered - fig.returned),
+                format_amount(fig.postage_sender), format_amount(fig.postage_invoiced),
+                format_amount(fig.postage_not_invoiced), format_amount(fig.cod_total), format_amount(fig.cod_paid),
+                format_amount(fig.cod_unpaid), format_amount(fig.return_cost)]
+
+    labels = [tr("Pošiljaka"), tr("Isporučeno"), tr("Vraćeno"), tr("U toku"), tr("Poštarina"), tr("Fakturisano"),
+              tr("Nefakturisano"), tr("Otkup"), tr("Isplaćeno"), tr("Neisplaćeno"), tr("Trošak povrata")]
+    data = [[Paragraph(_escape(tr("Kurir")), head_style)] + [Paragraph(_escape(x), head_right) for x in labels]]
+    data += [[Paragraph(_escape(name), cell_style)] + line(fig) for name, fig in report.couriers]
+    data.append([Paragraph(_escape(tr("Ukupno")), total_style)] + line(report.total))
+    table = Table(data, colWidths=[w * mm for w in (35, 20, 20, 19, 19, 24, 23, 24, 24, 23, 24, 22)], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), regular),
+        ("FONTNAME", (0, -1), (-1, -1), bold),
+        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#B0B7C3")),
+        ("LINEABOVE", (0, -1), (-1, -1), 0.8, colors.HexColor("#1F3A5F")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#F2F4F7")]),
+        ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ]))
+    total = report.total
+    notes = [tr("Iznosi su u RSD. Poštarina je ona koju plaća pošiljalac. Poštarina i otkup se vode odvojeno."),
+             tr("Pošiljka pripada mesecu po datumu slanja, a dok ga nema — po datumu unosa. Fakturisano i isplaćeno je "
+                "stanje na dan pravljenja izveštaja.")]
+    if total.returned:
+        notes.append(tr("Trošak povrata") + " — " + return_note(total.return_cost_count, total.returned) + ".")
+    story = [
+        Paragraph(_escape(title), title_style), Spacer(1, 2 * mm),
+        Paragraph(_escape(report.company_name), meta_bold),
+        *(Paragraph(_escape(x), meta_style) for x in report.company_details),
+        Spacer(1, 5 * mm), table, Spacer(1, 5 * mm), *(Paragraph(_escape(n), meta_style) for n in notes),
+    ]
+    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    return path
+
+
 def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -592,7 +671,7 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
         value_col += 1
     gap = value_col - 1  # prazne ćelije između naziva i vrednosti
     numbers = [totals.count, weight, totals.postage_sender, totals.postage_invoiced, totals.postage_not_invoiced,
-               totals.postage_recipient, totals.cod_total, totals.cod_paid, totals.cod_unpaid]
+               totals.postage_recipient, totals.cod_total, totals.cod_paid, totals.cod_unpaid, totals.return_cost]
     for (label, _text, note), value in zip(finance_summary(totals), numbers):
         if isinstance(value, Decimal):
             value = cell(value, fmt=MONEY_FORMAT)

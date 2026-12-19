@@ -5,6 +5,15 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.3 — 19.12.2026.
+
+- Druga rezervna kopija na drugom mestu (USB ili drugi disk): po želji, uključuje se u *Datoteka → Podešavanja…*. Ako
+  USB nije priključen pri zatvaranju programa, program to javi.
+- Trošak povrata: uz status „Vraćena“ može da se upiše koliko vas je povrat koštao (u prozoru pošiljke ili u *Promeni
+  status…*). Zbir je u statistici i izveštajima.
+- *Izveštaji → Mesečni izveštaj…*: PDF za izabranu firmu i mesec — pošiljke, poštarina, otkup i povrati po kuriru.
+- Prozor Podešavanja može da se pomera (skroluje) ako ne staje na manji ekran.
+
 ## 1.2.2 — 19.12.2026.
 
 - Novi pregledi: „Kasne sa isporukom“ (nije isporučeno ni posle 5 dana od slanja) i „Otkup kasni“ (isporučeno, a otkup

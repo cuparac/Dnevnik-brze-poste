@@ -336,6 +336,10 @@
         slanja. Datum se uvek može ispraviti u prozoru pošiljke.</li>
     <li><em>Promeni status…</em> — preuzimanje i/ili isporuka za jednu ili više označenih pošiljaka
         („— ne menjaj —“ ostavlja postojeću vrednost).</li>
+    <li><strong>Trošak povrata:</strong> kada je isporuka <em>Vraćena</em>, može da se upiše koliko vas je povrat
+        koštao — u prozoru pošiljke (i kasnije) ili odmah u <em>Promeni status…</em> (za više pošiljaka isti iznos ide
+        svakoj). Računa se samo dok je status <em>Vraćena</em> i ne ulazi u poštarinu ni u fakture. Svaka izmena je u
+        istoriji pošiljke.</li>
     <li><strong>Više pošiljaka odjednom pri dolasku kurira:</strong> <a href="#predaja">Predaja kuriru</a> (ispod).</li>
     <li><em>Istorija</em> (<span class="meni">Pošiljke → Istorija pošiljke</span>) — sve promene statusa sa datumom i
         vremenom i izvorom (ručno, uvoz iz Excel-a, provera statusa kod kurira, predaja kuriru, faktura, isplata otkupa, izmena pošiljke), finansijske izmene i fakture/isplate na kojima je
@@ -494,8 +498,8 @@
   <figure><img src="slike/statistika.png" alt="Prozor Statistika">
     <figcaption>Prozor „Statistika“.</figcaption></figure>
   <p><span class="meni">Izveštaji → Statistika…</span>. Gore se biraju firma i godina. Zbirne vrednosti: ukupno pošiljaka, isporučeno,
-     neisporučeno, čeka preuzimanje, poštarina (plaća pošiljalac), nefakturisana poštarina, ukupan otkup, isplaćeni
-     i neisplaćeni otkupi.</p>
+     neisporučeno, vraćeno, čeka preuzimanje, poštarina (plaća pošiljalac), nefakturisana poštarina, trošak povrata,
+     ukupan otkup, isplaćeni i neisplaćeni otkupi.</p>
   <p><em>Prikaz po</em>: kurirskoj službi, firmi, godini, mesecu, statusu isporuke, preuzimanja, fakturisanja ili
      isplate otkupa.</p>
   <p><strong>Klik na zbirnu vrednost</strong> ili <strong>dvoklik na red</strong> (ili <em>Prikaži pošiljke</em>)
@@ -507,11 +511,12 @@
   <p><span class="meni">Izveštaji → PDF izveštaj…</span> i <span class="meni">Izveštaji → Excel izvoz…</span> prave izveštaj od pošiljaka koje su trenutno prikazane u tabeli
      (posle filtera), sa zbirnim pregledom na kraju. Pre čuvanja se biraju kolone (podrazumevano one koje su
      vidljive u tabeli, istim redosledom; dugmad <em>Sve</em> i <em>Nijedna</em>); redni broj je uvek prvi. Kolone
-     <em>Vrsta pošiljke</em> i <em>Težina (kg)</em> nisu u tabeli, ali se nude ovde (u Excel izvozu su uključene, u
+     <em>Vrsta pošiljke</em>, <em>Težina (kg)</em> i <em>Trošak povrata</em> nisu u tabeli, ali se nude ovde (u Excel izvozu su uključene, u
      PDF-u ih po želji označite).</p>
   <ul>
     <li><strong>Zbirni pregled</strong>: broj pošiljaka, <strong>ukupna težina</strong> (program sabira težine
-        pošiljaka; ako neke nemaju upisanu težinu, piše za koliko pošiljaka je težina upisana), poštarina i otkup.</li>
+        pošiljaka; ako neke nemaju upisanu težinu, piše za koliko pošiljaka je težina upisana), poštarina i otkup, a ako ima vraćenih
+        pošiljaka i trošak povrata.</li>
     <li><strong>PDF</strong> sam bira veličinu slova i širinu kolona prema tekstu: reči se ne lome, iznosi i datumi
         su u jednom redu, a duži tekst (adresa, napomena) prelazi u sledeći red. Što manje kolona izaberete, to su
         slova veća.</li>
@@ -522,6 +527,12 @@
      želite da ga otvorite (<em>Da</em> ga otvara u programu za PDF, odnosno Excel-u). Isto pitanje dolazi posle
      izvoza primalaca, šablona za uvoz i PDF-a fakture.</p>
   <p>Faktura i isplata otkupa mogu se odštampati kao PDF iz spiska dokumenata (poglavlje 11).</p>
+  <h3 id="mesecni">Mesečni izveštaj</h3>
+  <p><span class="meni">Izveštaji → Mesečni izveštaj…</span> pravi PDF za izabranu firmu (ili sve firme) i mesec; ponuđen je
+     prethodni mesec. Za svakog kurira i ukupno piše: broj pošiljaka, isporučeno, vraćeno, u toku, poštarina (koju plaća
+     pošiljalac), fakturisano, nefakturisano, otkup, isplaćeno, neisplaćeno i trošak povrata.</p>
+  <p>Pošiljka pripada mesecu po datumu slanja, a dok ga nema — po datumu unosa. Fakturisano i isplaćeno je stanje na dan
+     kada pravite izveštaj, pa se kasnije može promeniti.</p>
 </section>
 
 <section id="uvoz">
@@ -577,6 +588,10 @@
     <li><strong>Automatska kopija</strong> se pravi pri svakom zatvaranju programa (uključeno od početka). Čuva se
         poslednjih 7 kopija (može 1–100), u folderu <code>rezervne-kopije</code> pored baze ili u folderu koji
         izaberete.</li>
+    <li><strong>Druga kopija</strong> (po želji, na početku isključena): u
+        <a href="#podesavanja">Podešavanjima</a> uključite <em>Napravi i drugu kopiju na drugom mestu</em> i izaberite
+        folder, npr. na USB-u. Pravi se zajedno sa automatskom i čuva se isti broj kopija. Ako USB nije priključen pri
+        zatvaranju, program to javi: priključite ga i zatvorite ponovo, ili zatvorite bez druge kopije.</li>
     <li><em>Napravi kopiju sada…</em> — ručna kopija u izabrani folder (npr. USB). Svaka kopija se proverava.</li>
     <li><em>Vrati bazu iz kopije…</em> — zamenjuje sve trenutne podatke podacima iz kopije. Pre zamene program sam
         pravi kopiju trenutne baze, pa se i vraćanje može poništiti. Starija kopija se sama nadogradi na novu
@@ -657,7 +672,7 @@
     <li><strong>Izgled i prikaz:</strong> izgled (vidi ispod), kućice za označavanje redova, prikaz po stranama.</li>
     <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>.</li>
     <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko kopija se čuva
-        (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>).</li>
+        (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>); po želji i druga kopija na drugom mestu.</li>
     <li><strong>Ažuriranja:</strong> provera nove verzije pri pokretanju; ako ste izabrali „Podseti me za…“, vidi
         se za koju verziju i do kog dana, a <em>Poništi podsećanje</em> ga briše (program pita pri sledećem
         pokretanju).</li>
@@ -667,7 +682,7 @@
      se</em> (prozor ostaje otvoren). Bez izmena se prozor zatvara bez pitanja.</p>
   <p><em>Vrati podrazumevana podešavanja</em> popuni prozor početnim vrednostima (izgled kao na početku, bez
      kućica i strana, rokovi 5 i 14 dana, automatska kopija uključena — 7 kopija u folderu <code>rezervne-kopije</code> pored baze,
-     provera ažuriranja uključena, bez podsećanja); i to se čuva tek na <em>Sačuvaj</em>. Raspored i širine
+     druga kopija isključena, provera ažuriranja uključena, bez podsećanja); i to se čuva tek na <em>Sačuvaj</em>. Raspored i širine
      kolona tabele i jezik se ovde ne menjaju.</p>
   <p>Ista podešavanja su dostupna i u menijima (Izgled, Prikaz, Pomoć) i u prozoru Rezervne kopije — šta god
      promenite na jednom mestu, vidi se i na drugom.</p>

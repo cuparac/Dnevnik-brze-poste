@@ -353,6 +353,10 @@
         the ship date. You can always correct the date in the shipment window.</li>
     <li><em>Change status…</em> — pickup and/or delivery for one or more selected shipments (“— do not change —” leaves
         the existing value).</li>
+    <li><strong>Return cost:</strong> when the delivery status is <em>Returned</em>, you can enter what the return cost
+        you — in the shipment window (also later) or right away in <em>Change status…</em> (for several shipments the same
+        amount goes to each). It counts only while the status is <em>Returned</em> and is not part of the postage or the
+        invoices. Every change is in the shipment history.</li>
     <li><strong>Several shipments at once when the courier arrives:</strong> <a href="#predaja">Courier handover</a>
         (below).</li>
     <li><em>History</em> (<span class="meni">Shipments → Shipment history</span>) — all status changes with the date, time
@@ -515,8 +519,8 @@
   <figure><img src="slike/statistika-en.png" alt="Statistics window">
     <figcaption>The “Statistics” window.</figcaption></figure>
   <p><span class="meni">Reports → Statistics…</span>. Choose the company and year at the top. Totals: total shipments,
-     delivered, not delivered, waiting for pickup, postage (paid by sender), postage not invoiced, total COD, COD paid out and
-     COD not paid out.</p>
+     delivered, not delivered, returned, waiting for pickup, postage (paid by sender), postage not invoiced, return cost,
+     total COD, COD paid out and COD not paid out.</p>
   <p><em>Show by</em>: courier, company, year, month, delivery status, pickup status, invoicing status or COD payout
      status.</p>
   <p><strong>Clicking a total</strong> or <strong>double-clicking a row</strong> (or <em>Show shipments</em>) closes the
@@ -528,11 +532,12 @@
   <p><span class="meni">Reports → PDF report…</span> and <span class="meni">Reports → Excel export…</span> make a report of
      the shipments currently shown in the table (after filtering), with a summary at the end. Before saving you choose the
      columns (by default the ones visible in the table, in the same order; the buttons <em>All</em> and <em>None</em>); the
-     row number is always first. The columns <em>Shipment type</em> and <em>Weight (kg)</em> are not in the table but are
+     row number is always first. The columns <em>Shipment type</em>, <em>Weight (kg)</em> and <em>Return cost</em> are not in the table but are
      offered here (they are on in the Excel export; tick them for the PDF if you want them).</p>
   <ul>
     <li><strong>Summary</strong>: number of shipments, <strong>total weight</strong> (the program adds up the shipment
-        weights; if some have none, it says for how many shipments the weight is entered), postage and COD.</li>
+        weights; if some have none, it says for how many shipments the weight is entered), postage and COD and,
+        if there are returned shipments, the return cost.</li>
     <li><strong>PDF</strong> picks the font size and column widths to suit the text: words are not broken, amounts and dates
         are on one line, and longer text (address, note) wraps to the next line. The fewer columns you choose, the larger the
         text.</li>
@@ -543,6 +548,12 @@
      Excel). The same question appears after exporting recipients, saving an import template and making an invoice PDF.</p>
   <p>Reports are made in the language the program is using. An invoice or COD payout can be printed as a PDF from the list of
      documents (chapter 11).</p>
+  <h3 id="mesecni">Monthly report</h3>
+  <p><span class="meni">Reports → Monthly report…</span> makes a PDF for the chosen company (or all companies) and month; the
+     previous month is offered. For each courier and in total it shows: number of shipments, delivered, returned, in progress,
+     postage (paid by sender), invoiced, not invoiced, COD, paid out, not paid out and return cost.</p>
+  <p>A shipment belongs to a month by its ship date or, until it has one, by its entry date. The invoiced and paid out amounts
+     are as of the day you make the report, so they can change later.</p>
 </section>
 
 <section id="uvoz">
@@ -598,6 +609,10 @@
     <li>An <strong>automatic backup</strong> is made every time the program closes (on from the start). The last 7 backups are
         kept (you can set 1–100), in the <code>rezervne-kopije</code> folder next to the database or in a folder you
         choose.</li>
+    <li><strong>Second backup</strong> (optional, off at first): in <a href="#podesavanja">Settings</a> turn on
+        <em>Also make a second backup in another place</em> and choose a folder, e.g. on a USB drive. It is made together
+        with the automatic backup and the same number of backups is kept. If the USB drive is not connected when you close
+        the program, it tells you: connect it and close again, or close without the second backup.</li>
     <li><em>Back up now…</em> — a manual backup to a folder you choose (e.g. a USB drive). Every backup is checked.</li>
     <li><em>Restore database from backup…</em> — replaces all current data with the data from the backup. Before that the
         program makes a backup of the current database, so the restore can be undone too. An older backup is upgraded to the
@@ -675,7 +690,7 @@
     <li><strong>Appearance and view:</strong> appearance (see below), selection checkboxes, showing shipments in pages.</li>
     <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>.</li>
     <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many backups are kept
-        (the same as in the <a href="#kopije">Backups</a> window).</li>
+        (the same as in the <a href="#kopije">Backups</a> window); optionally a second backup in another place.</li>
     <li><strong>Updates:</strong> the check for a new version at startup; if you chose “Remind me in…”, you can see for which
         version and until which day, and <em>Cancel reminder</em> deletes it (the program asks at the next start).</li>
   </ul>
@@ -683,7 +698,7 @@
      something, the program asks: <em>Save</em>, <em>Don't save</em> (everything stays as it was) or <em>Go back</em> (the
      window stays open). Without changes the window closes without asking.</p>
   <p><em>Restore default settings</em> fills the window with the original values (the original appearance, no checkboxes or
-     pages, deadlines of 5 and 14 days, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, update check on, no
+     pages, deadlines of 5 and 14 days, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, second backup off, update check on, no
      reminder); this too is saved only with <em>Save</em>. The layout and widths of the table columns and the language are not
      changed here.</p>
   <p>The same settings are also available in the menus (Appearance, View, Help) and in the Backups window — whatever you change

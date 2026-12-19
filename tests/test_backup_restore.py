@@ -121,6 +121,7 @@ def test_restore_old_version_is_upgraded(db, tmp_path):
     con.execute("ALTER TABLE shipment DROP COLUMN package_type")
     con.execute("ALTER TABLE shipment DROP COLUMN weight_g")
     con.execute("ALTER TABLE shipment DROP COLUMN package_weights")
+    con.execute("ALTER TABLE shipment DROP COLUMN return_cost")  # dodato u 0012
     con.execute("UPDATE alembic_version SET version_num = '0005'")
     con.commit()
     con.close()
