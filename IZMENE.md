@@ -5,6 +5,11 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.1.9 — 19.12.2026.
+
+- Novi kuriri u spisku: Speedy Express i Pakster, sa zvaničnim stranicama za praćenje. Kurir koga ste već sami
+  dodali (i pod sličnim nazivom) se ne dodaje ponovo.
+
 ## 1.1.8 — 17.12.2026.
 
 - Program se na računaru pokreće samo jednom: ako je već otvoren, drugo pokretanje to javi i ne otvara se (da dva

@@ -149,7 +149,8 @@ def test_city_express_has_tracking_prefixes(city_express, session):
     assert city_express.prefixes == ["688001", "688002", "688005"]
     others = {c.name: c.prefixes for c in list_couriers(session) if c.name != "City Express"}
     assert others == {"BEX": [], "D Express": [], "AKS": [], "Post Express": ["PE"], "X Express": [], "GLS": [],
-                      "M-ONE": [], "DHL Express": [], "Ostalo": []}
+                      "M-ONE": [], "DHL Express": [],
+                      "Speedy Express": [], "Pakster": [], "Ostalo": []}
 
 
 @pytest.mark.parametrize(
