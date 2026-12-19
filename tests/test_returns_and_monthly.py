@@ -314,3 +314,57 @@ def test_dialogs(frame, db, session, two_companies, tmp_path, monkeypatch):
     assert frame.close_with_backup() is False and "Glavna rezervna kopija je napravljena" in asked[0]
     usb.mkdir()
     assert frame.close_with_backup() is True and len(list(usb.iterdir())) == 1
+
+
+# --- 1.2.4: raniji povrati primaoca, vraćene bez troška -------------------------------------
+def test_returned_without_cost_view(session, two_companies, frame):
+    a, _b = two_companies
+    day = date(2026, 11, 3)
+    missing = _make(session, a, "BEX", day, RETURNED)
+    _make(session, a, "BEX", day, RETURNED, "0")  # povrat je bio besplatan: upisano
+    _make(session, a, "BEX", day, RETURNED, "100")
+    _make(session, a, "BEX", day, DELIVERED)
+    flt = sh.ShipmentFilter(**dict(sh.PRESET_VIEWS)["Vraćene bez troška"])
+    assert [r.id for r in sh.list_rows(session, flt)] == [missing.id] and sh.totals(session, flt).count == 1
+    frame.apply_view([n for n, _f in sh.PRESET_VIEWS].index("Vraćene bez troška"))
+    assert [r.id for r in frame.all_rows] == [missing.id]
+    assert frame.view_choice.GetStringSelection() == "Vraćene bez troška"
+    sh.set_return_cost(session, [missing.id], "50")
+    assert sh.list_rows(session, flt) == []
+
+
+def test_returned_before_note(session, db, two_companies, frame):
+    from dnevnik.services.recipients import find_recipient, returned_counts
+    from dnevnik.ui.dialogs import ShipmentDialog
+
+    a, b = two_companies
+    day = date(2026, 11, 3)
+    first = _make(session, a, "BEX", day, RETURNED, recipient_phone="064/123-456")
+    rid = first.recipient_id
+    _make(session, b, "BEX", day, RETURNED, recipient_id=rid)  # druga firma, isti primalac
+    _make(session, a, "BEX", day, DELIVERED, recipient_id=rid)
+    deleted = _make(session, a, "BEX", day, RETURNED, recipient_id=rid)
+    sh.delete_shipments(session, [deleted.id])
+    good = _make(session, a, "BEX", day, DELIVERED, recipient_phone="011 222")
+    assert returned_counts(session, rid) == (2, 3) and returned_counts(session, rid, first.id) == (1, 2)
+    assert good.recipient_id != rid and returned_counts(session, good.recipient_id) == (0, 1)
+    assert find_recipient(session, None, "đorđe", "064 123456").id == rid
+    assert find_recipient(session, None, "Đorđe", "") is None and find_recipient(session, rid, "Ana", "") is None
+
+    dlg = ShipmentDialog(frame, db, a.id)
+    assert not dlg.returns_info.IsShown()
+    dlg.pick_recipient(rid)
+    assert dlg.returns_info.IsShown() and dlg.returns_info.GetLabel() == "Ranije vraćeno: 2 od 3 pošiljaka"
+    dlg.pick_recipient(good.recipient_id)
+    assert not dlg.returns_info.IsShown()
+    dlg.Destroy()
+    dlg = ShipmentDialog(frame, db, a.id)  # otkucano bez izbora iz predloga
+    dlg.recipient.ChangeValue("Đorđe")
+    dlg.phone.ChangeValue("064123456")
+    dlg._update_returns_info()
+    assert dlg.returns_info.IsShown()
+    dlg.Destroy()
+    dlg = ShipmentDialog(frame, db, a.id, first.id, sh.shipment_to_input(session, first.id))
+    assert dlg.returns_info.GetLabel() == "Ranije vraćeno: 1 od 2 pošiljaka"  # bez pošiljke koja se menja
+    assert not dlg.is_dirty() and dlg.save()
+    dlg.Destroy()

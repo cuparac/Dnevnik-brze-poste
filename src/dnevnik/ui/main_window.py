@@ -39,6 +39,7 @@ from dnevnik.services.shipments import (
     NOT_INVOICED_ANY,
     NOT_PAID_ANY,
     PRESET_VIEWS,
+    RETURNED_NO_COST,
     ShipmentFilter,
     copy_input,
     delete_shipments,
@@ -82,7 +83,7 @@ MIN_COL_WIDTH = 20  # Prikaz → Kućice za označavanje ("1" = uključeno)
 
 PICKUP_CHOICES = [(tr("Svi"), None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
 DELIVERY_CHOICES = [(tr("Sve"), None), (tr("Nisu isporučene"), NOT_DELIVERED),
-                    (tr("Kasne sa isporukom"), LATE)] + [(s.label, s.value) for s in DeliveryStatus]
+                    (tr("Kasne sa isporukom"), LATE), (tr("Vraćene bez troška"), RETURNED_NO_COST)] + [(s.label, s.value) for s in DeliveryStatus]
 PAYER_CHOICES = [(tr("Svi"), None), (PostagePayer.SENDER.label, PostagePayer.SENDER.value),
                  (PostagePayer.RECIPIENT.label, PostagePayer.RECIPIENT.value)]
 COD_CHOICES = [(tr("Sve"), None), (tr("Sa otkupom"), True), (tr("Bez otkupa"), False)]

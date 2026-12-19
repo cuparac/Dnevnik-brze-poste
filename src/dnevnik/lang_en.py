@@ -1887,4 +1887,8 @@ EN = {
         "Also make a second backup in another place (USB drive or another disk)",
     "Folder za drugu kopiju ne postoji (da li je USB priključen?): {0}":
         "The folder for the second backup does not exist (is the USB drive connected?): {0}",
+    "Ranije vraćeno: {0} od {1} pošiljaka":
+        "Returned before: {0} of {1} shipments",
+    "Vraćene bez troška":
+        "Returned without cost",
 }

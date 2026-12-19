@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
-from dnevnik.db.models import Recipient, RecipientKind, Shipment
+from dnevnik.db.models import DeliveryStatus, Recipient, RecipientKind, Shipment
 from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
@@ -137,6 +137,37 @@ def recipient_addresses(session: Session, recipient_id: int) -> list[tuple[str, 
     return result
 
 
+def find_recipient(session: Session, recipient_id: int | None, name: str, phone: str, pib: str = "") -> Recipient | None:
+    """Postojeći primalac za upisane podatke (pravila su u `resolve_recipient`); ništa ne menja."""
+    key, pib, digits = name.strip().lower(), (pib or "").strip(), phone_digits(phone)
+    recipient = session.get(Recipient, recipient_id) if recipient_id else None
+    if recipient is not None and recipient.name.strip().lower() != key:
+        recipient = None  # korisnik je posle izbora promenio ime: to je drugi primalac
+    if recipient is None and pib:
+        recipient = session.scalars(
+            select(Recipient).where(func.lower(Recipient.name) == key, Recipient.pib == pib).order_by(Recipient.id)
+        ).first()
+    if recipient is None and digits:
+        recipient = session.scalars(
+            select(Recipient).where(
+                func.lower(Recipient.name) == key,
+                or_(_sql_digits(Recipient.phone) == digits, _sql_digits(Recipient.phone2) == digits),
+            ).order_by(Recipient.id)
+        ).first()
+    return recipient
+
+
+def returned_counts(session: Session, recipient_id: int, exclude_id: int | None = None) -> tuple[int, int]:
+    """(vraćenih, ukupno) pošiljaka primaoca kod svih firmi, bez obrisanih i bez pošiljke `exclude_id`."""
+    stmt = select(
+        func.count(case((Shipment.delivery_status == DeliveryStatus.RETURNED.value, 1))), func.count(Shipment.id)
+    ).where(Shipment.recipient_id == recipient_id, Shipment.is_deleted.is_(False))
+    if exclude_id is not None:
+        stmt = stmt.where(Shipment.id != exclude_id)
+    returned, total = session.execute(stmt).one()
+    return returned, total
+
+
 def resolve_recipient(
     session: Session, recipient_id: int | None, name: str, phone: str, kind: RecipientKind, address: str, city: str,
     pib: str = "",
@@ -149,22 +180,8 @@ def resolve_recipient(
     - Upisan PIB (pravno lice) se čuva kod primaoca.
     """
     pib = (pib or "").strip()
-    recipient = session.get(Recipient, recipient_id) if recipient_id else None
-    if recipient is not None and recipient.name.strip().lower() != name.strip().lower():
-        recipient = None  # korisnik je posle izbora promenio ime: to je drugi primalac
     digits = phone_digits(phone)
-    if recipient is None and pib:
-        recipient = session.scalars(
-            select(Recipient).where(func.lower(Recipient.name) == name.strip().lower(), Recipient.pib == pib)
-            .order_by(Recipient.id)
-        ).first()
-    if recipient is None and digits:
-        recipient = session.scalars(
-            select(Recipient).where(
-                func.lower(Recipient.name) == name.strip().lower(),
-                or_(_sql_digits(Recipient.phone) == digits, _sql_digits(Recipient.phone2) == digits),
-            ).order_by(Recipient.id)
-        ).first()
+    recipient = find_recipient(session, recipient_id, name, phone, pib)
     if recipient is None:
         return create_recipient(
             session,

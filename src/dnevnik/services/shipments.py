@@ -70,6 +70,7 @@ NOT_DELIVERED = "neisporucene"
 NOT_INVOICED_ANY = "nefakturisane"  # nije fakturisano ili delimično
 NOT_PAID_ANY = "neisplaceni"  # otkup nije isplaćen ili je delimično
 LATE = "kasne"  # kurir je preuzeo, a nije isporučeno više od `late_days` dana
+RETURNED_NO_COST = "vracene_bez_troska"  # vraćena, a trošak povrata nije upisan
 COD_LATE = "otkup_kasni"  # isporučeno pre više od `cod_late_days` dana, a otkup nije (ceo) isplaćen
 
 # Rokovi posle kojih pošiljka / otkup „kasni“ (Podešavanja → Rokovi; 1.2.2, zahtev vlasnika).
@@ -90,7 +91,7 @@ class ShipmentFilter:
     date_to: date | None = None
     courier_id: int | None = None
     picked_up: bool | None = None
-    delivery: str | None = None  # vrednost DeliveryStatus, NOT_DELIVERED ili LATE
+    delivery: str | None = None  # vrednost DeliveryStatus, NOT_DELIVERED, LATE ili RETURNED_NO_COST
     postage_payer: str | None = None
     with_cod: bool | None = None
     recipient_id: int | None = None
@@ -110,6 +111,7 @@ PRESET_VIEWS: list[tuple[str, dict]] = [
     (tr("Otkupi nisu isplaćeni"), {"cod_paid": NOT_PAID_ANY}),
     (tr("Kasne sa isporukom"), {"delivery": LATE}),
     (tr("Otkup kasni"), {"cod_paid": COD_LATE}),
+    (tr("Vraćene bez troška"), {"delivery": RETURNED_NO_COST}),
 ]
 
 
@@ -622,6 +624,8 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
         stmt = stmt.where(Shipment.delivery_status != DeliveryStatus.DELIVERED.value)
     elif flt.delivery == LATE:
         stmt = stmt.where(_late(flt.late_days))
+    elif flt.delivery == RETURNED_NO_COST:
+        stmt = stmt.where(Shipment.delivery_status == DeliveryStatus.RETURNED.value, Shipment.return_cost.is_(None))
     elif flt.delivery is not None:
         stmt = stmt.where(Shipment.delivery_status == flt.delivery)
     if flt.postage_payer is not None:

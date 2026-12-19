@@ -22,7 +22,7 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.3 — mesečni izveštaj, trošak povrata i druga rezervna kopija (po želji); pregledi „Kasne sa isporukom“ i „Otkup kasni“, predaja kuriru sa PDF spiskom za potpis; srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
+> **Stanje:** verzija 1.2.4 — obaveštenje o ranijim povratima primaoca; mesečni izveštaj, trošak povrata i druga rezervna kopija (po želji); pregledi „Kasne sa isporukom“ i „Otkup kasni“, predaja kuriru sa PDF spiskom za potpis; srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
 > ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
 > verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
 
@@ -76,7 +76,7 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 **Finansije**
 - Fakture kurira za poštarinu i isplate otkupa (i delimične), sa statusima i istorijom.
 - Faktura i isplata otkupa kao PDF za štampu.
-- Trošak povrata vraćenih pošiljaka.
+- Trošak povrata vraćenih pošiljaka i obaveštenje kada je primalac ranije vraćao pošiljke.
 - Zbir poštarine i otkupa za trenutni prikaz, uvek vidljiv na dnu prozora.
 
 **Pretraga, statistika i izveštaji**

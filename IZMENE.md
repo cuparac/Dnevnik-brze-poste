@@ -5,6 +5,12 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.4 — 19.12.2026.
+
+- Pri unosu pošiljke: ako je primalac ranije vraćao pošiljke, ispod imena piše npr. „Ranije vraćeno: 2 od 5
+  pošiljaka“. To je samo obaveštenje, pošiljka može da se sačuva kao i do sada.
+- Novi pregled „Vraćene bez troška“: vraćene pošiljke za koje trošak povrata još nije upisan.
+
 ## 1.2.3 — 19.12.2026.
 
 - Druga rezervna kopija na drugom mestu (USB ili drugi disk): po želji, uključuje se u *Datoteka → Podešavanja…*. Ako

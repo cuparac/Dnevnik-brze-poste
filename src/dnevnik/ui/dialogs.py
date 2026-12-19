@@ -21,6 +21,8 @@ from dnevnik.services.companies import (
 )
 from dnevnik.services.couriers import CourierInput, courier_to_input, create_courier, list_couriers, update_courier
 from dnevnik.services.recipients import (
+    find_recipient,
+    returned_counts,
     RecipientInput,
     create_recipient,
     recipient_addresses,
@@ -33,6 +35,7 @@ from dnevnik.services.places import suggest_places
 from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.shipments import ShipmentInput, create_shipment, update_shipment
 from dnevnik.services.tracking import compact, format_digit_count, recognize_courier
+from dnevnik.ui.appearance import error_text
 from dnevnik.ui.widgets import DateField, SuggestionPopup, date_row, screen_area
 
 
@@ -297,7 +300,14 @@ class ShipmentDialog(_FormDialog):
         self.sent = DateField(p, initial.sent_date if initial else None, allow_empty=True)
         self.sent.SetHint(tr("upisuje se kad kurir preuzme"))
         self.add_field(tr("Datum slanja"), self.sent, date_row(p, self.sent))
-        self.recipient = self.add_field(tr("Primalac *"), wx.TextCtrl(p))
+        self.recipient = wx.TextCtrl(p)
+        # Raniji povrati primaoca (1.2.4, zahtev vlasnika): samo obaveštenje, vidi se kad ih ima.
+        self.returns_info = wx.StaticText(p, label=tr("Ranije vraćeno: {0} od {1} pošiljaka", 0, 0))
+        self.returns_info.SetForegroundColour(error_text())
+        recipient_column = wx.BoxSizer(wx.VERTICAL)
+        recipient_column.Add(self.recipient, 0, wx.EXPAND)
+        recipient_column.Add(self.returns_info, 0, wx.TOP, 4)
+        self.add_field(tr("Primalac *"), self.recipient, recipient_column)
         self.recipient.SetHint(tr("kucajte ime, telefon ili PIB — program nudi ranije primaoce"))
         self.kind = self.add_field(
             tr("Vrsta primaoca"), wx.RadioBox(p, choices=[RecipientKind.PERSON.label, RecipientKind.COMPANY.label])
@@ -382,6 +392,8 @@ class ShipmentDialog(_FormDialog):
         self._saved_return_cost = ""
         self.return_cost.SetHint(tr("koliko vas je povrat koštao (može i kasnije)"))
         self.delivery.Bind(wx.EVT_CHOICE, lambda _e: self._update_return_cost())
+        for field in (self.recipient, self.phone, self.pib):  # primalac upisan bez izbora iz predloga
+            field.Bind(wx.EVT_KILL_FOCUS, self._on_recipient_left)
 
         self.payer.Bind(wx.EVT_RADIOBOX, self._on_payer)
         self.kind.Bind(wx.EVT_RADIOBOX, lambda _e: self._update_pib())
@@ -415,6 +427,7 @@ class ShipmentDialog(_FormDialog):
         self.show_field(self.packages_box, self.package_type() == pricing.PACKAGE)
         self._update_pib()
         self._update_return_cost()
+        self._update_returns_info()
         if initial is not None and shipment_id is None:
             self.recipient.SetFocus()
 
@@ -788,6 +801,7 @@ class ShipmentDialog(_FormDialog):
         self.pib.SetValue(pib or "")
         self._update_pib()
         self.phone.SetValue(phone or "")
+        self._update_returns_info()
         self._load_addresses(recipient_id)
         first = self._addresses[0] if self._addresses else ("", "")
         self.address.SetValue(address or first[0])
@@ -795,6 +809,26 @@ class ShipmentDialog(_FormDialog):
         self.phone.SetFocus()
 
     _pick_recipient = pick_recipient
+
+    def _on_recipient_left(self, event) -> None:
+        event.Skip()
+        if not self.IsBeingDeleted():
+            self._update_returns_info()
+
+    def _update_returns_info(self) -> None:
+        """„Ranije vraćeno: 2 od 5 pošiljaka“ za primaoca iz forme (izabranog, ili istog imena i telefona/PIB-a)."""
+        pib = self.pib.GetValue() if self.kind.GetSelection() == 1 else ""
+        returned = total = 0
+        with self.db.session() as s:
+            found = find_recipient(s, self.recipient_id, self.recipient.GetValue(), self.phone.GetValue(), pib)
+            if found is not None:
+                returned, total = returned_counts(s, found.id, self.shipment_id)
+        if returned:
+            self.returns_info.SetLabel(tr("Ranije vraćeno: {0} od {1} pošiljaka", returned, total))
+        if self.returns_info.IsShown() != bool(returned):
+            self.returns_info.Show(bool(returned))
+            self.panel.Layout()
+            self.panel.FitInside()
 
     def _load_addresses(self, recipient_id: int) -> None:
         with self.db.session() as s:
