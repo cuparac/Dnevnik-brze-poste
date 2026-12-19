@@ -2,7 +2,8 @@
 
 Tekst u kodu je srpski; `tr("…")` vraća engleski prevod iz `lang_en.py` kada je izabran engleski. Vrednosti se
 upisuju u {0}, {1}… (`tr("Strana {0}", 3)`). Jezik se bira u Podešavanjima i čuva u bazi (`jezik`), a čita se pre
-učitavanja ostalih modula, jer se nazivi kolona i menija prave pri učitavanju — zato važi od sledećeg pokretanja.
+učitavanja ostalih modula, jer se nazivi kolona i menija prave pri učitavanju — zato program posle
+promene jezika ponudi da se ponovo pokrene (`MainFrame.offer_self_restart`).
 
 U bazi se ništa ne prevodi: statusi su šifre, a osnovne vrste pošiljke (npr. „Paleta“) čuvaju se na srpskom i
 prevode samo za prikaz (`services/pricing.py`).
@@ -52,6 +53,11 @@ def saved_language(db_path: Path) -> str:
     except sqlite3.Error:
         return SERBIAN
     return ENGLISH if row and row[0] == ENGLISH else SERBIAN
+
+
+def english(text: str) -> str:
+    """Engleski prevod bez obzira na izabrani jezik (za pitanja na oba jezika)."""
+    return _english()[text]
 
 
 def tr(text: str, *args) -> str:

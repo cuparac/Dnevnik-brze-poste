@@ -14,6 +14,7 @@ from dnevnik import APP_NAME, __version__
 from dnevnik.dates import DateError, format_date
 from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PickupStatus, PostagePayer, Shipment
 from dnevnik.db.session import Database
+from dnevnik import i18n
 from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError
@@ -437,8 +438,9 @@ class MainFrame(wx.Frame):
         return item
 
     # --- podešavanja -----------------------------------------------------------
-    def set_appearance(self, value: str) -> str:
-        """Datoteka → Izgled: čuva izbor; na Windows-u važi od sledećeg pokretanja."""
+    def set_appearance(self, value: str, ask: bool = True) -> str:
+        """Datoteka → Izgled: čuva izbor; na Windows-u važi tek posle ponovnog pokretanja, pa program to ponudi
+        (`ask=False`: ponudu daje prozor Podešavanja, jednom za sve izmene)."""
         with self.db.session() as s:
             previous = appearance_ui.saved_appearance(s)
             appearance_ui.save_appearance(s, value)
@@ -452,11 +454,43 @@ class MainFrame(wx.Frame):
                 if self._safe_date(field) is None and field.GetValue().strip():
                     field.SetBackgroundColour(appearance_ui.error_field_bg())
             self.Refresh()
-        else:
-            label = dict(appearance_ui.CHOICES)[value]
-            wx.MessageBox(tr("Izgled „{0}“ je sačuvan i važiće od sledećeg pokretanja programa.", label),
-                          tr("Izgled"), wx.OK | wx.ICON_INFORMATION, self)
+        elif ask:
+            self.offer_self_restart()
         return result
+
+    # --- ponovno pokretanje posle promene jezika ili izgleda (1.2.0, zahtev vlasnika) ------
+    restart_after_close = False
+
+    def offer_self_restart(self, language_changed: bool = False) -> bool:
+        """Pita da li da se program odmah ponovo pokrene; „Kasnije“ = izmena važi od sledećeg pokretanja."""
+        if not self.ask_restart(language_changed):
+            return False
+        self.restart_after_close = True
+        self.Close()  # uz automatsku kopiju, kao pri svakom zatvaranju
+        return True
+
+    def ask_restart(self, language_changed: bool) -> bool:
+        """Zamenjivo u testovima. Kod promene jezika pitanje je na oba jezika."""
+        text = "Izmena je sačuvana. Da bi se primenila, program treba ponovo da se pokrene."
+        yes, no = "Pokreni ponovo", "Kasnije"
+        if language_changed:
+            text, yes, no = (f"{t}{sep}{i18n.english(t)}" for t, sep in ((text, "\n\n"), (yes, " / "), (no, " / ")))
+        else:
+            text, yes, no = tr(text), tr(yes), tr(no)
+        dlg = wx.MessageDialog(self, text, APP_NAME, wx.YES_NO | wx.ICON_QUESTION)
+        dlg.SetYesNoLabels(yes, no)
+        answer = dlg.ShowModal()
+        dlg.Destroy()
+        return answer == wx.ID_YES
+
+    def _restart(self) -> None:
+        """Posle zatvaranja baze: pokreće isti program; on sačeka da se ovaj potpuno zatvori."""
+        command, kwargs = updates_service.restart_command(self.db.path)
+        try:
+            self.popen(command, **kwargs)
+        except OSError as err:
+            wx.MessageBox(tr("Program nije mogao ponovo da se pokrene:\n{0}\n\nPokrenite ga ručno.", err), APP_NAME,
+                          wx.OK | wx.ICON_WARNING, self)
 
     def _restore_settings(self) -> None:
         with self.db.session() as s:
@@ -1099,7 +1133,11 @@ class MainFrame(wx.Frame):
         from dnevnik.ui.settings import SettingsDialog
 
         with SettingsDialog(self, self.db) as dlg:
-            return dlg.ShowModal()
+            answer = dlg.ShowModal()
+            needs_restart, language_changed = dlg.needs_restart, dlg.language_changed
+        if needs_restart:
+            self.offer_self_restart(language_changed)
+        return answer
 
     def on_articles(self) -> None:
         from dnevnik.ui.registers import ArticlesDialog
@@ -1427,6 +1465,7 @@ class MainFrame(wx.Frame):
         if event.CanVeto() and not self.close_with_backup():
             event.Veto()
             self.launch_after_close = None
+            self.restart_after_close = False
             return
         try:
             self.save_window_state()
@@ -1435,6 +1474,8 @@ class MainFrame(wx.Frame):
         self.db.close()
         if self.launch_after_close is not None:
             self._launch_new_version(self.launch_after_close)
+        elif self.restart_after_close:
+            self._restart()
         event.Skip()
 
     # --- Pomoć: O programu i ažuriranja -----------------------------------------

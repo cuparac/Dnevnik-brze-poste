@@ -453,6 +453,24 @@ def remove_old_program(old: Path, exe: Path | None = None, attempts: int = 120, 
     return False
 
 
+def restart_command(db_path: Path) -> tuple[list[str], dict]:
+    """Komanda za ponovno pokretanje istog programa (promena jezika ili izgleda). Nova kopija sačeka da se ova
+    zatvori, kao posle ažuriranja. macOS: preko `open`, da nov prozor dođe u prvi plan."""
+    from dnevnik.paths import database_path
+
+    exe = Path(sys.executable)
+    _command, kwargs = launch_command(exe)
+    args = [AFTER_UPDATE_ARG]
+    if Path(db_path) != database_path() or os.environ.get("DNEVNIK_DATA_DIR"):  # `open` ne prenosi promenljive
+        args += ["--baza", str(db_path)]
+    if not getattr(sys, "frozen", False):  # iz izvornog koda
+        kwargs["cwd"] = os.getcwd()
+        return [str(exe), "-m", "dnevnik", *args], kwargs
+    if sys.platform == "darwin" and exe.parents[2].suffix == ".app":
+        return ["open", "-n", str(exe.parents[2]), "--args", *args], kwargs
+    return [str(exe), *args], kwargs
+
+
 def launch_command(exe: Path, remove_old: Path | None = None) -> tuple[list[str], dict]:
     """Komanda i opcije za pokretanje nove verzije posle zatvaranja stare; `remove_old` — stari .exe koji nova
     verzija briše.

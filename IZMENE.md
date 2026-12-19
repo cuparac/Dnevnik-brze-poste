@@ -8,7 +8,8 @@ Izdanje se ne pravi ako za verziju nema odeljka.
 ## 1.2.0 — 19.12.2026.
 
 - Engleski jezik: *Datoteka → Podešavanja… → Jezik / Language*. Na engleskom su prozori, meniji, poruke, PDF i Excel
-  izveštaji i šabloni. Jezik važi od sledećeg pokretanja programa; podrazumevan je srpski. Podaci u bazi se ne menjaju.
+  izveštaji i šabloni. Podrazumevan je srpski. Podaci u bazi se ne menjaju.
+- Posle promene jezika (a na Windows-u i svetlog/tamnog izgleda) program ponudi da se sam odmah ponovo pokrene.
 - Excel fajlovi napravljeni na jednom jeziku (izvoz, šabloni, cenovnik) uvoze se i kada je program na drugom.
 - Korisničko uputstvo i spisak izmena su za sada samo na srpskom. Datumi i iznosi se i na engleskom pišu isto
   (05.12.2026. i 1.234,56).

@@ -47,6 +47,8 @@ def test_every_text_has_translation_with_same_fields():
 
 def test_translations_are_english_and_used():
     used = {t for _f, _n, t, _a in _translated_literals()} | set(pricing._FIXED) | set(pricing._COLUMNS)
+    used |= {"Izmena je sačuvana. Da bi se primenila, program treba ponovo da se pokrene.", "Pokreni ponovo",
+             "Kasnije"}  # prevod preko i18n.english (pitanje na oba jezika)
     assert set(EN) - used == set()
     # dozvoljeno: samo naziv ustanove
     assert [t for t in EN.values() if SERBIAN_LETTERS.search(t.replace("Pošta Srbije", "").replace("brze pošte", ""))] == []

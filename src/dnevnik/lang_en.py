@@ -1327,8 +1327,6 @@ EN = {
         "Reports",
     "Pomoć":
         "Help",
-    "Izgled „{0}“ je sačuvan i važiće od sledećeg pokretanja programa.":
-        "The “{0}” appearance is saved and will apply the next time the program starts.",
     " (arhivirana)":
         " (archived)",
     "Svi kuriri":
@@ -1539,8 +1537,6 @@ EN = {
         "Appearance and view",
     "Izgled:":
         "Appearance:",
-    "(na Windows-u važi od sledećeg pokretanja)":
-        "(on Windows it applies from the next start)",
     "Kućice za označavanje redova u tabeli pošiljaka":
         "Selection checkboxes for rows in the shipment table",
     "Prikaz pošiljaka po stranama (umesto jedne duge tabele)":
@@ -1741,8 +1737,6 @@ EN = {
         "November",
     "decembar":
         "December",
-    "(važi od sledećeg pokretanja)":
-        "(applies from the next start)",
     "Ručno":
         "Manual",
     "Uvoz iz Excel-a":
@@ -1765,4 +1759,14 @@ EN = {
         "Not paid out",
     "dd.mm.gggg.":
         "dd.mm.yyyy.",
+    "(program se ponovo pokreće)":
+        "(the program restarts)",
+    "Izmena je sačuvana. Da bi se primenila, program treba ponovo da se pokrene.":
+        "The change is saved. To apply it, the program needs to restart.",
+    "Pokreni ponovo":
+        "Restart",
+    "Kasnije":
+        "Later",
+    "Program nije mogao ponovo da se pokrene:\n{0}\n\nPokrenite ga ručno.":
+        "The program could not be restarted:\n{0}\n\nStart it manually.",
 }

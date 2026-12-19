@@ -1415,15 +1415,15 @@ def test_update_restart_cancelled_when_close_vetoed(frame, tmp_path, monkeypatch
 def test_appearance_menu_saved_and_restored(frame, db, monkeypatch):
     from dnevnik.ui import appearance
 
-    messages = []
-    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
+    asked = []
+    monkeypatch.setattr(frame, "ask_restart", lambda language: asked.append(language) or False)  # „Kasnije“
     applied = []
     monkeypatch.setattr(appearance, "apply_now", lambda app, value: applied.append(value) or appearance.RESTART)
     assert frame.appearance_items[appearance.default_appearance()].IsChecked()  # podrazumevano
     assert appearance.default_appearance("win32") == appearance.LIGHT
     assert appearance.default_appearance("darwin") == appearance.SYSTEM
     assert frame.set_appearance(appearance.DARK) == appearance.RESTART
-    assert applied == [appearance.DARK] and "sledećeg pokretanja" in messages[-1]
+    assert applied == [appearance.DARK] and asked == [False]
     with db.session() as s:
         assert appearance.saved_appearance(s) == appearance.DARK
     other = MainFrame(db)  # novi prozor (npr. posle ponovnog pokretanja) prikazuje sačuvan izbor
@@ -2568,8 +2568,6 @@ def test_settings_language(frame, db, monkeypatch):
     from dnevnik import i18n
     from dnevnik.ui import settings as st
 
-    messages = []
-    monkeypatch.setattr(wx, "MessageBox", lambda text, *a, **k: messages.append(text) or wx.OK)
     dlg = st.SettingsDialog(frame, db)
     assert dlg.language.GetStrings() == ["Srpski", "English"] and dlg.language.GetSelection() == 0
     dlg.language.SetSelection(1)
@@ -2577,9 +2575,54 @@ def test_settings_language(frame, db, monkeypatch):
     dlg.reset_defaults()
     assert dlg.language.GetSelection() == 1
     dlg.on_save()
-    assert messages.count(st.LANGUAGE_CHANGED) == 1
+    assert dlg.needs_restart and dlg.language_changed
     assert i18n.saved_language(db.path) == "en" and i18n.language() == "sr"
     dlg.Destroy()
     dlg = st.SettingsDialog(frame, db)
     assert dlg.language.GetSelection() == 1 and not dlg.is_dirty()
+    dlg.language.SetSelection(0)  # nazad na jezik na kom program već radi: nema šta da se pokreće
+    dlg.on_save()
+    assert not dlg.needs_restart and i18n.saved_language(db.path) == "sr"
     dlg.Destroy()
+
+
+def test_restart_from_program(app, tmp_path, monkeypatch):
+    """1.2.0: posle „Pokreni ponovo“ program se zatvori (baza zatvorena) i pokrene isti program; „Kasnije“ ništa."""
+    from dnevnik.db.session import open_database
+    from dnevnik.services import updates
+
+    database = open_database(tmp_path / "r.sqlite3")
+    f = MainFrame(database)
+    calls, closed = [], []
+    monkeypatch.setattr(f, "close_with_backup", lambda: True)
+    real_close = database.close
+    monkeypatch.setattr(database, "close", lambda: (closed.append(1), real_close()))
+    f.popen = lambda command, **kw: calls.append((command, bool(closed)))
+    monkeypatch.setattr(f, "ask_restart", lambda language: False)
+    assert not f.offer_self_restart() and not f.restart_after_close and calls == []
+    monkeypatch.setattr(f, "ask_restart", lambda language: True)
+    monkeypatch.setattr(f, "close_with_backup", lambda: False)  # kopija nije uspela, korisnik odustao od zatvaranja
+    f.offer_self_restart()
+    assert calls == [] and not f.restart_after_close
+    monkeypatch.setattr(f, "close_with_backup", lambda: True)
+    assert f.offer_self_restart()
+    assert len(calls) == 1 and calls[0][1]
+    assert updates.AFTER_UPDATE_ARG in calls[0][0] and calls[0][0][-2:] == ["--baza", str(database.path)]
+    wx.SafeYield()
+
+
+def test_restart_command_packaged(monkeypatch, tmp_path):
+    import sys
+
+    from dnevnik import paths
+    from dnevnik.services import updates
+
+    monkeypatch.delenv("DNEVNIK_DATA_DIR", raising=False)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "Dnevnik.app" / "Contents" / "MacOS" / "Dnevnik"))
+    command, _kw = updates.restart_command(paths.database_path())
+    assert command == ["open", "-n", str(tmp_path / "Dnevnik.app"), "--args", updates.AFTER_UPDATE_ARG]
+    monkeypatch.setattr(sys, "platform", "linux")
+    command, kw = updates.restart_command(paths.database_path())
+    assert command == [sys.executable, updates.AFTER_UPDATE_ARG] and kw["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"

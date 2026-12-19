@@ -14,6 +14,7 @@ from pathlib import Path
 
 import wx
 
+from dnevnik import i18n
 from dnevnik.dates import format_date
 from dnevnik.i18n import LANGUAGE_SETTING, LANGUAGES, SERBIAN, tr
 from dnevnik.services import updates
@@ -24,9 +25,6 @@ from dnevnik.ui import appearance, dialogs
 from dnevnik.ui.backup import FolderField
 
 LANGUAGE_CODES = [code for code, _name in LANGUAGES]
-# Na oba jezika: poruka se vidi baš kada se jezik menja.
-LANGUAGE_CHANGED = ("Izabrani jezik važi od sledećeg pokretanja programa.\n\n"
-                    "The selected language applies the next time the program starts.")
 SAVE, DISCARD, BACK = "sačuvaj", "ne čuvaj", "vrati se"
 
 
@@ -55,6 +53,7 @@ class SettingsDialog(wx.Dialog):
         super().__init__(frame, title=tr("Podešavanja"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame = frame
         self.db = db
+        self.needs_restart = self.language_changed = False
 
         # Opšte
         general = wx.StaticBoxSizer(wx.VERTICAL, self, tr("Izgled i prikaz"))
@@ -65,13 +64,13 @@ class SettingsDialog(wx.Dialog):
         look_row.Add(wx.StaticText(gb, label=tr("Izgled:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
         look_row.Add(self.look, 0)
         if sys.platform == "win32":
-            look_row.Add(wx.StaticText(gb, label=tr("(na Windows-u važi od sledećeg pokretanja)")), 0,
+            look_row.Add(wx.StaticText(gb, label=tr("(program se ponovo pokreće)")), 0,
                          wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
         self.language = wx.Choice(gb, choices=[name for _code, name in LANGUAGES])
         language_row = wx.BoxSizer(wx.HORIZONTAL)
         language_row.Add(wx.StaticText(gb, label="Jezik / Language:"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
         language_row.Add(self.language, 0)
-        language_row.Add(wx.StaticText(gb, label=tr("(važi od sledećeg pokretanja)")), 0,
+        language_row.Add(wx.StaticText(gb, label=tr("(program se ponovo pokreće)")), 0,
                          wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 8)
         self.checkboxes = wx.CheckBox(gb, label=tr("Kućice za označavanje redova u tabeli pošiljaka"))
         self.paged = wx.CheckBox(gb, label=tr("Prikaz pošiljaka po stranama (umesto jedne duge tabele)"))
@@ -220,9 +219,10 @@ class SettingsDialog(wx.Dialog):
         if v.paged != self.frame.paged:
             self.frame.set_paged(v.paged)
         self.frame.set_auto_update(v.update_check)
-        self.frame.set_appearance(v.appearance)  # na Windows-u javlja da važi od sledećeg pokretanja
-        if v.language != self.saved.language:
-            wx.MessageBox(LANGUAGE_CHANGED, "Jezik / Language", wx.OK | wx.ICON_INFORMATION, self)
+        # Glavni prozor posle zatvaranja ovog ponudi ponovno pokretanje (jezik; na Windows-u i izgled).
+        self.language_changed = v.language != self.saved.language and v.language != i18n.language()
+        look = self.frame.set_appearance(v.appearance, ask=False)
+        self.needs_restart = self.language_changed or look != appearance.APPLIED
         self.saved = self.load()
         return True
 
