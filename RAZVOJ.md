@@ -68,7 +68,9 @@ dira. Drugi broj test pošiljaka: `--zapisa 200000` (GitHub build tako proverava
 
 ## Build
 
-Svaka build skripta prvo pokreće sve testove; ako neki ne prođe, build se prekida.
+Svaka Windows build skripta prvo pokreće sve testove; ako neki ne prođe, build se prekida. Na macOS-u testove pokrenite
+posebno. Sa `set DNEVNIK_BUILD=testovi` Windows skripta radi samo testove, a sa `set DNEVNIK_BUILD=program` samo programe
+(tako ih GitHub radi istovremeno).
 
 | Platforma | Komanda | Rezultat |
 |---|---|---|
@@ -111,6 +113,8 @@ sa dijagnostikom.
   instalira ponovo preko postojeće (stari fajlovi iz `_internal` se brišu) i uklanja (proverava se da podaci u
   `%APPDATA%` ostaju); proverava se i ažuriranje sa objavljene 1.1.1 (jedan fajl) na novu instalaciju.
   Programi su u *Actions → build → Artifacts*.
+- **Windows testovi** su poseban posao (`windows-testovi`), istovremeno sa pravljenjem i proverom programa. Izdanje se
+  pravi samo ako prođu oba posla za sve platforme.
 - **Tag `vX.Y.Z`** — isto, pa (ako sve prođe) pravi izdanje na stranici *Releases*, samo sa programima i instalacijama.
   `v0.x.y` je razvojna verzija (pre-release), od `v1.0.0` obično izdanje.
 - Glavni rezultati (testovi, dijagnostika, memorija) prikazuju se kao obaveštenja u pregledu build-a.

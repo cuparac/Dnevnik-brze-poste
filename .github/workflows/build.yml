@@ -3,7 +3,8 @@
 #   build (odluka vlasnika 2026-12-10, da se ne troše minuti). Testovi + build za Windows x86/x64/ARM64 i macOS
 #   arm64/x64, dijagnostika zapakovanog programa; fajlovi su dostupni i kao "artifacts" u Actions.
 # - Windows: pored portable .exe i instalacija (Inno Setup), koja se na GitHub-u stvarno instalira, pokreće,
-#   instalira ponovo preko postojeće i uklanja.
+#   instalira ponovo preko postojeće i uklanja. Testovi su u posebnom poslu (windows-testovi), istovremeno sa
+#   pravljenjem programa.
 # - Tag vX.Y.Z: isto + GitHub Release (v0.x.y = razvojna verzija, pre-release; od v1.0.0 obično izdanje).
 #   Opis izdanja počinje izmenama iz IZMENE.md; tag bez odeljka za tu verziju ne prolazi.
 #
@@ -46,6 +47,48 @@ jobs:
             exit 1
           fi
 
+  # Testovi i pravljenje programa idu istovremeno (32-bit: oko 10 umesto 15 min); izdanje čeka oba posla.
+  windows-testovi:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            runner: windows-2025
+          - arch: x64
+            runner: windows-2025
+          - arch: arm64  # Windows na ARM procesorima (npr. Snapdragon); gradi se i testira na pravom ARM64 Windows-u
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60  # zaglavljen korak (npr. prozor koji čeka klik) ne sme da traje 6 sati
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          architecture: ${{ matrix.arch }}
+      - name: Testovi (packaging\build_windows_${{ matrix.arch }}.bat, DNEVNIK_BUILD=testovi)
+        shell: cmd
+        run: |
+          set BASE_PYTHON=%pythonLocation%\python.exe
+          set DNEVNIK_BUILD=testovi
+          call packaging\build_windows_${{ matrix.arch }}.bat > build-log.txt 2>&1
+          set RC=%ERRORLEVEL%
+          type build-log.txt
+          exit /b %RC%
+      - name: Rezultat testova
+        if: always()
+        shell: pwsh
+        run: |
+          $line = Select-String -Path build-log.txt -Pattern '\d+ (passed|failed|errors?)\b' | Select-Object -Last 1
+          if ($line) { Write-Output "::notice title=pytest ${{ matrix.arch }}::$($line.Line.Trim())" }
+          # Imena i poruke palih testova (vidljivo i bez preuzimanja loga)
+          $failed = Select-String -Path build-log.txt -Pattern '^(FAILED|ERROR) '
+          foreach ($f in $failed) { Write-Output "::error title=Test ${{ matrix.arch }}::$($f.Line.Trim())" }
+          $errs = Select-String -Path build-log.txt -Pattern '^E   ' | Select-Object -First 15
+          foreach ($e in $errs) { Write-Output "::warning title=Detalj ${{ matrix.arch }}::$($e.Line.Trim())" }
+
   windows:
     needs: version
     strategy:
@@ -68,25 +111,15 @@ jobs:
         with:
           python-version: "3.15"
           architecture: ${{ matrix.arch }}
-      - name: Build skriptom packaging\build_windows_${{ matrix.arch }}.bat (testovi + PyInstaller, portable .exe i program u folderu)
+      - name: Build skriptom packaging\build_windows_${{ matrix.arch }}.bat (PyInstaller, portable .exe i program u folderu)
         shell: cmd
         run: |
           set BASE_PYTHON=%pythonLocation%\python.exe
+          set DNEVNIK_BUILD=program
           call packaging\build_windows_${{ matrix.arch }}.bat > build-log.txt 2>&1
           set RC=%ERRORLEVEL%
           type build-log.txt
           exit /b %RC%
-      - name: Rezultat testova
-        if: always()
-        shell: pwsh
-        run: |
-          $line = Select-String -Path build-log.txt -Pattern '\d+ (passed|failed|errors?)\b' | Select-Object -Last 1
-          if ($line) { Write-Output "::notice title=pytest ${{ matrix.arch }}::$($line.Line.Trim())" }
-          # Imena i poruke palih testova (vidljivo i bez preuzimanja loga)
-          $failed = Select-String -Path build-log.txt -Pattern '^(FAILED|ERROR) '
-          foreach ($f in $failed) { Write-Output "::error title=Test ${{ matrix.arch }}::$($f.Line.Trim())" }
-          $errs = Select-String -Path build-log.txt -Pattern '^E   ' | Select-Object -First 15
-          foreach ($e in $errs) { Write-Output "::warning title=Detalj ${{ matrix.arch }}::$($e.Line.Trim())" }
       - name: Dijagnostika zapakovanog programa
         shell: pwsh
         run: |
@@ -268,7 +301,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [version, windows, macos]
+    needs: [version, windows-testovi, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

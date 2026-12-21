@@ -8,8 +8,16 @@ REM      sa "py launcher"-om (podrazumevano se instalira).
 REM  Rezultat:
 REM    build\dist-win-x86\DnevnikBrzePoste.exe   (jedan portable fajl, bez instalacije)
 REM    build\dist-win-x86-instalacija\DnevnikBrzePoste\   (program u folderu, za packaging\build_installer.bat)
+REM  Podrazumevano: testovi, pa programi. GitHub ih radi istovremeno na dve masine:
+REM    set DNEVNIK_BUILD=testovi   samo testovi
+REM    set DNEVNIK_BUILD=program   samo programi (testove tada pokrece drugi posao)
 REM ============================================================================
 setlocal
+if not defined DNEVNIK_BUILD set DNEVNIK_BUILD=sve
+if not "%DNEVNIK_BUILD%"=="sve" if not "%DNEVNIK_BUILD%"=="testovi" if not "%DNEVNIK_BUILD%"=="program" (
+  echo GRESKA: DNEVNIK_BUILD moze biti samo testovi ili program ^(sada: %DNEVNIK_BUILD%^).
+  exit /b 1
+)
 cd /d "%~dp0\.."
 
 REM Python se bira preko "py" launcher-a; ako on ne postoji, pre pokretanja zadati putanju:
@@ -30,6 +38,8 @@ set PY=build\venv-win-x86\Scripts\python.exe
 %PY% -m pip install --upgrade pip || exit /b 1
 %PY% -m pip install -r requirements-dev.txt || exit /b 1
 
+if "%DNEVNIK_BUILD%"=="program" goto programi
+
 echo.
 echo === Automatski testovi ===
 %PY% -m pytest -q -p no:cacheprovider
@@ -37,6 +47,9 @@ if errorlevel 1 (
   echo GRESKA: Testovi nisu prosli. Build se prekida.
   exit /b 1
 )
+if "%DNEVNIK_BUILD%"=="testovi" exit /b 0
+
+:programi
 
 echo.
 echo === PyInstaller build ===

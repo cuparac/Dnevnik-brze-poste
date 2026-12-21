@@ -248,3 +248,19 @@ def test_startup_measure_unpacks_again(monkeypatch, tmp_path):
     _cmd, env = startup_command(tmp_path / "m.json", tmp_path / "t.sqlite3")
     assert env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert "_PYI_APPLICATION_HOME_DIR" not in env and "_MEIPASS2" not in env
+
+
+def test_windows_tests_run_beside_build_and_block_release():
+    """Testovi na Windows-u idu istovremeno sa pravljenjem programa, ali bez njih nema izdanja."""
+    workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+    jobs = dict(zip(*[iter(re.split(r"(?m)^  ([\w-]+):\n", workflow.split("\njobs:\n")[1])[1:])] * 2))
+    assert "needs: [version, windows-testovi, windows, macos]" in jobs["release"]
+    assert "set DNEVNIK_BUILD=testovi" in jobs["windows-testovi"]
+    assert "set DNEVNIK_BUILD=program" in jobs["windows"] and "needs: version\n" in jobs["windows"]
+    for arch in ("x86", "x64", "arm64"):
+        assert f"arch: {arch}" in jobs["windows-testovi"] and f"arch: {arch}" in jobs["windows"]
+        raw = (ROOT / "packaging" / f"build_windows_{arch}.bat").read_bytes()
+        assert raw.isascii() and raw.count(b"\n") == raw.count(b"\r\n")  # cmd: ASCII i CRLF zbog goto
+        script = raw.decode("ascii")
+        assert script.index("goto programi") < script.index("-m pytest") < script.index('=="testovi" exit /b 0') \
+            < script.index(":programi") < script.index("-m PyInstaller")
