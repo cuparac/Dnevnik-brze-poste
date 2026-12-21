@@ -2801,8 +2801,17 @@ def test_waiting_for_courier_does_not_freeze(frame, monkeypatch):
 
     def slow(key, number):
         assert threading.get_ident() != main
-        release.wait(10)
+        assert release.wait(10), "glavna nit nije obrađivala događaje"
         return result
+
+    opened = []  # na Windows-u zatvoren prozor još neko vreme ostaje u spisku prozora, pa se pamti tačno koji je otvoren
+
+    class Dialog(scu.WaitDialog):
+        def __init__(self, parent):
+            super().__init__(parent)
+            opened.append(self)
+
+    monkeypatch.setattr(scu, "WaitDialog", Dialog)
 
     monkeypatch.setattr(scu, "WAIT_BEFORE_DIALOG_S", 0.01)
     monkeypatch.setattr(scu, "api_check", slow)
@@ -2811,11 +2820,13 @@ def test_waiting_for_courier_does_not_freeze(frame, monkeypatch):
     release.clear()
 
     def press_stop():
-        next(w for w in wx.GetTopLevelWindows() if isinstance(w, scu.WaitDialog)).cancel()
+        stop = opened[-1].FindWindow(wx.ID_CANCEL)
+        stop.ProcessEvent(wx.CommandEvent(wx.wxEVT_BUTTON, stop.GetId()))  # kao klik na „Prekini“
 
     wx.CallLater(100, press_stop)
     with pytest.raises(ce.CityExpressError, match="prekinuta"):
         scu.ask_courier(frame, "k", "1")
+    assert len(opened) == 2 and not release.is_set()  # prekinuto pre nego što je kurir odgovorio
     release.set()
     assert frame.IsEnabled()
 
