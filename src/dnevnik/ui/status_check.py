@@ -82,15 +82,20 @@ def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
 
 
 class WaitDialog(wx.Dialog):
-    """Mali prozor dok kurir ne odgovori; čekanje može da se prekine."""
+    """Mali prozor dok kurir ne odgovori; čekanje može da se prekine.
+
+    Modalan je, pa ima svoju petlju događaja. Ručno „puštanje“ događaja (wx.Yield) dok se čeka nit na Windows-u nije
+    bilo pouzdano: u testu na GitHub-u tajmer nije okinuo ni posle 10 s."""
 
     def __init__(self, parent):
         super().__init__(parent, title=tr("Provera statusa kod kurira"), style=wx.CAPTION)
-        self.cancelled = False
         self.gauge = wx.Gauge(self, size=self.FromDIP(wx.Size(320, 14)))
         stop = wx.Button(self, wx.ID_CANCEL, tr("Prekini"))
-        stop.Bind(wx.EVT_BUTTON, lambda e: self.cancel())
-        self.Bind(wx.EVT_CLOSE, lambda e: self.cancel())
+        stop.Bind(wx.EVT_BUTTON, lambda e: self.finish(wx.ID_CANCEL))
+        self.Bind(wx.EVT_CLOSE, lambda e: self.finish(wx.ID_CANCEL))
+        self.timer = wx.Timer(self)  # samo pomera traku
+        self.Bind(wx.EVT_TIMER, lambda e: self.gauge.Pulse(), self.timer)
+        self.timer.Start(100)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(wx.StaticText(self, label=tr("Čeka se odgovor City Express-a…")), 0, wx.ALL, 12)
         sizer.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
@@ -98,20 +103,31 @@ class WaitDialog(wx.Dialog):
         self.SetSizerAndFit(sizer)
         self.CentreOnParent()
 
-    def cancel(self) -> None:
-        self.cancelled = True
+    def finish(self, code: int) -> None:
+        if self.IsModal():
+            self.timer.Stop()
+            self.EndModal(code)
 
 
 def ask_courier(parent: wx.Window, key: str, number: str) -> cityexpress_api.Result:
     """Pita kurira u pomoćnoj niti da se program ne zamrzne (1.2.6). Ako odgovor ne stigne odmah, prikazuje se
     `WaitDialog`; posle „Prekini“ se zakasneli odgovor odbacuje."""
     box: dict = {}
+    lock = threading.Lock()
+
+    def answered() -> None:  # u glavnoj niti
+        if box.get("dialog"):
+            box["dialog"].finish(wx.ID_OK)
 
     def work() -> None:
         try:
             box["result"] = api_check(key, number)
         except BaseException as err:  # noqa: BLE001 - prenosi se u glavnu nit
             box["error"] = err
+        with lock:
+            box["done"] = True
+            if box.get("dialog"):  # posle „Prekini“ ga više nema, pa se zakasneli odgovor odbacuje
+                wx.CallAfter(answered)
 
     thread = threading.Thread(target=work, daemon=True)
     with wx.BusyCursor():
@@ -119,17 +135,15 @@ def ask_courier(parent: wx.Window, key: str, number: str) -> cityexpress_api.Res
         thread.join(WAIT_BEFORE_DIALOG_S)
     if thread.is_alive():
         dlg = WaitDialog(parent if parent.IsShown() else parent.GetParent())
-        disabler = wx.WindowDisabler(dlg)
-        dlg.Show()
+        with lock:
+            box["dialog"] = None if box.get("done") else dlg
         try:
-            while thread.is_alive() and not dlg.cancelled:
-                thread.join(0.05)
-                dlg.gauge.Pulse()
-                wx.YieldIfNeeded()
+            stopped = box["dialog"] is not None and dlg.ShowModal() == wx.ID_CANCEL
         finally:
-            del disabler  # pre zatvaranja, da se fokus vrati ovom programu
+            with lock:
+                box["dialog"] = None
             dlg.Destroy()
-        if thread.is_alive():
+        if stopped:
             raise cityexpress_api.CityExpressError(tr("Provera je prekinuta."))
     if "error" in box:
         raise box["error"]

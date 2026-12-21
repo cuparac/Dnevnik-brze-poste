@@ -2804,7 +2804,7 @@ def test_waiting_for_courier_does_not_freeze(frame, monkeypatch):
         assert release.wait(10), "glavna nit nije obrađivala događaje"
         return result
 
-    opened = []  # na Windows-u zatvoren prozor još neko vreme ostaje u spisku prozora, pa se pamti tačno koji je otvoren
+    opened = []
 
     class Dialog(scu.WaitDialog):
         def __init__(self, parent):
