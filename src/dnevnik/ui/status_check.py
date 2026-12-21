@@ -9,6 +9,8 @@ zvanični API za tu pošiljku i označi predlog statusa; upisuje se tek na „Up
 
 from __future__ import annotations
 
+import threading
+
 import wx
 
 from dnevnik.dates import format_date
@@ -23,6 +25,7 @@ from dnevnik.ui.widgets import fit_to_screen
 # Zamenjivo u testovima (da se pregledač ne otvara, odnosno da se simulira zauzet clipboard).
 launch_browser = wx.LaunchDefaultBrowser
 api_check = cityexpress_api.check
+WAIT_BEFORE_DIALOG_S = 0.3
 CLIPBOARD_TRIES = 5
 CLIPBOARD_WAIT_MS = 60
 
@@ -76,6 +79,61 @@ def open_tracking_page(parent: wx.Window, item: CheckItem) -> tuple[bool, bool]:
                       wx.OK | wx.ICON_WARNING, parent)
         return False, copied
     return True, copied
+
+
+class WaitDialog(wx.Dialog):
+    """Mali prozor dok kurir ne odgovori; čekanje može da se prekine."""
+
+    def __init__(self, parent):
+        super().__init__(parent, title=tr("Provera statusa kod kurira"), style=wx.CAPTION)
+        self.cancelled = False
+        self.gauge = wx.Gauge(self, size=self.FromDIP(wx.Size(320, 14)))
+        stop = wx.Button(self, wx.ID_CANCEL, tr("Prekini"))
+        stop.Bind(wx.EVT_BUTTON, lambda e: self.cancel())
+        self.Bind(wx.EVT_CLOSE, lambda e: self.cancel())
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(wx.StaticText(self, label=tr("Čeka se odgovor City Express-a…")), 0, wx.ALL, 12)
+        sizer.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+        sizer.Add(stop, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
+        self.SetSizerAndFit(sizer)
+        self.CentreOnParent()
+
+    def cancel(self) -> None:
+        self.cancelled = True
+
+
+def ask_courier(parent: wx.Window, key: str, number: str) -> cityexpress_api.Result:
+    """Pita kurira u pomoćnoj niti da se program ne zamrzne (1.2.6). Ako odgovor ne stigne odmah, prikazuje se
+    `WaitDialog`; posle „Prekini“ se zakasneli odgovor odbacuje."""
+    box: dict = {}
+
+    def work() -> None:
+        try:
+            box["result"] = api_check(key, number)
+        except BaseException as err:  # noqa: BLE001 - prenosi se u glavnu nit
+            box["error"] = err
+
+    thread = threading.Thread(target=work, daemon=True)
+    with wx.BusyCursor():
+        thread.start()
+        thread.join(WAIT_BEFORE_DIALOG_S)
+    if thread.is_alive():
+        dlg = WaitDialog(parent if parent.IsShown() else parent.GetParent())
+        disabler = wx.WindowDisabler(dlg)
+        dlg.Show()
+        try:
+            while thread.is_alive() and not dlg.cancelled:
+                thread.join(0.05)
+                dlg.gauge.Pulse()
+                wx.YieldIfNeeded()
+        finally:
+            del disabler  # pre zatvaranja, da se fokus vrati ovom programu
+            dlg.Destroy()
+        if thread.is_alive():
+            raise cityexpress_api.CityExpressError(tr("Provera je prekinuta."))
+    if "error" in box:
+        raise box["error"]
+    return box["result"]
 
 
 def summary_text(changed: int, total: int) -> str:
@@ -265,8 +323,7 @@ class StatusCheckDialog(wx.Dialog):
                           tr("Provera statusa kod kurira"), wx.OK | wx.ICON_INFORMATION, self)
             return None
         try:
-            with wx.BusyCursor():
-                result = api_check(key, item.tracking_number or "")
+            result = ask_courier(self, key, item.tracking_number or "")
         except cityexpress_api.CityExpressError as err:
             self.hint.SetLabel(str(err))
             self.Layout()
@@ -387,8 +444,7 @@ class CourierStatusDialog(wx.Dialog):
             self.info.SetLabel(tr("Pošiljka nije pronađena."))
         else:
             try:
-                with wx.BusyCursor():
-                    self.result = api_check(api_key(self.db), item.tracking_number or "")
+                self.result = ask_courier(self, api_key(self.db), item.tracking_number or "")
             except cityexpress_api.CityExpressError as err:
                 self.info.SetLabel(str(err) + "\n" + self._current_text())
         if self.result is not None:

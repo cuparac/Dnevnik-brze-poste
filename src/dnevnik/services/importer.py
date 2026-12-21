@@ -430,6 +430,9 @@ def export_import_template(session: Session, path: Path) -> Path:
     help_ws.append([])
     help_ws.append([tr("Duplikati"), tr("Pošiljka sa istim kurirom i brojem pošiljke koja već postoji se preskače, osim ako"
                     " pri uvozu izaberete „Izmeni postojeće pošiljke“. Pre upisa program prikazuje pregled svih redova.")])
+    from dnevnik.services.exports import no_formulas
+
+    no_formulas(wb)
     wb.save(path)
     return path
 

@@ -117,7 +117,7 @@ class SettingsDialog(wx.Dialog):
         grid.Add(wx.StaticText(bb, label=tr("Čuvaj poslednjih:")), 0, wx.ALIGN_CENTER_VERTICAL)
         keep_row = wx.BoxSizer(wx.HORIZONTAL)
         keep_row.Add(self.backup_keep, 0, wx.RIGHT, 6)
-        keep_row.Add(wx.StaticText(bb, label=tr("kopija (starije se brišu)")), 0, wx.ALIGN_CENTER_VERTICAL)
+        keep_row.Add(wx.StaticText(bb, label=tr("kopija, i po jednu za 7 dana i 4 nedelje")), 0, wx.ALIGN_CENTER_VERTICAL)
         grid.Add(keep_row)
         backup.Add(self.backup_enabled, 0, wx.ALL, 8)
         backup.Add(grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)

@@ -597,10 +597,30 @@ def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def as_text(cell):
+    """Tekst koji počinje sa „=“ (npr. napomena iz tuđeg fajla) ostaje tekst; Excel bi ga inače izvršio kao formulu.
+    Program sam ne upisuje nijednu formulu."""
+    if cell.data_type == "f":
+        cell.data_type = "s"
+        cell.quotePrefix = True  # ostaje tekst i kad se ćelija u Excel-u otvori za izmenu
+    return cell
+
+
+def no_formulas(wb) -> None:
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                as_text(cell)
+
+
+def _xlsx_line(ws, values: list) -> list:
+    return [_xlsx_cell(ws, v) if isinstance(v, str) and v.startswith("=") else v for v in values]
+
+
 def _xlsx_cell(ws, value, bold=False, fmt=None, header=False, size=None):
     from openpyxl.cell import WriteOnlyCell
     from openpyxl.styles import Alignment, Font, PatternFill
-    c = WriteOnlyCell(ws, value=value)
+    c = as_text(WriteOnlyCell(ws, value=value))
     if header:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="1F3A5F")
@@ -640,7 +660,7 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
         return _xlsx_cell(ws, value, **kw)
 
     ws.append([cell(info.title, bold=True, size=14)])
-    ws.append([tr("Firma: {0}", info.company_label), None, None, tr("Period: {0}", info.period_label)])
+    ws.append(_xlsx_line(ws, [tr("Firma: {0}", info.company_label), None, None, tr("Period: {0}", info.period_label)]))
     ws.append([tr("Generisano: {0}", datetime.now().strftime('%d.%m.%Y. %H:%M'))])
     ws.append([])
     ws.append([cell(c.label, header=True) for c in cols])
@@ -659,7 +679,7 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
                 line.append(Decimal(grams) / 1000 if grams else None)
             else:
                 line.append(c.text(row))
-        ws.append(line)
+        ws.append(_xlsx_line(ws, line))
     ws.append([])
     ws.append([cell(SUMMARY_TITLE, bold=True)])
     weight = cell(Decimal(totals.weight_g) / 1000, fmt='General" kg"')
@@ -704,9 +724,9 @@ def export_recipients_xlsx(session: Session, path: Path) -> int:
     ws.append([_xlsx_cell(ws, label, header=True) for label, _w in RECIPIENT_COLUMNS])
     count = 0
     for r, n, last in session.execute(stmt):
-        ws.append([r.name, _label(RecipientKind, r.kind), r.pib or "", r.registration_number or "",
+        ws.append(_xlsx_line(ws, [r.name, _label(RecipientKind, r.kind), r.pib or "", r.registration_number or "",
                    r.phone or "", r.phone2 or "", r.address or "", r.city or "", r.note or "", n or 0,
-                   _xlsx_cell(ws, last, fmt="DD.MM.YYYY") if last else ""])
+                   _xlsx_cell(ws, last, fmt="DD.MM.YYYY") if last else ""]))
         count += 1
     wb.save(path)
     return count

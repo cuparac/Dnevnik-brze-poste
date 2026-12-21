@@ -96,7 +96,7 @@ class BackupDialog(wx.Dialog):
         grid.Add(wx.StaticText(sb, label=tr("Čuvaj poslednjih:")), 0, wx.ALIGN_CENTER_VERTICAL)
         krow = wx.BoxSizer(wx.HORIZONTAL)
         krow.Add(self.keep, 0, wx.RIGHT, 6)
-        krow.Add(wx.StaticText(sb, label=tr("automatskih kopija (starije se brišu)")), 0, wx.ALIGN_CENTER_VERTICAL)
+        krow.Add(wx.StaticText(sb, label=tr("automatskih kopija, i po jednu za 7 dana i 4 nedelje")), 0, wx.ALIGN_CENTER_VERTICAL)
         grid.Add(krow)
         box.Add(grid, 0, wx.EXPAND | wx.ALL, 8)
         box.Add(wx.StaticText(sb, label=tr("Savet: izaberite folder na drugom disku ili USB-u — kopija na istom disku "

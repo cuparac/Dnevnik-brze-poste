@@ -137,7 +137,9 @@
     <li><strong>Mac:</strong> <code>~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3</code></li>
   </ul>
   <p>The exact path of the database is shown in the bottom right corner of the main window and in
-     <span class="meni">Help → About…</span>. Your data is not sent anywhere — everything stays on your computer.</p>
+     <span class="meni">Help → About…</span>. Your data stays on your computer. The program goes online only to check for a
+     new version (it sends only the name and version of the program) and when you ask for a status from City Express (it
+     sends them the number of that shipment and your API key).</p>
   <h3>First steps</h3>
   <ol>
     <li>Add your company: <span class="meni">Lists → Companies…</span> → <em>New company…</em> (chapter 3).</li>
@@ -306,7 +308,8 @@
   <h3>Editing and copying</h3>
   <ul>
     <li><strong>Editing:</strong> select a shipment and click <em>Edit</em>, press <kbd>Enter</kbd> or double-click the
-        row.</li>
+        row. (With an API key entered, double-clicking the <em>tracking number</em> of a City Express shipment opens the
+        <a href="#api-city-express">courier statuses</a>.)</li>
     <li><strong>Copying</strong> (<em>Copy shipment</em>, <kbd>Ctrl</kbd>+<kbd>D</kbd>): a new shipment with the data of
         the selected one — handy when you send to the same recipient or with the same data again. The copy has no ship date
         and no tracking number.</li>
@@ -381,8 +384,9 @@
 
 <section id="pracenje">
   <h2>8. Tracking and checking the status with the courier</h2>
-  <p>The program does not read the couriers' pages and does not use any tracking service. It opens the
-     <strong>courier's official page</strong> and copies the tracking number, and you enter the status you see.</p>
+  <p>The program opens the <strong>courier's official page</strong> and copies the tracking number, and you enter the
+     status you see; it does not read the couriers' pages. Only for City Express, if you have their API key, the program can
+     also <a href="#api-city-express">ask the courier for the status</a> itself.</p>
   <ul>
     <li><span class="meni">Shipments → Copy tracking number</span> (<kbd>Ctrl</kbd>+<kbd>C</kbd> in the table) — copies the
         number (or numbers) of the selected shipments.</li>
@@ -424,6 +428,8 @@
         Double-clicking other columns still opens the shipment for editing.</li>
     <li>The program asks City Express only when you ask for it (the button or the statuses window), for one shipment, and uses only the shipment
         statuses from the answer. The key is kept in the database on your computer (and so also in backups).</li>
+    <li>If the answer does not arrive at once, a small window “Waiting for City Express to answer…” appears.
+        <em>Cancel</em> stops the waiting; the shipment status is then not changed.</li>
     <li>The shipment number must be in the City Express form (<code>688 001/12345678</code>). For other couriers, and
         without a key, checking works through their page as before.</li>
     <li>If City Express does not accept the key, cannot find the shipment, or there is no internet connection, a message
@@ -628,8 +634,12 @@
   <p>Opened from the menu <span class="meni">File → Backups and database restore…</span>.</p>
   <ul>
     <li>An <strong>automatic backup</strong> is made every time the program closes (on from the start). The last 7 backups are
-        kept (you can set 1–100), in the <code>rezervne-kopije</code> folder next to the database or in a folder you
-        choose.</li>
+        kept (you can set 1–100), plus the last backup of each of 7 days and of each of the previous 4 weeks — so older
+        data stays available even if you close the program several times a day. The backups are in the
+        <code>rezervne-kopije</code> folder next to the database or in a folder you choose.</li>
+    <li><strong>Backup before an upgrade:</strong> when a new version of the program changes the database, it first makes a
+        backup (<code>dnevnik_pre_nadogradnje_…</code>) in the <code>rezervne-kopije</code> folder next to the database.
+        If the upgrade fails, the database is restored from that backup. The last 3 such backups are kept.</li>
     <li><strong>Second backup</strong> (optional, off at first): in <a href="#podesavanja">Settings</a> turn on
         <em>Also make a second backup in another place</em> and choose a folder, e.g. on a USB drive. It is made together
         with the automatic backup and the same number of backups is kept. If the USB drive is not connected when you close
@@ -674,8 +684,8 @@
     <li>If there is a newer one, it shows the version and the list of changes (<em>What's new</em>) — if you skipped some
         versions, the changes of all newer versions are shown, newest first.</li>
     <li><strong>Installed version</strong> (Windows): <em>Download and install</em> downloads the installer of the new version
-        (with a progress window) and checks that the file is correct; after you confirm, it closes the old version — with an
-        automatic backup — and the new version installs itself without questions and starts. The shortcuts stay the same; the
+        (with a progress window) and checks that the file is correct (size and SHA-256 checksum); after you confirm, it closes the
+        old version — with an automatic backup — and the new version installs itself without questions and starts. The shortcuts stay the same; the
         downloaded installer is deleted afterwards.</li>
     <li><strong>Portable</strong> program (Windows): <em>Download and run</em>:
       <ol>
@@ -689,6 +699,8 @@
     <li>The database stays the same; the new version upgrades it automatically. If the new version had to be saved in the
         Downloads folder (writing to the program's folder is not allowed), the old program stays where it is and you can delete
         it. Create the desktop shortcut again for the new file, because the file name contains the version number.</li>
+    <li>If GitHub does not send the checksum of the file, or the checksum does not match, the program does not start the new
+        version and tells you why — try again later or download it from the releases page.</li>
     <li>On a Mac the releases page opens, where you download and unpack the new zip.</li>
   </ul>
   <p><span class="meni">Help → About…</span> shows the version, the author and where the database and backups are (clicking a
@@ -711,7 +723,7 @@
         be imported in the other.</li>
     <li><strong>Appearance and view:</strong> appearance (see below), selection checkboxes, showing shipments in pages.</li>
     <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>.</li>
-    <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many backups are kept
+    <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many of the latest backups are kept
         (the same as in the <a href="#kopije">Backups</a> window); optionally a second backup in another place.</li>
     <li><strong>Status check through the courier:</strong> the City Express API key (see
         <a href="#api-city-express">Checking through City Express</a>).</li>
@@ -750,7 +762,7 @@
     <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Copy the selected shipment</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search (cursor in the search field)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Settings</td></tr>
-    <tr><td><kbd>Enter</kbd> / double-click (in the table)</td><td>Edit the selected shipment</td></tr>
+    <tr><td><kbd>Enter</kbd> / double-click (in the table)</td><td>Edit the selected shipment (double-click on a City Express tracking number, with an API key: courier statuses)</td></tr>
     <tr><td><kbd>Delete</kbd> (in the table)</td><td>Delete the selected shipments (asks first)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> (in the table)</td><td>Copy the numbers of the selected shipments</td></tr>
     <tr><td><kbd>Space</kbd> (in the table, with checkboxes on)</td><td>Tick or clear the row</td></tr>
@@ -781,6 +793,9 @@
   <h3>The program says the tracking number is not correct.</h3>
   <p>The number does not match the courier's rule (length, format, prefix). The rules are changed in
      <span class="meni">Lists → Couriers…</span>; for a courier without rules the number is not checked.</p>
+  <h3>The program says “the database was not upgraded”.</h3>
+  <p>The backup before the upgrade could not be made, most often because the disk is full. The database was not changed:
+     free some space and start the program again.</p>
   <h3>The update check reports an error.</h3>
   <p>Check your internet connection and try again. GitHub allows a limited number of checks per hour from one network — if it
      says so, try later. You can always download the new version from the releases page too

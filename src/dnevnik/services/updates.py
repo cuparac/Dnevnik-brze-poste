@@ -320,6 +320,10 @@ def download_asset(asset: Asset, target_dir: Path, progress: Callable[[int, int]
     """
     if not asset.url.startswith(DOWNLOAD_PREFIX):
         raise UpdateError(tr("Adresa fajla nije sa stranice izdanja ovog programa."))
+    if not asset.sha256:  # bez otiska ne može da se potvrdi da je fajl onaj koji je objavljen
+        raise UpdateError(tr("GitHub nije poslao SHA-256 otisak za ovaj fajl, pa program iz bezbednosnih razloga ne "
+                             "nastavlja. Pokušajte kasnije ili preuzmite novu verziju sa stranice izdanja:\n{0}",
+                             RELEASES_PAGE))
     target_dir = Path(target_dir)
     target = target_dir / asset.name
     part = target_dir / (asset.name + ".part")
@@ -341,7 +345,7 @@ def download_asset(asset: Asset, target_dir: Path, progress: Callable[[int, int]
                     raise UpdateError(tr("Preuzimanje je prekinuto."))
         if done != asset.size:
             raise UpdateError(tr("Fajl nije preuzet do kraja ({0} od {1} bajtova). Pokušajte ponovo.", done, asset.size))
-        if asset.sha256 and digest.hexdigest() != asset.sha256:
+        if digest.hexdigest() != asset.sha256:
             raise UpdateError(tr("SHA-256 otisak preuzetog fajla se ne slaže sa onim koji objavljuje GitHub. "
                               "Fajl nije upotrebljen."))
         os.replace(part, target)

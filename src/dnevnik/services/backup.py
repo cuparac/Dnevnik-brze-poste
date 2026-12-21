@@ -4,15 +4,18 @@
 - Vraćanje: provera izabranog fajla → automatska kopija trenutne baze → zamena sadržaja baze → otvaranje i
   migracija (kopija iz starije verzije programa se nadograđuje). Ako zamena ne uspe, vraća se kopija od pre vraćanja.
 - Automatska kopija se pravi pri zatvaranju programa (bez servisa u pozadini), prema podešavanju; čuva se
-  poslednjih N automatskih kopija u izabranom folderu.
+  poslednjih N automatskih kopija u izabranom folderu, a uz njih i po jedna za poslednjih 7 dana i 4 nedelje (1.2.6).
+- Pre nadogradnje baze na novu verziju šeme pravi se posebna kopija; ako nadogradnja ne uspe, baza se vraća iz nje.
+- Kopija se piše u `.part` fajl i dobija pravo ime tek posle provere, pa nepotpuna nikad ne liči na ispravnu.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import delete, select
@@ -28,6 +31,7 @@ KIND_BEFORE_RESTORE = "pre_vracanja"
 KIND_RESTORE = "vracanje"
 KIND_BEFORE_COMPACT = "pre_sazimanja"
 KIND_COMPACT = "sazimanje"
+KIND_BEFORE_UPGRADE = "pre_nadogradnje"
 KIND_LABELS = {
     KIND_MANUAL: tr("Ručna kopija"),
     KIND_AUTO: tr("Automatska kopija"),
@@ -36,12 +40,18 @@ KIND_LABELS = {
     KIND_RESTORE: tr("Vraćanje baze"),
     KIND_BEFORE_COMPACT: tr("Kopija pre sažimanja"),
     KIND_COMPACT: tr("Sažimanje i provera"),
+    KIND_BEFORE_UPGRADE: tr("Kopija pre nadogradnje"),
 }
 
 AUTO_PREFIX = "dnevnik_auto_"
 MANUAL_PREFIX = "dnevnik_backup_"
 COMPACT_PREFIX = "dnevnik_pre_sazimanja_"
+UPGRADE_PREFIX = "dnevnik_pre_nadogradnje_"
 DEFAULT_KEEP = 7
+KEEP_DAYS = 7  # i poslednja kopija svakog od ovih dana (računajući dan najnovije kopije)
+KEEP_WEEKS = 4  # i poslednja kopija svake od ovoliko prethodnih nedelja
+KEEP_UPGRADE = 3
+PART_SUFFIX = ".part"
 
 # Podešavanja (tabela `setting`).
 SETTING_AUTO = "auto_backup"
@@ -81,16 +91,52 @@ def create_backup(db_file: Path, target_dir: Path, prefix: str = MANUAL_PREFIX) 
         target = target_dir / f"{prefix}{stamp}_{n}.sqlite3"
         n += 1
     src = sqlite3.connect(str(db_file))
-    dst = sqlite3.connect(str(target))
+    part = target.with_name(target.name + PART_SUFFIX)
     try:
-        src.backup(dst)
-    finally:
-        dst.close()
-        src.close()
-    if not integrity_ok(target):
-        target.unlink(missing_ok=True)
-        raise BackupError(tr("Provera integriteta rezervne kopije nije uspela; kopija je obrisana."))
+        try:
+            dst = sqlite3.connect(str(part))
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        finally:
+            src.close()
+        if not integrity_ok(part):
+            raise BackupError(tr("Provera integriteta rezervne kopije nije uspela; kopija je obrisana."))
+        os.replace(part, target)
+    except BaseException:
+        _remove_part(part)
+        raise
     return target
+
+
+def _remove_part(part: Path) -> None:
+    for path in (part, part.with_name(part.name + "-journal")):
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:  # npr. izvađen USB; ostatak se briše pri sledećoj kopiji
+            pass
+
+
+def copy_before_upgrade(db_file: Path) -> Path:
+    """Kopija baze pre nadogradnje na novu verziju šeme, u podrazumevanom folderu kopija."""
+    folder = default_auto_folder(db_file)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        return create_backup(db_file, folder, UPGRADE_PREFIX)
+    except (BackupError, OSError, sqlite3.Error) as err:
+        raise BackupError(tr("Baza nije nadograđena jer kopija pre nadogradnje nije mogla da se napravi (da li ima "
+                             "mesta na disku?):\n{0}", err)) from err
+
+
+def finish_upgrade(session: Session, copy: Path) -> None:
+    """Posle uspešne nadogradnje: upis u evidenciju; čuvaju se poslednje KEEP_UPGRADE takve kopije."""
+    record(session, KIND_BEFORE_UPGRADE, copy)
+    for old in sorted(copy.parent.glob(f"{UPGRADE_PREFIX}*.sqlite3"), key=lambda p: p.name, reverse=True)[KEEP_UPGRADE:]:
+        try:
+            old.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 # --- evidencija -------------------------------------------------------------------------
@@ -172,13 +218,49 @@ def save_auto_settings(session: Session, settings: AutoSettings) -> None:
 
 
 def prune_auto_backups(folder: Path, keep: int) -> list[Path]:
-    """Briše najstarije automatske kopije (samo fajlove `dnevnik_auto_*.sqlite3`) preko broja `keep`."""
+    """Briše stare automatske kopije (samo fajlove `dnevnik_auto_*.sqlite3`).
+
+    Ostaje `keep` najnovijih, a uz njih poslednja kopija svakog od KEEP_DAYS dana i svake od KEEP_WEEKS prethodnih
+    nedelja: više zatvaranja programa u jednom danu ne sme da potroši sve starije kopije. Dani se računaju od
+    najnovije kopije, pa ni duža pauza u radu ne briše sve odjednom.
+    """
+    for part in Path(folder).glob(f"{AUTO_PREFIX}*.sqlite3{PART_SUFFIX}"):
+        _remove_part(part)
     files = sorted(Path(folder).glob(f"{AUTO_PREFIX}*.sqlite3"), key=lambda p: p.name, reverse=True)
+    kept = set(files[:keep]) | _daily_and_weekly(files)
     removed = []
-    for old in files[keep:]:
+    for old in files:
+        if old in kept:
+            continue
         old.unlink(missing_ok=True)
         removed.append(old)
     return removed
+
+
+def _backup_day(path: Path) -> date | None:
+    match = re.match(re.escape(AUTO_PREFIX) + r"(\d{8})_", path.name)
+    try:
+        return datetime.strptime(match.group(1), "%Y%m%d").date() if match else None
+    except ValueError:
+        return None
+
+
+def _daily_and_weekly(files: list[Path]) -> set[Path]:
+    """Najnovija kopija svakog dana i svake nedelje iz perioda čuvanja; `files` su od najnovije ka najstarijoj."""
+    dated = [(day, path) for path in files if (day := _backup_day(path))]
+    if not dated:
+        return set()
+    newest = dated[0][0]
+    monday = newest - timedelta(days=newest.weekday())
+    days: dict[date, Path] = {}
+    weeks: dict[date, Path] = {}
+    for day, path in dated:
+        if day > newest - timedelta(days=KEEP_DAYS):
+            days.setdefault(day, path)
+        week = day - timedelta(days=day.weekday())
+        if week >= monday - timedelta(weeks=KEEP_WEEKS):
+            weeks.setdefault(week, path)
+    return {*days.values(), *weeks.values()}
 
 
 def auto_backup(db) -> Path | None:
@@ -336,7 +418,7 @@ def restore_backup(db, source: Path, safety_dir: Path | None = None) -> RestoreR
     db.close()
     try:
         _copy_into(source, Path(db.path))
-        new_db = open_database(db.path)  # migracije: kopija iz starije verzije se nadograđuje
+        new_db = open_database(db.path, safety_copy=False)  # kopija već postoji; migracije: kopija iz starije verzije se nadograđuje
     except Exception as err:
         _copy_into(safety, Path(db.path))  # vrati stanje od pre pokušaja
         open_database(db.path).close()

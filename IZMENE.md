@@ -5,6 +5,16 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.6 — 22.12.2026.
+
+- Automatske kopije: uz poslednjih 7 čuva se i po jedna za svaki od 7 dana i svaku od prethodne 4 nedelje, pa se
+  starije kopije ne gube kad se program zatvara više puta dnevno.
+- Pre nadogradnje baze program sam napravi kopiju; ako nadogradnja ne uspe, vraća bazu iz nje.
+- Prekinuta kopija (pun disk, izvađen USB) više ne ostavlja fajl koji liči na ispravnu kopiju.
+- Excel: tekst koji počinje sa „=“ ostaje tekst i ne izvršava se kao formula.
+- Ažuriranje se ne preuzima ako GitHub ne pošalje SHA-256 otisak fajla.
+- Dok se čeka odgovor City Express-a program se ne zamrzava, a čekanje može da se prekine.
+
 ## 1.2.5 — 21.12.2026.
 
 - Provera statusa preko City Express-a: ako u *Datoteka → Podešavanja…* upišete API ključ koji ste dobili od City

@@ -214,5 +214,8 @@ def save_template(path: Path, sheet: str, fields: list[ImportField], title: str,
     help_ws.append([tr("Kolona"), tr("Opis")])
     for f in fields:
         help_ws.append([f.label + (" *" if f.required else ""), f.help])
+    from dnevnik.services.exports import no_formulas
+
+    no_formulas(wb)
     wb.save(path)
     return path

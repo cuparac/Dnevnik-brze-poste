@@ -821,8 +821,8 @@ EN = {
         "Folder:",
     "Čuvaj poslednjih:":
         "Keep the last:",
-    "automatskih kopija (starije se brišu)":
-        "automatic backups (older ones are deleted)",
+    "automatskih kopija, i po jednu za 7 dana i 4 nedelje":
+        "automatic backups, plus one for each of 7 days and 4 weeks",
     "Datum i vreme":
         "Date and time",
     "Rezultat":
@@ -1541,8 +1541,8 @@ EN = {
         "Show shipments in pages (instead of one long table)",
     "Automatska rezervna kopija":
         "Automatic backup",
-    "kopija (starije se brišu)":
-        "backups (older ones are deleted)",
+    "kopija, i po jednu za 7 dana i 4 nedelje":
+        "backups, plus one for each of 7 days and 4 weeks",
     "Ažuriranja":
         "Updates",
     "Pri svakom pokretanju proveri da li postoji nova verzija":
@@ -1964,4 +1964,15 @@ EN = {
         "General",
     "Kuriri":
         "Couriers",
+    # 1.2.6
+    "Kopija pre nadogradnje":
+        "Backup before upgrade",
+    "Baza nije nadograđena jer kopija pre nadogradnje nije mogla da se napravi (da li ima mesta na disku?):\n{0}":
+        "The database was not upgraded because the backup before the upgrade could not be made (is there free disk space?):\n{0}",
+    "GitHub nije poslao SHA-256 otisak za ovaj fajl, pa program iz bezbednosnih razloga ne nastavlja. Pokušajte kasnije ili preuzmite novu verziju sa stranice izdanja:\n{0}":
+        "GitHub did not send a SHA-256 checksum for this file, so for security reasons the program will not continue. Try again later or download the new version from the releases page:\n{0}",
+    "Provera je prekinuta.":
+        "The check was stopped.",
+    "Čeka se odgovor City Express-a…":
+        "Waiting for City Express to answer…",
 }

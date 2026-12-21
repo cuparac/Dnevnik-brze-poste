@@ -111,13 +111,36 @@ def upgrade_to_head(engine: Engine) -> None:
             connection.commit()
 
 
-def open_database(path: Path) -> Database:
-    """Otvara bazu na putanji; ako ne postoji, pravi je. Uvek primenjuje migracije."""
+def open_database(path: Path, safety_copy: bool = True) -> Database:
+    """Otvara bazu na putanji; ako ne postoji, pravi je. Uvek primenjuje migracije.
+
+    Pre nadogradnje postojeće baze pravi se kopija (1.2.6). Migracija u SQLite-u nije uvek poništiva do kraja (npr.
+    napravljena tabela ostaje), pa se posle neuspele nadogradnje sadržaj baze vraća iz te kopije.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     # hide_parameters: poruke grešaka baze ne sadrže vrednosti (podatke iz pošiljaka) — važi i za dnevnik grešaka.
     engine = create_engine(f"sqlite:///{path}", hide_parameters=True)
     event.listen(engine, "connect", _enable_foreign_keys)
-    upgrade_to_head(engine)
+    copy = None
+    try:
+        revision = current_revision(engine)
+        if safety_copy and revision is not None and revision < HEAD_REVISION:
+            from dnevnik.services.backup import copy_before_upgrade
+
+            copy = copy_before_upgrade(path)
+        upgrade_to_head(engine)
+    except Exception:
+        engine.dispose()
+        if copy is not None:
+            from dnevnik.services.backup import _copy_into
+
+            _copy_into(copy, path)
+        raise
     factory = sessionmaker(bind=engine, expire_on_commit=False)
+    if copy is not None:
+        from dnevnik.services.backup import finish_upgrade
+
+        with factory() as session:
+            finish_upgrade(session, copy)
     return Database(path=path, engine=engine, session_factory=factory)

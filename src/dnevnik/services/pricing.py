@@ -311,6 +311,9 @@ def export_template(session: Session, path: Path) -> Path:
     for r in rows:
         help_ws.append(r)
     help_ws["A1"].font = Font(bold=True, size=13)
+    from dnevnik.services.exports import no_formulas
+
+    no_formulas(wb)
     wb.save(path)
     return path
 

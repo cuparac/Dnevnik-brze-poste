@@ -22,9 +22,11 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.5 — provera statusa preko City Express-a (sa vašim API ključem); obaveštenje o ranijim povratima primaoca; mesečni izveštaj, trošak povrata i druga rezervna kopija (po želji); pregledi „Kasne sa isporukom“ i „Otkup kasni“, predaja kuriru sa PDF spiskom za potpis; srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
-> ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
-> verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
+> **Stanje:** verzija 1.2.6. Novo u poslednjim verzijama: bolje čuvanje rezervnih kopija i kopija pre nadogradnje
+> baze (1.2.6), provera statusa preko City Express-a sa vašim API ključem (1.2.5), obaveštenje o ranijim povratima
+> primaoca (1.2.4), mesečni izveštaj, trošak povrata i druga rezervna kopija (1.2.3). Šta je novo u svakoj verziji:
+> [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po verzijama…*). Podaci iz ranijih verzija ostaju i posle
+> ažuriranja.
 
 ## English
 
@@ -73,6 +75,7 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 - Zvanična stranica za praćenje kod kurira jednim klikom (broj se kopira).
 - Provera statusa pošiljku po pošiljku uz ručni upis onoga što piše kod kurira; za City Express i automatski
   predlog statusa preko njihovog API-ja (potreban je vaš ključ od City Express-a).
+- Svi statusi jedne pošiljke kod City Express-a u posebnom prozoru (dvoklik na broj pošiljke, uz upisan ključ).
 
 **Finansije**
 - Fakture kurira za poštarinu i isplate otkupa (i delimične), sa statusima i istorijom.
@@ -95,6 +98,7 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 
 **Sigurnost podataka i ostalo**
 - Automatska rezervna kopija pri svakom zatvaranju (po želji i druga, npr. na USB), ručna kopija i vraćanje baze iz kopije.
+- Kopija pre nadogradnje baze na novu verziju; ako nadogradnja ne uspe, baza se vraća iz nje.
 - Svetli i tamni izgled; sva podešavanja na jednom mestu (*Datoteka → Podešavanja…*), uz vraćanje
   podrazumevanih.
 - Pregledi pošiljaka koje kasne i otkupa koji nisu isplaćeni na vreme (rokovi se podešavaju).
@@ -185,10 +189,14 @@ Baza podataka (jedan SQLite fajl):
 - **Windows:** `%APPDATA%\DnevnikBrzePoste\dnevnik.sqlite3`
 - **macOS:** `~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3`
 
-Tačna putanja piše u statusnoj traci glavnog prozora i u *Pomoć → O programu…*. Program ne šalje podatke nigde.
+Tačna putanja piše u statusnoj traci glavnog prozora i u *Pomoć → O programu…*. Podaci ostaju na vašem računaru.
+Program se javlja na internet samo u dva slučaja: kada proverava novu verziju (GitHub-u šalje samo naziv i verziju
+programa) i kada vi zatražite status kod City Express-a (njima šalje broj te pošiljke i vaš API ključ). Stranicu
+kurira za praćenje otvara vaš pregledač.
 
-Pri svakom zatvaranju program pravi **automatsku rezervnu kopiju** (čuva poslednjih 7, može 1–100) u folderu
-`rezervne-kopije` pored baze ili u folderu koji izaberete. U *Datoteka → Rezervne kopije i vraćanje baze…* su
+Pri svakom zatvaranju program pravi **automatsku rezervnu kopiju** u folderu `rezervne-kopije` pored
+baze ili u folderu koji izaberete. Čuva se poslednjih 7 kopija (može 1–100), a uz njih i poslednja kopija svakog od 7
+dana i svake od prethodne 4 nedelje. Kad nova verzija programa menja bazu, pre toga sama napravi još jednu kopiju. U *Datoteka → Rezervne kopije i vraćanje baze…* su
 ručna kopija (npr. na USB), vraćanje baze iz kopije i evidencija svih kopija. Savet: automatske kopije čuvajte
 na drugom disku ili USB-u.
 
@@ -211,6 +219,8 @@ pokretanju*.
   instalira sama i pokreće.
 - **Windows, portable:** *Preuzmi i pokreni* preuzima novu verziju (uz istu proveru), zatvara staru uz automatsku
   rezervnu kopiju, pokreće novu i briše stari fajl programa.
+- Ako GitHub ne pošalje SHA-256 otisak ili se otisak ne slaže, program novu verziju ne pokreće; tada je preuzmite sa
+  [stranice izdanja](https://github.com/cuparac/Dnevnik-brze-poste/releases).
 - **macOS:** otvara se stranica izdanja, odakle se preuzima novi zip.
 
 Baza ostaje ista; nova verzija je sama nadogradi.
@@ -220,8 +230,8 @@ Baza ostaje ista; nova verzija je sama nadogradi.
 <details>
 <summary><b>Da li je potreban internet?</b></summary>
 
-Ne. Internet je potreban samo za proveru novih verzija (pri pokretanju i na klik) i za otvaranje stranice za
-praćenje kod kurira. Bez interneta program radi isto, samo ne javlja nove verzije.
+Ne. Internet je potreban samo za proveru novih verzija (pri pokretanju i na klik), za otvaranje stranice za
+praćenje kod kurira i za proveru statusa preko City Express-a. Bez interneta program radi isto, samo ne javlja nove verzije.
 </details>
 
 <details>

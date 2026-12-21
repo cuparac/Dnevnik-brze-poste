@@ -2786,3 +2786,42 @@ def test_courier_statuses_other_courier(frame, db, no_dialogs, monkeypatch):
     assert not frame.show_courier_statuses() and "samo City Express" in messages[-1]
     menu = frame.GetMenuBar().GetMenu(frame.GetMenuBar().FindMenu("Pošiljke"))
     assert "Statusi kod kurira…" in [i.GetItemLabelText() for i in menu.GetMenuItems()]
+
+
+def test_waiting_for_courier_does_not_freeze(frame, monkeypatch):
+    """1.2.6: kurir se pita u pomoćnoj niti; prozor obrađuje događaje i čekanje može da se prekine."""
+    import threading
+
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.ui import status_check as scu
+
+    release = threading.Event()
+    main = threading.get_ident()
+    result = ce.Result((), False)
+
+    def slow(key, number):
+        assert threading.get_ident() != main
+        release.wait(10)
+        return result
+
+    monkeypatch.setattr(scu, "WAIT_BEFORE_DIALOG_S", 0.01)
+    monkeypatch.setattr(scu, "api_check", slow)
+    wx.CallLater(100, release.set)  # okida samo ako glavna nit obrađuje događaje
+    assert scu.ask_courier(frame, "k", "1") is result
+    release.clear()
+
+    def press_stop():
+        next(w for w in wx.GetTopLevelWindows() if isinstance(w, scu.WaitDialog)).cancel()
+
+    wx.CallLater(100, press_stop)
+    with pytest.raises(ce.CityExpressError, match="prekinuta"):
+        scu.ask_courier(frame, "k", "1")
+    release.set()
+    assert frame.IsEnabled()
+
+    def failing(key, number):
+        raise ce.CityExpressError("greška kurira")
+
+    monkeypatch.setattr(scu, "api_check", failing)
+    with pytest.raises(ce.CityExpressError, match="greška kurira"):
+        scu.ask_courier(frame, "k", "1")

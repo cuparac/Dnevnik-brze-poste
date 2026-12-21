@@ -135,7 +135,9 @@
     <li><strong>Mac:</strong> <code>~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3</code></li>
   </ul>
   <p>Tačna putanja baze piše u donjem desnom uglu glavnog prozora i u <span class="meni">Pomoć → O programu…</span>.
-     Podaci se ne šalju nigde — sve ostaje na vašem računaru.</p>
+     Podaci ostaju na vašem računaru. Program se javlja na internet samo kada proverava novu verziju (šalje samo
+     naziv i verziju programa) i kada vi zatražite status kod City Express-a (njima šalje broj te pošiljke i vaš API
+     ključ).</p>
   <h3>Prvi koraci</h3>
   <ol>
     <li>Dodajte svoju firmu: <span class="meni">Šifarnici → Firme…</span> → <em>Nova firma…</em> (poglavlje 3).</li>
@@ -292,7 +294,8 @@
   <h3>Izmena i kopija</h3>
   <ul>
     <li><strong>Izmena:</strong> označite pošiljku i kliknite <em>Izmeni</em>, pritisnite <kbd>Enter</kbd> ili
-        dvokliknite red.</li>
+        dvokliknite red. (Uz upisan API ključ, dvoklik na <em>broj pošiljke</em> City Express-a otvara
+        <a href="#api-city-express">statuse kod kurira</a>.)</li>
     <li><strong>Kopija</strong> (<em>Kopiraj pošiljku</em>, <kbd>Ctrl</kbd>+<kbd>D</kbd>): nova pošiljka sa podacima
         označene — zgodno kad istom primaocu ili sa istim podacima šaljete ponovo. Kopija nema datum slanja ni broj
         pošiljke.</li>
@@ -362,8 +365,9 @@
 
 <section id="pracenje">
   <h2>8. Praćenje i provera statusa kod kurira</h2>
-  <p>Program ne čita stranice kurira i ne koristi nikakav servis za praćenje. On otvara <strong>zvaničnu stranicu
-     kurira</strong> i kopira broj pošiljke, a status koji vidite upisujete sami.</p>
+  <p>Program otvara <strong>zvaničnu stranicu kurira</strong> i kopira broj pošiljke, a status koji vidite upisujete
+     sami; stranice kurira ne čita. Samo za City Express, ako imate njihov API ključ, program može i sam da
+     <a href="#api-city-express">pita kurira za status</a>.</p>
   <ul>
     <li><span class="meni">Pošiljke → Kopiraj broj pošiljke</span> (<kbd>Ctrl</kbd>+<kbd>C</kbd> u tabeli) — kopira
         broj (ili brojeve) označenih pošiljaka.</li>
@@ -405,6 +409,8 @@
         Dvoklik na ostale kolone i dalje otvara izmenu pošiljke.</li>
     <li>Program pita City Express samo kada vi to zatražite (dugme ili prozor sa statusima), za jednu pošiljku, i od odgovora koristi samo
         statuse pošiljke. Ključ se čuva u bazi na vašem računaru (pa i u rezervnim kopijama).</li>
+    <li>Ako odgovor ne stigne odmah, pojavi se mali prozor „Čeka se odgovor City Express-a…“. <em>Prekini</em>
+        zaustavlja čekanje; status pošiljke se tada ne menja.</li>
     <li>Broj pošiljke mora biti u obliku City Express-a (<code>688 001/12345678</code>). Za ostale kurire, i bez
         ključa, provera ide preko njihove stranice kao do sada.</li>
     <li>Ako City Express ne prihvati ključ, ne pronađe pošiljku ili nema veze sa internetom, poruka se pojavi u
@@ -608,8 +614,12 @@
   <p>Otvara se iz menija <span class="meni">Datoteka → Rezervne kopije i vraćanje baze…</span>.</p>
   <ul>
     <li><strong>Automatska kopija</strong> se pravi pri svakom zatvaranju programa (uključeno od početka). Čuva se
-        poslednjih 7 kopija (može 1–100), u folderu <code>rezervne-kopije</code> pored baze ili u folderu koji
-        izaberete.</li>
+        poslednjih 7 kopija (može 1–100), a uz njih i poslednja kopija svakog od 7 dana i svake od prethodne 4
+        nedelje — tako stariji podaci ostaju i kad program zatvarate više puta dnevno. Kopije su u folderu
+        <code>rezervne-kopije</code> pored baze ili u folderu koji izaberete.</li>
+    <li><strong>Kopija pre nadogradnje:</strong> kad nova verzija programa menja bazu, pre toga sama napravi kopiju
+        (<code>dnevnik_pre_nadogradnje_…</code>) u folderu <code>rezervne-kopije</code> pored baze. Ako nadogradnja
+        ne uspe, baza se vraća iz te kopije. Čuvaju se poslednje 3 takve kopije.</li>
     <li><strong>Druga kopija</strong> (po želji, na početku isključena): u
         <a href="#podesavanja">Podešavanjima</a> uključite <em>Napravi i drugu kopiju na drugom mestu</em> i izaberite
         folder, npr. na USB-u. Pravi se zajedno sa automatskom i čuva se isti broj kopija. Ako USB nije priključen pri
@@ -656,7 +666,7 @@
         verzije, vide se izmene svih novijih verzija, najnovija prva.</li>
     <li><strong>Instalirana verzija</strong> (Windows):
         <em>Preuzmi i instaliraj</em> preuzima instalaciju nove verzije (sa prozorom napretka) i proverava da je fajl
-        ispravan; posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — a nova verzija se instalira
+        ispravan (veličina i SHA-256 otisak); posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — a nova verzija se instalira
         sama, bez pitanja, i pokreće. Prečice ostaju iste; preuzeta instalacija se posle briše.</li>
     <li><strong>Portable</strong> program (Windows): <em>Preuzmi i pokreni</em>:
       <ol>
@@ -670,6 +680,8 @@
     <li>Baza ostaje ista; nova verzija je sama nadogradi. Ako je nova verzija morala da se sačuva u folder Preuzimanja
         (u folder programa nije dozvoljen upis), stari program ostaje gde je i možete ga obrisati. Prečicu na radnoj
         površini napravite ponovo za novi fajl, jer naziv fajla sadrži broj verzije.</li>
+    <li>Ako GitHub ne pošalje otisak fajla ili se otisak ne slaže, program ne pokreće novu verziju i javi zašto —
+        pokušajte kasnije ili je preuzmite sa stranice izdanja.</li>
     <li>Na Mac-u se otvara stranica izdanja, gde se preuzima i raspakuje novi zip.</li>
   </ul>
   <p><span class="meni">Pomoć → O programu…</span> prikazuje verziju, autora i gde su baza i kopije
@@ -694,7 +706,7 @@
         drugom.</li>
     <li><strong>Izgled i prikaz:</strong> izgled (vidi ispod), kućice za označavanje redova, prikaz po stranama.</li>
     <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>.</li>
-    <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko kopija se čuva
+    <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko poslednjih kopija se čuva
         (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>); po želji i druga kopija na drugom mestu.</li>
     <li><strong>Provera statusa preko kurira:</strong> API ključ za City Express (vidi
         <a href="#api-city-express">Provera preko City Express-a</a>).</li>
@@ -735,7 +747,7 @@
     <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Kopiraj označenu pošiljku</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Pretraga (kursor u polje za pretragu)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Podešavanja</td></tr>
-    <tr><td><kbd>Enter</kbd> / dvoklik (u tabeli)</td><td>Izmeni označenu pošiljku</td></tr>
+    <tr><td><kbd>Enter</kbd> / dvoklik (u tabeli)</td><td>Izmeni označenu pošiljku (dvoklik na broj pošiljke City Express-a, uz API ključ: statusi kod kurira)</td></tr>
     <tr><td><kbd>Delete</kbd> (u tabeli)</td><td>Obriši označene pošiljke (uz potvrdu)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> (u tabeli)</td><td>Kopiraj broj označenih pošiljaka</td></tr>
     <tr><td><kbd>Razmak</kbd> (u tabeli, uz uključene kućice)</td><td>Štikliraj ili poništi red</td></tr>
@@ -767,6 +779,9 @@
   <h3>Program javlja da broj pošiljke nije ispravan.</h3>
   <p>Broj ne odgovara pravilu kurira (dužina, oblik, početak). Pravila se menjaju u
      <span class="meni">Šifarnici → Kurirske službe…</span>; za kurira bez pravila broj se ne proverava.</p>
+  <h3>Program javlja da „baza nije nadograđena“.</h3>
+  <p>Kopija pre nadogradnje nije mogla da se napravi, najčešće zato što na disku nema mesta. Baza nije menjana:
+     oslobodite prostor i pokrenite program ponovo.</p>
   <h3>Provera ažuriranja javlja grešku.</h3>
   <p>Proverite internet vezu i pokušajte ponovo. GitHub dozvoljava ograničen broj provera na sat sa jedne mreže —
      ako to javi, pokušajte kasnije. Novu verziju uvek možete preuzeti i sa stranice izdanja
