@@ -5,6 +5,15 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.5 — 21.12.2026.
+
+- Provera statusa preko City Express-a: ako u *Datoteka → Podešavanja…* upišete API ključ koji ste dobili od City
+  Express-a, u prozoru „Provera statusa kod kurira“ dugme *Proveri kod City Express-a* prikaže poslednji status
+  pošiljke i označi predlog. Upisuje se tek kada vi kliknete *Upiši*. Za ostale kurire i bez ključa sve ide kao do sada.
+- Uz ključ, dvoklik na broj pošiljke City Express-a (ili desni klik → *Statusi kod kurira…*) otvara prozor sa svim
+  statusima pošiljke kod kurira i predlogom statusa, koji se upisuje dugmetom *Upiši predlog*.
+- Podešavanja su podeljena na kartice (Opšte, Rezervne kopije, Kuriri, Ažuriranja), pa je prozor manji.
+
 ## 1.2.4 — 19.12.2026.
 
 - Pri unosu pošiljke: ako je primalac ranije vraćao pošiljke, ispod imena piše npr. „Ranije vraćeno: 2 od 5

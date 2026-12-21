@@ -17,7 +17,7 @@ import wx
 from dnevnik import i18n
 from dnevnik.dates import format_date
 from dnevnik.i18n import LANGUAGE_SETTING, LANGUAGES, SERBIAN, tr
-from dnevnik.services import updates
+from dnevnik.services import cityexpress_api, updates
 from dnevnik.services.backup import DEFAULT_KEEP, AutoSettings, BackupError, auto_settings, default_auto_folder
 from dnevnik.services.backup import save_auto_settings
 from dnevnik.services.settings import get_setting, set_setting
@@ -46,6 +46,7 @@ class Values:
     cod_late_days: int = DEFAULT_COD_LATE_DAYS
     second_enabled: bool = False
     second_folder: str = ""
+    city_express_key: str = ""
 
 
 def default_values(db_path: Path) -> Values:
@@ -62,12 +63,12 @@ class SettingsDialog(wx.Dialog):
         self.db = db
         self.needs_restart = self.language_changed = False
 
-        # Okviri su u delu koji se pomera ako prozor ne staje na manji ekran; dugmad su uvek vidljiva.
-        self.page = wx.ScrolledWindow(self, style=wx.VSCROLL)
-        self.page.SetScrollRate(0, 12)
+        # Kartice (1.2.5, zahtev vlasnika): prozor ostaje mali i na manjem ekranu; dugmad su uvek vidljiva.
+        self.book = wx.Notebook(self)
+        tabs = {name: wx.Panel(self.book) for name in ("general", "backup", "couriers", "updates")}
 
         # Opšte
-        general = wx.StaticBoxSizer(wx.VERTICAL, self.page, tr("Izgled i prikaz"))
+        general = wx.StaticBoxSizer(wx.VERTICAL, tabs["general"], tr("Izgled i prikaz"))
         gb = general.GetStaticBox()
         self.look = wx.Choice(gb, choices=[label for _v, label in appearance.CHOICES])
         self.look.SetMinSize((self.FromDIP(300), -1))  # ceo naziv „Sistemski (kao operativni sistem)“
@@ -91,7 +92,7 @@ class SettingsDialog(wx.Dialog):
         general.Add(self.paged, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # Rokovi (pregledi „Kasne sa isporukom“ i „Otkup kasni“)
-        limits = wx.StaticBoxSizer(wx.VERTICAL, self.page, tr("Rokovi"))
+        limits = wx.StaticBoxSizer(wx.VERTICAL, tabs["general"], tr("Rokovi"))
         lb = limits.GetStaticBox()
         self.late_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_LATE_DAYS)
         self.cod_late_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_COD_LATE_DAYS)
@@ -104,7 +105,7 @@ class SettingsDialog(wx.Dialog):
         limits.Add(limit_grid, 0, wx.ALL, 8)
 
         # Rezervne kopije
-        backup = wx.StaticBoxSizer(wx.VERTICAL, self.page, tr("Automatska rezervna kopija"))
+        backup = wx.StaticBoxSizer(wx.VERTICAL, tabs["backup"], tr("Automatska rezervna kopija"))
         bb = backup.GetStaticBox()
         self.backup_enabled = wx.CheckBox(bb, label=tr("Napravi kopiju pri svakom zatvaranju programa"))
         self.backup_folder = FolderField(bb, tr("Folder za automatske kopije"))
@@ -132,7 +133,7 @@ class SettingsDialog(wx.Dialog):
             check.Bind(wx.EVT_CHECKBOX, lambda e: self._update_second())
 
         # Ažuriranja
-        upd = wx.StaticBoxSizer(wx.VERTICAL, self.page, tr("Ažuriranja"))
+        upd = wx.StaticBoxSizer(wx.VERTICAL, tabs["updates"], tr("Ažuriranja"))
         ub = upd.GetStaticBox()
         self.update_check = wx.CheckBox(ub, label=tr("Pri svakom pokretanju proveri da li postoji nova verzija"))
         self.reminder_label = wx.StaticText(ub, label="")
@@ -146,6 +147,20 @@ class SettingsDialog(wx.Dialog):
         upd.Add(reminder_row, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         upd.Add(wx.StaticText(ub, label=tr("Ručna provera je uvek u meniju Pomoć → Proveri ažuriranja…")), 0,
                 wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+
+        # Provera statusa preko API-ja kurira (1.2.5): ključ dobija korisnik od kurira, uz ugovor sa njim.
+        api = wx.StaticBoxSizer(wx.VERTICAL, tabs["couriers"], tr("Provera statusa preko kurira"))
+        ab = api.GetStaticBox()
+        self.city_express_key = wx.TextCtrl(ab)
+        self.city_express_key.SetHint(tr("ključ koji ste dobili od City Express-a"))
+        key_row = wx.BoxSizer(wx.HORIZONTAL)
+        key_row.Add(wx.StaticText(ab, label=tr("API ključ za City Express:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        key_row.Add(self.city_express_key, 1, wx.EXPAND)
+        api.Add(key_row, 0, wx.EXPAND | wx.ALL, 8)
+        api.Add(wx.StaticText(ab, label=tr(
+            "Ključ daje City Express svojim korisnicima (uz ugovor). Program pita City Express samo kada u prozoru\n"
+            "„Provera statusa kod kurira“ kliknete „Proveri kod City Express-a“. Bez ključa provera ide kao do sada.")),
+            0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # Dugmad
         self.defaults_btn = wx.Button(self, label=tr("Vrati podrazumevana podešavanja"))
@@ -163,24 +178,28 @@ class SettingsDialog(wx.Dialog):
         buttons.Add(self.save_btn, 0, wx.RIGHT, 6)
         buttons.Add(cancel, 0)
 
-        boxes = wx.BoxSizer(wx.VERTICAL)
-        for box in (general, limits, backup, upd):
-            boxes.Add(box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
-        self.page.SetSizer(boxes)
+        for name, title, boxes in (("general", tr("Opšte"), (general, limits)),
+                                   ("backup", tr("Rezervne kopije"), (backup,)),
+                                   ("couriers", tr("Kuriri"), (api,)),
+                                   ("updates", tr("Ažuriranja"), (upd,))):
+            column = wx.BoxSizer(wx.VERTICAL)
+            for box in boxes:
+                column.Add(box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
+            column.AddSpacer(12)
+            tabs[name].SetSizer(column)
+            self.book.AddPage(tabs[name], title)
+        self.tabs = tabs
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.page, 1, wx.EXPAND)
+        sizer.Add(self.book, 1, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 12)
         sizer.Add(buttons, 0, wx.EXPAND | wx.ALL, 12)
         self.SetSizer(sizer)
         self.saved = self.load()
         self.show(self.saved)
-        natural = boxes.CalcMin()
         area = screen_area(frame)
-        room = area.height - buttons.CalcMin().height - 24 - 80  # dugmad, margine, naslovna traka i ivice
-        width = min(max(self.FromDIP(660), natural.width + 20), area.width - 20)
-        self.page.SetMinSize((width, min(natural.height, room)))
-        self.page.SetVirtualSize(natural)
         self.Fit()
-        self.SetMinSize((min(width, self.FromDIP(420)), min(self.GetSize().height, self.FromDIP(320))))
+        width = min(max(self.GetSize().width, self.FromDIP(620)), area.width - 20)
+        self.SetSize((width, min(self.GetSize().height, area.height - 20)))
+        self.SetMinSize(self.GetSize())
         self.CentreOnParent()
 
     # --- vrednosti -----------------------------------------------------------------------
@@ -191,10 +210,11 @@ class SettingsDialog(wx.Dialog):
             update_check = updates.auto_check_enabled(s)
             language = get_setting(s, LANGUAGE_SETTING)
             late_days, cod_late_days = late_limits(s)
+            city_express_key = get_setting(s, cityexpress_api.KEY_SETTING) or ""
         return Values(look, self.frame.checkboxes_shown(), self.frame.paged, cfg.enabled, str(cfg.folder),
                       cfg.keep, update_check, language=language if language in LANGUAGE_CODES else SERBIAN,
                       late_days=late_days, cod_late_days=cod_late_days, second_enabled=cfg.second_enabled,
-                      second_folder=str(cfg.second_folder or ""))
+                      second_folder=str(cfg.second_folder or ""), city_express_key=city_express_key)
 
     def show(self, v: Values) -> None:
         self.language.SetSelection(LANGUAGE_CODES.index(v.language))
@@ -209,6 +229,7 @@ class SettingsDialog(wx.Dialog):
         self.cod_late_days.SetValue(v.cod_late_days)
         self.second_enabled.SetValue(v.second_enabled)
         self.second_folder.SetPath(v.second_folder)
+        self.city_express_key.SetValue(v.city_express_key)
         self._update_second()
         self.clear_pending = v.clear_reminder
         self._show_reminder()
@@ -219,7 +240,7 @@ class SettingsDialog(wx.Dialog):
                       self.backup_keep.GetValue(), self.update_check.GetValue(), self.clear_pending,
                       LANGUAGE_CODES[self.language.GetSelection()], self.late_days.GetValue(),
                       self.cod_late_days.GetValue(), self.second_enabled.GetValue(),
-                      self.second_folder.GetPath().strip())
+                      self.second_folder.GetPath().strip(), self.city_express_key.GetValue().strip())
 
     def _update_second(self) -> None:
         """Druga kopija se pravi zajedno sa automatskom, pa zavisi od nje."""
@@ -247,15 +268,18 @@ class SettingsDialog(wx.Dialog):
         else:
             self.reminder_label.SetLabel(tr("Nema odloženog podsećanja."))
         self.clear_reminder_btn.Enable(bool(active) and not self.clear_pending)
-        self.page.Layout()
+        self.tabs["updates"].Layout()
 
     def _clear_reminder(self) -> None:
         self.clear_pending = True
         self._show_reminder()
 
     def reset_defaults(self) -> None:
-        """Popuni prozor podrazumevanim vrednostima (čuvaju se tek na „Sačuvaj“); izabrani jezik ostaje."""
-        self.show(replace(default_values(self.db.path), language=self.values().language))
+        """Popuni prozor podrazumevanim vrednostima (čuvaju se tek na „Sačuvaj“); izabrani jezik i API ključ
+        ostaju (ključ nije podešavanje izgleda, nego pristupni podatak kod kurira)."""
+        current = self.values()
+        self.show(replace(default_values(self.db.path), language=current.language,
+                          city_express_key=current.city_express_key))
 
     # --- čuvanje i zatvaranje ------------------------------------------------------------
     def save(self) -> bool:
@@ -280,6 +304,8 @@ class SettingsDialog(wx.Dialog):
                     updates.clear_reminder(s)
                 if v.language != self.saved.language:
                     set_setting(s, LANGUAGE_SETTING, v.language)
+                if v.city_express_key != self.saved.city_express_key:
+                    set_setting(s, cityexpress_api.KEY_SETTING, v.city_express_key or None)
         except BackupError as err:
             dialogs.show_errors(self, [str(err)])
             return False

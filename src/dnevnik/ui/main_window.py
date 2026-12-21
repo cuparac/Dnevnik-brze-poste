@@ -17,7 +17,7 @@ from dnevnik.db.session import Database
 from dnevnik import i18n
 from dnevnik.i18n import tr
 from dnevnik.money import format_amount
-from dnevnik.services import ValidationError
+from dnevnik.services import ValidationError, cityexpress_api
 from dnevnik.services.backup import BackupError, SecondBackupError, auto_backup
 from dnevnik.services.companies import list_companies
 from dnevnik.services.couriers import list_couriers
@@ -291,7 +291,7 @@ class MainFrame(wx.Frame):
         self.grid.Bind(gridlib.EVT_GRID_LABEL_RIGHT_CLICK, self._on_label_right_click)
         self.grid.Bind(gridlib.EVT_GRID_COL_MOVE, self._on_col_move)
         self.grid.Bind(gridlib.EVT_GRID_COL_SIZE, self._on_col_size)
-        self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_DCLICK, lambda e: self.on_edit(None))
+        self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_DCLICK, self._on_cell_dclick)
         self.grid.Bind(gridlib.EVT_GRID_CELL_LEFT_CLICK, self._on_cell_click)
         self.grid.Bind(gridlib.EVT_GRID_CELL_RIGHT_CLICK, self._on_cell_right_click)
         self.grid.Bind(wx.EVT_KEY_DOWN, self._on_grid_key)
@@ -401,6 +401,7 @@ class MainFrame(wx.Frame):
         self._menu(m_ship, tr("Kopiraj broj pošiljke"), lambda e: self.copy_tracking_numbers())
         self._menu(m_ship, tr("Otvori stranicu za praćenje"), lambda e: self.open_tracking_page())
         self._menu(m_ship, tr("Provera statusa kod kurira…"), lambda e: self.on_status_check())
+        self._menu(m_ship, tr("Statusi kod kurira…"), lambda e: self.show_courier_statuses())
         m_reg = wx.Menu()
         self._menu(m_reg, tr("Firme…"), self.on_companies)
         self._menu(m_reg, tr("Primaoci…"), self.on_recipients)
@@ -1157,6 +1158,41 @@ class MainFrame(wx.Frame):
         self.status.SetStatusText(status_check_ui.summary_text(len(set(changed)), total), 0)
         return changed
 
+    def show_courier_statuses(self) -> bool:
+        """Prozor sa svim statusima označene pošiljke kod kurira (1.2.5; za sada City Express uz API ključ)."""
+        ids = self._need_selection(single=True)
+        if not ids:
+            return False
+        row = self.table.rows[self.selected_rows()[0]]
+        if row.courier_name != cityexpress_api.COURIER_NAME:
+            wx.MessageBox(tr("Statuse kod kurira program za sada može da pita samo City Express. Za kurira {0} "
+                             "koristite „Otvori stranicu za praćenje“.", row.courier_name), APP_NAME,
+                          wx.OK | wx.ICON_INFORMATION, self)
+            return False
+        if not status_check_ui.can_ask_courier(self.db, row.courier_name):
+            wx.MessageBox(tr("Za statuse kod City Express-a upišite API ključ koji ste dobili od njih: "
+                             "Datoteka → Podešavanja → Kuriri."), APP_NAME,
+                          wx.OK | wx.ICON_INFORMATION, self)
+            return False
+        with status_check_ui.CourierStatusDialog(self, self.db, row.id) as dlg:
+            dlg.ShowModal()
+            saved = dlg.saved
+        if saved:
+            self.refresh(ids)
+            self.status.SetStatusText(tr("Status pošiljke je upisan po statusima kurira."), 0)
+        return True
+
+    def _on_cell_dclick(self, event: gridlib.GridEvent) -> None:
+        """Dvoklik na broj pošiljke kod City Express-a (uz API ključ) otvara statuse kod kurira; inače izmena."""
+        row, col = event.GetRow(), event.GetCol()
+        if 0 <= row < len(self.table.rows) and 0 <= col < len(COLUMNS) and \
+                self._col_key(col) == "tracking_number" and self.table.rows[row].tracking_number and \
+                status_check_ui.can_ask_courier(self.db, self.table.rows[row].courier_name):
+            self.select_rows([row])
+            self.show_courier_statuses()
+            return
+        self.on_edit(None)
+
     def on_handover(self) -> list[int]:
         """Pošiljke → Predaja kuriru: zbirno „Kurir preuzeo“ i PDF spisak sa mestom za potpis."""
         from dnevnik.ui.handover import HandoverDialog
@@ -1357,7 +1393,8 @@ class MainFrame(wx.Frame):
             (tr("Izmeni…"), self.on_edit), (tr("Kopiraj pošiljku…"), self.on_copy),
             (tr("Kopiraj broj pošiljke"), lambda e: self.copy_tracking_numbers()),
             (tr("Otvori stranicu za praćenje"), lambda e: self.open_tracking_page()),
-            (tr("Provera statusa kod kurira…"), lambda e: self.on_status_check()), (None, None),
+            (tr("Provera statusa kod kurira…"), lambda e: self.on_status_check()),
+            (tr("Statusi kod kurira…"), lambda e: self.show_courier_statuses()), (None, None),
             (tr("Kurir preuzeo"), lambda e: self.set_pickup_selected(True)),
             (tr("Čeka kurira"), lambda e: self.set_pickup_selected(False)),
             (tr("Promeni status…"), self.on_status), (tr("Istorija pošiljke"), self.on_history), (None, None),

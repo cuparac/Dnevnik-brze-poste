@@ -2626,3 +2626,163 @@ def test_restart_command_packaged(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "platform", "linux")
     command, kw = updates.restart_command(paths.database_path())
     assert command == [sys.executable, updates.AFTER_UPDATE_ARG] and kw["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+
+
+def test_status_check_city_express_api(frame, db, no_dialogs, opened_pages, monkeypatch):
+    """1.2.5: „Proveri kod City Express-a“ samo za City Express; bez ključa poruka, sa ključem predlog statusa."""
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services.settings import set_setting
+    from dnevnik.ui import status_check as status_check_ui
+
+    _add_company(frame, db, "Firma API")
+    from dnevnik.services.couriers import list_couriers
+    from dnevnik.services.shipments import ShipmentInput, create_shipment
+
+    first = _add_shipment(frame, db, "Ana", tracking="12345678")
+    with db.session() as s:
+        bex = next(c.id for c in list_couriers(s) if c.name == "BEX")
+        second = create_shipment(s, ShipmentInput(
+            company_id=frame.current_company_id(), courier_id=bex, sent_date=date(2026, 12, 5),
+            recipient_name="Bojan", recipient_phone="064 111 222", postage="350", tracking_number="206897445")).id
+    calls, messages = [], []
+    monkeypatch.setattr(wx, "MessageBox", lambda msg, *a, **k: messages.append(msg) or wx.OK)
+
+    def fake_check(key, number):
+        calls.append((key, number))
+        return ce.Result((ce.Event(None, 44, "Pošiljka preuzeta"), ce.Event(None, 40, "Isporučeno")), False)
+
+    monkeypatch.setattr(status_check_ui, "api_check", fake_check)
+    dlg = status_check_ui.StatusCheckDialog(frame, db, [first, second])
+    assert dlg.api_button.IsShown() and dlg.api_button.IsEnabled()
+    assert dlg.check_api() is None and calls == [] and "Podešavanja" in messages[-1]  # nema ključa
+    with db.session() as s:
+        set_setting(s, ce.KEY_SETTING, "kljuc-123")
+    result = dlg.check_api()
+    assert calls == [("kljuc-123", "688 001/12345678")] and result.delivery == DeliveryStatus.DELIVERED
+    assert dlg.picked_up.GetValue() and list(DeliveryStatus)[dlg.delivery.GetSelection()] == DeliveryStatus.DELIVERED
+    assert "City Express: Isporučeno" in dlg.hint.GetLabel() and "Upiši i sledeća" in dlg.hint.GetLabel()
+    with db.session() as s:  # ništa nije upisano dok korisnik ne klikne „Upiši“
+        assert s.get(Shipment, first).delivery_status == DeliveryStatus.IN_TRANSIT.value
+
+    def failing(key, number):
+        raise ce.CityExpressError("City Express nije prihvatio API ključ.")
+
+    monkeypatch.setattr(status_check_ui, "api_check", failing)
+    dlg.select(0)
+    assert dlg.check_api() is None and "nije prihvatio" in dlg.hint.GetLabel()
+    assert list(DeliveryStatus)[dlg.delivery.GetSelection()] == DeliveryStatus.IN_TRANSIT  # predlog nije menjan
+    dlg.select(1)  # BEX: dugme se ne prikazuje i ništa se ne šalje
+    assert not dlg.api_button.IsShown() and dlg.check_api() is None
+    dlg.Destroy()
+
+
+def test_settings_city_express_key(frame, db):
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services.settings import get_setting
+    from dnevnik.ui import settings as st
+
+    dlg = st.SettingsDialog(frame, db)
+    assert [dlg.book.GetPageText(i) for i in range(dlg.book.GetPageCount())] == [
+        "Opšte", "Rezervne kopije", "Kuriri", "Ažuriranja"]
+    assert dlg.city_express_key.GetGrandParent() is dlg.book.GetPage(2)  # ključ je na kartici Kuriri
+    assert dlg.city_express_key.GetValue() == "" and not dlg.is_dirty()
+    dlg.city_express_key.SetValue("  kljuc-456 ")
+    assert dlg.is_dirty()
+    dlg.reset_defaults()  # ključ nije podešavanje izgleda: ostaje
+    assert dlg.city_express_key.GetValue() == "kljuc-456"
+    dlg.on_save()
+    with db.session() as s:
+        assert get_setting(s, ce.KEY_SETTING) == "kljuc-456"
+    dlg.Destroy()
+    dlg = st.SettingsDialog(frame, db)
+    assert dlg.city_express_key.GetValue() == "kljuc-456"
+    dlg.city_express_key.SetValue("")
+    dlg.on_save()
+    with db.session() as s:
+        assert get_setting(s, ce.KEY_SETTING) is None
+    dlg.Destroy()
+
+
+def test_courier_statuses_window_and_double_click(frame, db, no_dialogs, monkeypatch):
+    """1.2.5: „Statusi kod kurira“ — svi statusi City Express-a, predlog i upis; dvoklik na broj ga otvara."""
+    from datetime import datetime
+
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services.settings import set_setting
+    from dnevnik.ui import status_check as scu
+    from dnevnik.ui.shipment_table import COLUMNS
+
+    _add_company(frame, db, "Firma ST")
+    sid = _add_shipment(frame, db, "Ana", tracking="12345678")
+    messages, calls, opened = [], [], []
+    monkeypatch.setattr(wx, "MessageBox", lambda msg, *a, **k: messages.append(msg) or wx.OK)
+    events = (ce.Event(datetime(2026, 12, 21, 9, 0), 44, "Pošiljka preuzeta"),
+              ce.Event(datetime(2026, 12, 22, 11, 5), 40, "Isporučeno"))
+
+    def fake_check(key, number):
+        calls.append(number)
+        return ce.Result(events, False)
+
+    monkeypatch.setattr(scu, "api_check", fake_check)
+    tracking_col = next(i for i, c in enumerate(COLUMNS) if c.ident == "tracking_number")
+    recipient_col = next(i for i, c in enumerate(COLUMNS) if c.ident == "recipient_name")
+    monkeypatch.setattr(frame, "on_edit", lambda e: opened.append("izmena"))
+
+    def dclick(col):
+        evt = wx.grid.GridEvent(frame.grid.GetId(), wx.grid.wxEVT_GRID_CELL_LEFT_DCLICK, frame.grid, 0, col)
+        frame._on_cell_dclick(evt)
+
+    # Bez ključa: dvoklik na broj otvara izmenu, a meni kaže gde se upisuje ključ
+    dclick(tracking_col)
+    assert opened == ["izmena"] and calls == []
+    frame.select_rows([0])
+    assert not frame.show_courier_statuses() and "Podešavanja" in messages[-1]
+
+    with db.session() as s:
+        set_setting(s, ce.KEY_SETTING, "kljuc")
+    dlg = scu.CourierStatusDialog(frame, db, sid)
+    assert dlg.list.GetItemCount() == 2 and dlg.list.GetItemText(0, 1) == "Isporučeno"  # najnoviji prvi
+    assert dlg.list.GetItemText(0, 0) == "22.12.2026. 11:05"
+    assert "Predlog" in dlg.info.GetLabel() and dlg.save_button.IsEnabled()
+    assert dlg.save() == 2  # preuzeto + isporučena, sa izvorom provere
+    dlg.Destroy()
+    with db.session() as s:
+        assert s.get(Shipment, sid).delivery_status == DeliveryStatus.DELIVERED.value
+        assert any(h.source == "Provera statusa kod kurira" for h in status_history(s, sid))
+    dlg = scu.CourierStatusDialog(frame, db, sid)  # sada se slaže: nema šta da se upiše
+    assert "slaže" in dlg.info.GetLabel() and not dlg.save_button.IsEnabled()
+
+    def failing(key, number):
+        raise ce.CityExpressError("Nema veze sa City Express-om.")
+
+    monkeypatch.setattr(scu, "api_check", failing)
+    assert dlg.load() is None and "Nema veze" in dlg.info.GetLabel() and dlg.list.GetItemCount() == 0
+    assert not dlg.save_button.IsEnabled()
+    dlg.Destroy()
+
+    # Sa ključem: dvoklik na broj otvara prozor statusa, na drugu kolonu izmenu
+    shown = []
+    monkeypatch.setattr(scu.CourierStatusDialog, "ShowModal", lambda d: shown.append(d.item.id) or wx.ID_CLOSE)
+    dclick(tracking_col)
+    assert shown == [sid] and opened == ["izmena"]
+    dclick(recipient_col)
+    assert opened == ["izmena", "izmena"]
+
+
+def test_courier_statuses_other_courier(frame, db, no_dialogs, monkeypatch):
+    from dnevnik.services.couriers import list_couriers
+    from dnevnik.services.shipments import ShipmentInput, create_shipment
+
+    _add_company(frame, db, "Firma ST2")
+    with db.session() as s:
+        bex = next(c.id for c in list_couriers(s) if c.name == "BEX")
+        create_shipment(s, ShipmentInput(company_id=frame.current_company_id(), courier_id=bex,
+                                         sent_date=date(2026, 12, 5), recipient_name="Bojan",
+                                         recipient_phone="064 111 222", postage="350", tracking_number="206897445"))
+    frame.refresh()
+    messages = []
+    monkeypatch.setattr(wx, "MessageBox", lambda msg, *a, **k: messages.append(msg) or wx.OK)
+    frame.select_rows([0])
+    assert not frame.show_courier_statuses() and "samo City Express" in messages[-1]
+    menu = frame.GetMenuBar().GetMenu(frame.GetMenuBar().FindMenu("Pošiljke"))
+    assert "Statusi kod kurira…" in [i.GetItemLabelText() for i in menu.GetMenuItems()]

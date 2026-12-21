@@ -2,6 +2,9 @@
 
 Program samo otvara zvaničnu stranicu kurira i kopira broj pošiljke u clipboard; stranicu ne čita.
 Status koji korisnik vidi na stranici upisuje sam, pošiljku po pošiljku.
+
+Od 1.2.5: za City Express, ako je u Podešavanjima upisan API ključ, dugme „Proveri kod City Express-a“ pita
+zvanični API za tu pošiljku i označi predlog statusa; upisuje se tek na „Upiši“ (vidi `services/cityexpress_api`).
 """
 
 from __future__ import annotations
@@ -12,11 +15,14 @@ from dnevnik.dates import format_date
 from dnevnik.db.models import DeliveryStatus, PickupStatus
 from dnevnik.db.session import Database
 from dnevnik.i18n import tr
+from dnevnik.services import cityexpress_api
+from dnevnik.services.settings import get_setting
 from dnevnik.services.status_check import CheckItem, apply_check, check_items
 from dnevnik.ui.widgets import fit_to_screen
 
 # Zamenjivo u testovima (da se pregledač ne otvara, odnosno da se simulira zauzet clipboard).
 launch_browser = wx.LaunchDefaultBrowser
+api_check = cityexpress_api.check
 CLIPBOARD_TRIES = 5
 CLIPBOARD_WAIT_MS = 60
 
@@ -113,6 +119,8 @@ class StatusCheckDialog(wx.Dialog):
         # Zahtev vlasnika (4d): broj se kopira i bez ponovnog otvaranja stranice (više pošiljaka istog kurira).
         self.copy_button = wx.Button(sb, label=tr("Kopiraj broj"))
         self.copy_button.Bind(wx.EVT_BUTTON, lambda e: self.copy_number())
+        self.api_button = wx.Button(sb, label=tr("Proveri kod City Express-a"))
+        self.api_button.Bind(wx.EVT_BUTTON, lambda e: self.check_api())
         self.picked_up = wx.CheckBox(sb, label=PickupStatus.PICKED_UP.label)
         self.delivery = wx.RadioBox(sb, label=tr("Isporuka"), choices=[s.label for s in DeliveryStatus],
                                     majorDimension=2, style=wx.RA_SPECIFY_COLS)
@@ -121,17 +129,19 @@ class StatusCheckDialog(wx.Dialog):
         self.save_button.Bind(wx.EVT_BUTTON, lambda e: self.save_current())
         self.skip_button = wx.Button(sb, label=SKIP_NEXT)
         self.skip_button.Bind(wx.EVT_BUTTON, lambda e: self.skip())
+        # Dugmad su u svom redu, da naslov (primalac, kurir, broj) uvek stane ceo.
         top = wx.BoxSizer(wx.HORIZONTAL)
-        top.Add(self.title, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        top.Add(self.open_button, 0, wx.RIGHT, 6)
         top.Add(self.copy_button, 0, wx.RIGHT, 6)
-        top.Add(self.open_button, 0)
+        top.Add(self.api_button, 0)
         status_row = wx.BoxSizer(wx.HORIZONTAL)
         status_row.Add(self.picked_up, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 16)
         status_row.Add(self.delivery, 0)
         actions = wx.BoxSizer(wx.HORIZONTAL)
         actions.Add(self.save_button, 0, wx.RIGHT, 6)
         actions.Add(self.skip_button, 0)
-        box.Add(top, 0, wx.EXPAND | wx.ALL, 8)
+        box.Add(self.title, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 8)
+        box.Add(top, 0, wx.ALL, 8)
         box.Add(self.hint, 0, wx.LEFT | wx.RIGHT, 8)
         box.Add(status_row, 0, wx.EXPAND | wx.ALL, 8)
         box.Add(actions, 0, wx.ALIGN_RIGHT | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
@@ -175,7 +185,7 @@ class StatusCheckDialog(wx.Dialog):
             self.list.SetItem(idx, col, value)
 
     def _enable(self, on: bool) -> None:
-        for ctrl in (self.open_button, self.copy_button, self.picked_up, self.delivery, self.save_button,
+        for ctrl in (self.open_button, self.copy_button, self.api_button, self.picked_up, self.delivery, self.save_button,
                      self.skip_button):
             ctrl.Enable(on)
 
@@ -207,6 +217,8 @@ class StatusCheckDialog(wx.Dialog):
         problem = item.page_problem()
         self.open_button.Enable(problem is None)
         self.copy_button.Enable(bool(item.tracking_number))
+        self.api_button.Show(item.courier_name == cityexpress_api.COURIER_NAME)
+        self.api_button.Enable(bool(item.tracking_number))
         if problem:
             self.hint.SetLabel(problem)
         else:
@@ -238,6 +250,33 @@ class StatusCheckDialog(wx.Dialog):
         self.hint.SetLabel(copied_text(item.page_number, copied, item.page_prefix))
         self.Layout()
         return copied
+
+    def check_api(self) -> cityexpress_api.Result | None:
+        """Pita City Express (samo na klik) i označi predlog statusa; upis ostaje na korisniku („Upiši“)."""
+        item = self.current
+        if item is None or item.courier_name != cityexpress_api.COURIER_NAME:
+            return None
+        with self.db.session() as s:
+            key = get_setting(s, cityexpress_api.KEY_SETTING) or ""
+        if not key.strip():
+            wx.MessageBox(tr("Za proveru preko City Express-a upišite API ključ koji ste dobili od njih: "
+                             "Datoteka → Podešavanja → Kuriri.\n"
+                             "Do tada status možete proveriti na njihovoj stranici („Otvori stranicu za praćenje“)."),
+                          tr("Provera statusa kod kurira"), wx.OK | wx.ICON_INFORMATION, self)
+            return None
+        try:
+            with wx.BusyCursor():
+                result = api_check(key, item.tracking_number or "")
+        except cityexpress_api.CityExpressError as err:
+            self.hint.SetLabel(str(err))
+            self.Layout()
+            return None
+        self.picked_up.SetValue(item.picked_up or result.picked_up)
+        self.delivery.SetSelection(list(DeliveryStatus).index(result.delivery))
+        self.hint.SetLabel(result.summary() + "\n" + tr("Predlog statusa je označen ispod — proverite ga i kliknite "
+                                                       "„{0}“.", self.save_button.GetLabel()))
+        self.Layout()
+        return result
 
     def next(self) -> None:
         """Sledeća pošiljka; posle poslednje se prozor zatvara."""
@@ -271,3 +310,121 @@ class StatusCheckDialog(wx.Dialog):
             self._update_info()
         self.next()
         return count
+
+
+def api_key(db: Database) -> str:
+    with db.session() as s:
+        return (get_setting(s, cityexpress_api.KEY_SETTING) or "").strip()
+
+
+def can_ask_courier(db: Database, courier_name: str) -> bool:
+    """Da li program može da pita kurira za status (za sada samo City Express, uz upisan ključ)."""
+    return courier_name == cityexpress_api.COURIER_NAME and bool(api_key(db))
+
+
+class CourierStatusDialog(wx.Dialog):
+    """Svi statusi jedne pošiljke kod kurira (1.2.5, zahtev vlasnika): dvoklik na broj pošiljke ili desni klik →
+    „Statusi kod kurira…“. Kurir se pita pri otvaranju prozora (na zahtev korisnika) i dugmetom „Osveži“;
+    predlog statusa se upisuje tek na „Upiši predlog“."""
+
+    def __init__(self, parent, db: Database, shipment_id: int):
+        super().__init__(parent, title=tr("Statusi kod kurira"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        fit_to_screen(self, 620, 460)
+        self.db = db
+        with db.session() as s:
+            items = check_items(s, [shipment_id])
+        self.item = items[0] if items else None
+        self.result: cityexpress_api.Result | None = None
+        self.saved = False
+
+        self.title = wx.StaticText(self)
+        self.title.SetFont(self.title.GetFont().Bold())
+        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+        self.list.InsertColumn(0, tr("Vreme"), width=self.FromDIP(140))
+        self.list.InsertColumn(1, tr("Status kod kurira"), width=self.FromDIP(400))
+        self.info = wx.StaticText(self)
+        self.refresh_button = wx.Button(self, label=tr("Osveži"))
+        self.refresh_button.Bind(wx.EVT_BUTTON, lambda e: self.load())
+        self.save_button = wx.Button(self, label=tr("Upiši predlog"))
+        self.save_button.Bind(wx.EVT_BUTTON, lambda e: self.save())
+        close = wx.Button(self, wx.ID_CLOSE, tr("Zatvori"))
+        close.Bind(wx.EVT_BUTTON, lambda e: self._close())
+        self.SetEscapeId(wx.ID_CLOSE)
+        buttons = wx.BoxSizer(wx.HORIZONTAL)
+        buttons.Add(self.refresh_button, 0)
+        buttons.AddStretchSpacer()
+        buttons.Add(self.save_button, 0, wx.RIGHT, 6)
+        buttons.Add(close, 0)
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.title, 0, wx.EXPAND | wx.ALL, 12)
+        sizer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+        sizer.Add(self.info, 0, wx.EXPAND | wx.ALL, 12)
+        sizer.Add(buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        self.SetSizer(sizer)
+        if self.item is not None:
+            self.title.SetLabel(f"{self.item.recipient_name} — {self.item.courier_name} — "
+                                f"{self.item.tracking_number or tr('bez broja')}")
+        self.load()
+        self.CentreOnParent()
+
+    def _current_text(self) -> str:
+        item = self.item
+        return tr("U programu: {0}, {1}.", PickupStatus.from_bool(item.picked_up).label,
+                  DeliveryStatus(item.delivery_status).label)
+
+    def suggestion(self) -> tuple[bool, DeliveryStatus] | None:
+        """(kurir preuzeo, isporuka) po statusima kurira; preuzeto se ne skida ako je već upisano."""
+        if self.result is None or self.item is None:
+            return None
+        return self.item.picked_up or self.result.picked_up, self.result.delivery
+
+    def load(self) -> cityexpress_api.Result | None:
+        """Pita kurira i popunjava spisak; greška se prikazuje u prozoru."""
+        self.list.DeleteAllItems()
+        self.result = None
+        item = self.item
+        if item is None:
+            self.info.SetLabel(tr("Pošiljka nije pronađena."))
+        else:
+            try:
+                with wx.BusyCursor():
+                    self.result = api_check(api_key(self.db), item.tracking_number or "")
+            except cityexpress_api.CityExpressError as err:
+                self.info.SetLabel(str(err) + "\n" + self._current_text())
+        if self.result is not None:
+            for idx, event in enumerate(reversed(self.result.events)):  # najnoviji prvi
+                self.list.InsertItem(idx, f"{event.time:%d.%m.%Y. %H:%M}" if event.time else "")
+                self.list.SetItem(idx, 1, event.description)
+            picked, delivery = self.suggestion()
+            same = (picked, delivery.value) == (item.picked_up, item.delivery_status)
+            text = (self._current_text() + "\n" +
+                    (tr("Status u programu se slaže sa kurirom.") if same else
+                     tr("Predlog po statusima kurira: {0}, {1}.", PickupStatus.from_bool(picked).label,
+                        delivery.label)))
+            if not self.result.events:
+                text = tr("Kurir još nema nijedan status za ovu pošiljku.") + "\n" + self._current_text()
+            self.info.SetLabel(text)
+            self.save_button.Enable(not same and bool(self.result.events))
+        else:
+            self.save_button.Enable(False)
+        self.Layout()
+        return self.result
+
+    def save(self) -> int:
+        """Upisuje predlog (istorija: „Provera statusa kod kurira“)."""
+        proposal = self.suggestion()
+        if proposal is None:
+            return 0
+        picked, delivery = proposal
+        with self.db.session() as s:
+            count = apply_check(s, self.item.id, picked, delivery)
+        self.saved = self.saved or bool(count)
+        self._close(wx.ID_OK)
+        return count
+
+    def _close(self, code: int = wx.ID_CLOSE) -> None:
+        if self.IsModal():
+            self.EndModal(code)
+        else:
+            self.SetReturnCode(code)
+            self.Hide()

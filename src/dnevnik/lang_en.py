@@ -1891,4 +1891,77 @@ EN = {
         "Returned before: {0} of {1} shipments",
     "Vraćene bez troška":
         "Returned without cost",
+    # 1.2.5: provera statusa preko API-ja City Express-a
+    "City Express: {0}{1}":
+        "City Express: {0}{1}",
+    "Broj pošiljke nije u obliku City Express-a (688 001/12345678), pa ne može da se proveri preko API-ja.":
+        "The shipment number is not in the City Express form (688 001/12345678), so it cannot be checked through the API.",
+    "City Express je vratio grešku{0}. Pokušajte kasnije.":
+        "City Express returned an error{0}. Please try again later.",
+    "City Express: pošiljka postoji, ali još nema nijedan status.":
+        "City Express: the shipment exists but has no status yet.",
+    " — pošiljka je otkazana":
+        " — the shipment is canceled",
+    "City Express je vratio neočekivan odgovor.":
+        "City Express returned an unexpected response.",
+    "City Express je vratio pošiljku sa drugim brojem ({0}). Proverite broj pošiljke.":
+        "City Express returned a shipment with a different number ({0}). Check the shipment number.",
+    "City Express nije prihvatio API ključ. Proverite ključ u Podešavanjima.":
+        "City Express did not accept the API key. Check the key in Settings.",
+    "City Express ne pronalazi pošiljku sa tim brojem (možda još nije uneta kod njih ili ključ nije za vašu firmu).":
+        "City Express cannot find a shipment with this number (it may not be entered on their side yet, or the key is not for your company).",
+    "City Express kaže da broj pošiljke nije ispravan.":
+        "City Express says the shipment number is not valid.",
+    "Nije upisan API ključ za City Express (Podešavanja).":
+        "No API key is entered for City Express (Settings).",
+    "Nema veze sa City Express-om. Proverite internet vezu i pokušajte ponovo.\n({0})":
+        "No connection to City Express. Check the internet connection and try again.\n({0})",
+    "Provera statusa preko kurira":
+        "Status check through the courier",
+    "ključ koji ste dobili od City Express-a":
+        "the key you received from City Express",
+    "API ključ za City Express:":
+        "City Express API key:",
+    "Ključ daje City Express svojim korisnicima (uz ugovor). Program pita City Express samo kada u prozoru\n„Provera statusa kod kurira“ kliknete „Proveri kod City Express-a“. Bez ključa provera ide kao do sada.":
+        "City Express gives the key to its customers (with a contract). The program asks City Express only when you click\n“Check with City Express” in the “Courier status check” window. Without a key, checking works as before.",
+    "Proveri kod City Express-a":
+        "Check with City Express",
+    "Za proveru preko City Express-a upišite API ključ koji ste dobili od njih: Datoteka → Podešavanja → Kuriri.\nDo tada status možete proveriti na njihovoj stranici („Otvori stranicu za praćenje“).":
+        "To check through City Express, enter the API key you received from them: File → Settings → Couriers.\nUntil then you can check the status on their page (“Open tracking page”).",
+    "Predlog statusa je označen ispod — proverite ga i kliknite „{0}“.":
+        "The suggested status is marked below — check it and click “{0}”.",
+    # 1.2.5: prozor „Statusi kod kurira“
+    "Statusi kod kurira…":
+        "Courier statuses…",
+    "Statuse kod kurira program za sada može da pita samo City Express. Za kurira {0} koristite „Otvori stranicu za praćenje“.":
+        "For now the program can ask only City Express for courier statuses. For the courier {0} use “Open tracking page”.",
+    "Za statuse kod City Express-a upišite API ključ koji ste dobili od njih: Datoteka → Podešavanja → Kuriri.":
+        "For City Express statuses, enter the API key you received from them: File → Settings → Couriers.",
+    "Status pošiljke je upisan po statusima kurira.":
+        "The shipment status was saved according to the courier's statuses.",
+    "U programu: {0}, {1}.":
+        "In the program: {0}, {1}.",
+    "Vreme":
+        "Time",
+    "Status kod kurira":
+        "Courier status",
+    "Statusi kod kurira":
+        "Courier statuses",
+    "Osveži":
+        "Refresh",
+    "Upiši predlog":
+        "Save suggestion",
+    "Pošiljka nije pronađena.":
+        "The shipment was not found.",
+    "Status u programu se slaže sa kurirom.":
+        "The status in the program matches the courier.",
+    "Predlog po statusima kurira: {0}, {1}.":
+        "Suggestion from the courier's statuses: {0}, {1}.",
+    "Kurir još nema nijedan status za ovu pošiljku.":
+        "The courier has no status for this shipment yet.",
+    # 1.2.5: kartice u Podešavanjima
+    "Opšte":
+        "General",
+    "Kuriri":
+        "Couriers",
 }

@@ -410,6 +410,25 @@
   </ol>
   <p>Every change is written to the history with the source “Courier status check”. After the window closes, the bar at the
      bottom of the main window says how many shipments were changed (e.g. “Status check: 4 of 10 shipments changed.”).</p>
+  <h3 id="api-city-express">Checking through City Express</h3>
+  <p>For City Express the program can ask the courier for the status itself, if in <span class="meni">File → Settings…</span>
+     (the “Couriers” tab) you enter the API key you received from City Express (they give it to
+     their customers, with a contract; access is free of charge). Then in the “Courier status check” window, for a City
+     Express shipment, click <em>Check with City Express</em>: the program shows the latest status with its time (e.g.
+     “City Express: Delivered (21.12.2026. 14:22)”) and marks a suggestion — picked up and delivery. Check the suggestion
+     and click <em>Save and next</em>; nothing is saved without your click.</p>
+  <ul>
+    <li><strong>All statuses of one shipment:</strong> double-clicking a City Express shipment number in the table (or
+        right-click → <span class="meni">Courier statuses…</span>) opens a window with all of the courier's statuses,
+        newest first, and a suggested status. <em>Save suggestion</em> saves it, <em>Refresh</em> asks the courier again.
+        Double-clicking other columns still opens the shipment for editing.</li>
+    <li>The program asks City Express only when you ask for it (the button or the statuses window), for one shipment, and uses only the shipment
+        statuses from the answer. The key is kept in the database on your computer (and so also in backups).</li>
+    <li>The shipment number must be in the City Express form (<code>688 001/12345678</code>). For other couriers, and
+        without a key, checking works through their page as before.</li>
+    <li>If City Express does not accept the key, cannot find the shipment, or there is no internet connection, a message
+        appears in the window, and you can still check the status on the courier's page.</li>
+  </ul>
   <div class="napomena">If the message “The clipboard is busy” appears, another program is using the clipboard at that
     moment — type the number in by hand or try again.</div>
 </section>
@@ -682,7 +701,8 @@
   <h2>18. Settings; light and dark appearance</h2>
   <h3 id="podesavanja">Settings</h3>
   <p><span class="meni">File → Settings…</span> (<kbd>Ctrl</kbd>+<kbd>,</kbd>; on a Mac in the program's menu
-     <em>Dnevnik brze pošte → Settings…</em>, <kbd>⌘</kbd>+<kbd>,</kbd>) keeps the settings in one place:</p>
+     <em>Dnevnik brze pošte → Settings…</em>, <kbd>⌘</kbd>+<kbd>,</kbd>) keeps the settings in one place, divided into the tabs <em>General</em> (language,
+     appearance and view, deadlines), <em>Backups</em>, <em>Couriers</em> and <em>Updates</em>:</p>
   <ul>
     <li><strong>Jezik / Language:</strong> Serbian or English. After <em>Save</em> the program offers to restart itself
         (<em>Restart</em>); if you choose <em>Later</em>, the language changes at the next start. It applies to the windows,
@@ -693,6 +713,8 @@
     <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>.</li>
     <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many backups are kept
         (the same as in the <a href="#kopije">Backups</a> window); optionally a second backup in another place.</li>
+    <li><strong>Status check through the courier:</strong> the City Express API key (see
+        <a href="#api-city-express">Checking through City Express</a>).</li>
     <li><strong>Updates:</strong> the check for a new version at startup; if you chose “Remind me in…”, you can see for which
         version and until which day, and <em>Cancel reminder</em> deletes it (the program asks at the next start).</li>
   </ul>
@@ -701,7 +723,7 @@
      window stays open). Without changes the window closes without asking.</p>
   <p><em>Restore default settings</em> fills the window with the original values (the original appearance, no checkboxes or
      pages, deadlines of 5 and 14 days, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, second backup off, update check on, no
-     reminder); this too is saved only with <em>Save</em>. The layout and widths of the table columns and the language are not
+     reminder); this too is saved only with <em>Save</em>. The layout and widths of the table columns, the language and the API key are not
      changed here.</p>
   <p>The same settings are also available in the menus (Appearance, View, Help) and in the Backups window — whatever you change
      in one place is changed in the other.</p>

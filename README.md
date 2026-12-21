@@ -22,7 +22,7 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.4 — obaveštenje o ranijim povratima primaoca; mesečni izveštaj, trošak povrata i druga rezervna kopija (po želji); pregledi „Kasne sa isporukom“ i „Otkup kasni“, predaja kuriru sa PDF spiskom za potpis; srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
+> **Stanje:** verzija 1.2.5 — provera statusa preko City Express-a (sa vašim API ključem); obaveštenje o ranijim povratima primaoca; mesečni izveštaj, trošak povrata i druga rezervna kopija (po želji); pregledi „Kasne sa isporukom“ i „Otkup kasni“, predaja kuriru sa PDF spiskom za potpis; srpski i engleski jezik; provera nove verzije pri pokretanju i prozor Podešavanja; cenovnik kurira, više paketa u pošiljci sa
 > ukupnom težinom, spisak artikala i uvoz partnera i artikala. Šta je novo u svakoj verziji: [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po
 > verzijama…*). Podaci iz ranijih verzija ostaju i posle ažuriranja.
 
@@ -71,7 +71,8 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 **Statusi i praćenje**
 - Kurir preuzeo / čeka kurira i status isporuke, sa istorijom svake promene.
 - Zvanična stranica za praćenje kod kurira jednim klikom (broj se kopira).
-- Provera statusa pošiljku po pošiljku uz ručni upis onoga što piše kod kurira.
+- Provera statusa pošiljku po pošiljku uz ručni upis onoga što piše kod kurira; za City Express i automatski
+  predlog statusa preko njihovog API-ja (potreban je vaš ključ od City Express-a).
 
 **Finansije**
 - Fakture kurira za poštarinu i isplate otkupa (i delimične), sa statusima i istorijom.
@@ -226,7 +227,9 @@ praćenje kod kurira. Bez interneta program radi isto, samo ne javlja nove verzi
 <details>
 <summary><b>Da li program sam proverava status pošiljke kod kurira?</b></summary>
 
-Ne. Program otvara zvaničnu stranicu za praćenje kurira i kopira broj pošiljke, a status upisujete vi
+Samo na vaš klik. Za City Express, ako u Podešavanjima upišete API ključ koji ste dobili od njih, dugme
+*Proveri kod City Express-a* donese poslednji status i označi predlog, a upisujete ga vi. Za ostale kurire program
+otvara zvaničnu stranicu za praćenje i kopira broj pošiljke, a status upisujete vi
 (*Pošiljke → Provera statusa kod kurira…* vodi pošiljku po pošiljku).
 </details>
 

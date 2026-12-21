@@ -391,6 +391,25 @@
   <p>Svaka promena se upisuje u istoriju sa izvorom „Provera statusa kod kurira“. Posle zatvaranja prozora donja
      traka glavnog prozora kaže koliko je pošiljaka promenjeno (npr. „Provera statusa: promenjeno 4 od 10
      pošiljaka.“).</p>
+  <h3 id="api-city-express">Provera preko City Express-a</h3>
+  <p>Za City Express program može sam da pita kurira za status, ako u <span class="meni">Datoteka → Podešavanja…</span>
+     (kartica „Kuriri“) upišete API ključ koji ste dobili od City Express-a (daje ga svojim
+     korisnicima, uz ugovor; pristup se ne naplaćuje). Tada u prozoru „Provera statusa kod kurira“, kod pošiljke City
+     Express-a, kliknite <em>Proveri kod City Express-a</em>: program prikaže poslednji status sa vremenom (npr.
+     „City Express: Isporučeno (21.12.2026. 14:22)“) i označi predlog — kurir preuzeo i isporuka. Proverite predlog
+     i kliknite <em>Upiši i sledeća</em>; ništa se ne upisuje bez vašeg klika.</p>
+  <ul>
+    <li><strong>Svi statusi jedne pošiljke:</strong> dvoklik na broj pošiljke City Express-a u tabeli (ili desni klik
+        → <span class="meni">Statusi kod kurira…</span>) otvara prozor sa svim statusima kod kurira, najnoviji
+        prvi, i predlogom statusa. <em>Upiši predlog</em> ga upisuje, <em>Osveži</em> ponovo pita kurira.
+        Dvoklik na ostale kolone i dalje otvara izmenu pošiljke.</li>
+    <li>Program pita City Express samo kada vi to zatražite (dugme ili prozor sa statusima), za jednu pošiljku, i od odgovora koristi samo
+        statuse pošiljke. Ključ se čuva u bazi na vašem računaru (pa i u rezervnim kopijama).</li>
+    <li>Broj pošiljke mora biti u obliku City Express-a (<code>688 001/12345678</code>). Za ostale kurire, i bez
+        ključa, provera ide preko njihove stranice kao do sada.</li>
+    <li>Ako City Express ne prihvati ključ, ne pronađe pošiljku ili nema veze sa internetom, poruka se pojavi u
+        prozoru, a status možete proveriti i na stranici kurira.</li>
+  </ul>
   <div class="napomena">Ako se pojavi poruka „Clipboard je zauzet“, neki drugi program je trenutno zauzeo clipboard —
     prepišite broj ručno ili pokušajte ponovo.</div>
 </section>
@@ -664,7 +683,8 @@
   <h2>18. Podešavanja; svetli i tamni izgled</h2>
   <h3 id="podesavanja">Podešavanja</h3>
   <p><span class="meni">Datoteka → Podešavanja…</span> (<kbd>Ctrl</kbd>+<kbd>,</kbd>; na Mac-u u meniju programa
-     <em>Dnevnik brze pošte → Podešavanja…</em>, <kbd>⌘</kbd>+<kbd>,</kbd>) skuplja podešavanja na jednom mestu:</p>
+     <em>Dnevnik brze pošte → Podešavanja…</em>, <kbd>⌘</kbd>+<kbd>,</kbd>) skuplja podešavanja na jednom mestu, podeljena na kartice <em>Opšte</em> (jezik,
+     izgled i prikaz, rokovi), <em>Rezervne kopije</em>, <em>Kuriri</em> i <em>Ažuriranja</em>:</p>
   <ul>
     <li><strong>Jezik / Language:</strong> srpski ili engleski. Posle <em>Sačuvaj</em> program ponudi da
         se sam ponovo pokrene (<em>Pokreni ponovo</em>); ako izaberete <em>Kasnije</em>, jezik se menja pri sledećem
@@ -676,6 +696,8 @@
     <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>.</li>
     <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko kopija se čuva
         (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>); po želji i druga kopija na drugom mestu.</li>
+    <li><strong>Provera statusa preko kurira:</strong> API ključ za City Express (vidi
+        <a href="#api-city-express">Provera preko City Express-a</a>).</li>
     <li><strong>Ažuriranja:</strong> provera nove verzije pri pokretanju; ako ste izabrali „Podseti me za…“, vidi
         se za koju verziju i do kog dana, a <em>Poništi podsećanje</em> ga briše (program pita pri sledećem
         pokretanju).</li>
@@ -686,7 +708,7 @@
   <p><em>Vrati podrazumevana podešavanja</em> popuni prozor početnim vrednostima (izgled kao na početku, bez
      kućica i strana, rokovi 5 i 14 dana, automatska kopija uključena — 7 kopija u folderu <code>rezervne-kopije</code> pored baze,
      druga kopija isključena, provera ažuriranja uključena, bez podsećanja); i to se čuva tek na <em>Sačuvaj</em>. Raspored i širine
-     kolona tabele i jezik se ovde ne menjaju.</p>
+     kolona tabele, jezik i API ključ se ovde ne menjaju.</p>
   <p>Ista podešavanja su dostupna i u menijima (Izgled, Prikaz, Pomoć) i u prozoru Rezervne kopije — šta god
      promenite na jednom mestu, vidi se i na drugom.</p>
   <h3>Svetli i tamni izgled</h3>
