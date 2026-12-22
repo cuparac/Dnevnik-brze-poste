@@ -264,3 +264,8 @@ def test_windows_tests_run_beside_build_and_block_release():
         script = raw.decode("ascii")
         assert script.index("goto programi") < script.index("-m pytest") < script.index('=="testovi" exit /b 0') \
             < script.index(":programi") < script.index("-m PyInstaller")
+
+
+def test_mac_bundle_has_program_version():
+    spec = (ROOT / "packaging" / "DnevnikBrzePoste.spec").read_text(encoding="utf-8")
+    assert "version=VERSION" in spec and '"CFBundleVersion": VERSION' in spec  # do 1.2.7 je pisalo 0.0.0

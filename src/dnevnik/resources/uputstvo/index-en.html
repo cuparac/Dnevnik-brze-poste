@@ -416,7 +416,9 @@
      bottom of the main window says how many shipments were changed (e.g. “Status check: 4 of 10 shipments changed.”).</p>
   <h3 id="api-city-express">Checking through City Express and Post Express</h3>
   <p>The program can ask these two couriers for the status itself, if in <span class="meni">File → Settings…</span>
-     (the “API” tab) you choose the courier and enter the access you received from them. It is kept separately for each.</p>
+     (the “API” tab) you choose the courier and enter the access you received from them. It is kept separately for each.
+     If you keep several companies, choose the company too: couriers give access for a company's contract, so each can have
+     its own. A company without its own access uses the shared one (<em>All companies</em>).</p>
   <ul>
     <li><strong>City Express:</strong> an API key. They give it to their customers, with a contract; access is free of
         charge. The key sees the shipments of the company whose contract it was issued for.</li>
@@ -429,11 +431,18 @@
      “City Express: Delivered (21.12.2026. 14:22)”) and marks a suggestion — picked up and delivery. Check the suggestion
      and click <em>Save and next</em>; nothing is saved without your click.</p>
   <ul>
+    <li><strong>Several shipments at once:</strong> select them in the table (<kbd>Ctrl</kbd>+<kbd>A</kbd> selects all) and choose
+        <span class="meni">Shipments → Check selected with the courier…</span>. The program asks the courier one by one and
+        shows the courier's status and a suggestion for each. Suggestions that differ from the program are checked; uncheck
+        those you do not want and click <em>Save checked</em>. Shipments already delivered or returned in the program are not
+        checked. <em>Cancel</em> stops the check, and the suggestions received so far stay. If the courier refuses the access or
+        there is no connection, the program does not try again with the same access.</li>
     <li><strong>All statuses of one shipment:</strong> double-clicking that courier's shipment number in the table (or
         right-click → <span class="meni">Courier statuses…</span>) opens a window with all of the courier's statuses,
         newest first, and a suggested status. <em>Save suggestion</em> saves it, <em>Refresh</em> asks the courier again.
         Double-clicking other columns still opens the shipment for editing.</li>
-    <li>The program asks the courier only when you ask for it (the button or the statuses window), for one shipment, and uses only the shipment
+    <li>The program asks the courier only when you ask for it (the button, the statuses window or the check of selected
+        shipments), one shipment at a time, and uses only the shipment
         statuses from the answer. The key, user name and password are kept in the database on your computer (and so also
         in backups), unencrypted.</li>
     <li>If the answer does not arrive at once, a small window “Waiting for the courier to answer…” appears.
@@ -691,6 +700,10 @@
     <li>If you have the latest version, the program says so.</li>
     <li>If there is a newer one, it shows the version and the list of changes (<em>What's new</em>) — if you skipped some
         versions, the changes of all newer versions are shown, newest first.</li>
+    <li><strong>Choosing the version:</strong> if there are several versions newer than yours, choose the one to update to in
+        the <em>Version</em> field. The latest is selected in advance and recommended, because the older ones do not have the
+        later fixes. Versions older than yours are not offered. If you choose one in between, the program will still offer the
+        newer one.</li>
     <li><strong>Installed version</strong> (Windows): <em>Download and install</em> downloads the installer of the new version
         (with a progress window) and checks that the file is correct (size and SHA-256 checksum); after you confirm, it closes the
         old version — with an automatic backup — and the new version installs itself without questions and starts. The shortcuts stay the same; the
@@ -733,7 +746,7 @@
     <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>.</li>
     <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many of the latest backups are kept
         (the same as in the <a href="#kopije">Backups</a> window); optionally a second backup in another place.</li>
-    <li><strong>Status check through the courier:</strong> on the “API” tab you choose the courier — the City Express API key, the Post Express
+    <li><strong>Status check through the courier:</strong> on the “API” tab you choose the courier (and the company, if you have several) — the City Express API key, the Post Express
         user name and password (see <a href="#api-city-express">Checking through City Express and Post Express</a>).</li>
     <li><strong>Updates:</strong> the check for a new version at startup; if you chose “Remind me in…”, you can see for which
         version and until which day, and <em>Cancel reminder</em> deletes it (the program asks at the next start).</li>

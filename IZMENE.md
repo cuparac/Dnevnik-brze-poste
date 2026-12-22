@@ -5,6 +5,17 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.8 — 23.12.2026.
+
+- *Pošiljke → Proveri označene kod kurira…*: program pita City Express ili Post Express za sve označene pošiljke
+  odjednom i za svaku pokaže status kod kurira i predlog. Štiklirane predloge upisujete jednim klikom.
+- Pristup kuriru može da se upiše posebno za svaku firmu (*Datoteka → Podešavanja…*, kartica „API“). Ono što je već
+  upisano važi kao zajednički pristup za sve firme.
+- Ažuriranje: ako ste preskočili neke verzije, možete da izaberete na koju prelazite. Nude se samo verzije novije od
+  vaše, a najnovija je unapred izabrana.
+- Prozor za preuzimanje nove verzije reaguje i kada veza zastane.
+- Mac: program i u podacima sistema (Finder) prikazuje pravu verziju.
+
 ## 1.2.7 — 22.12.2026.
 
 - Provera statusa i za Post Express: ako upišete korisničko ime i lozinku koje Pošta Srbije daje firmama sa ugovorom,

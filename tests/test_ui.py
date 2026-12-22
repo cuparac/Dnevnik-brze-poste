@@ -1287,6 +1287,57 @@ def test_update_dialog_shows_only_changes_of_newer_versions(frame):
     dlg.Destroy()
 
 
+def test_update_choose_skipped_version(frame, monkeypatch):
+    """1.2.8: nude se samo verzije novije od korisnikove; bira se koja se preuzima, a najnovija je unapred izabrana."""
+    from dnevnik.services import changes
+    from dnevnik.services import updates as u
+    from dnevnik.ui import updates as updates_ui
+
+    log = "".join(f"## 1.2.{i} — 0{i + 1}.12.2026.\n- Izmena {i}.\n\n" for i in (4, 3, 2, 1, 0))
+
+    def item(i, platform="windows-x86"):
+        name = f"DnevnikBrzePoste-1.2.{i}-{platform}.exe"
+        return {"tag_name": f"v1.2.{i}", "body": changes.release_notes(log, f"1.2.{i}"),
+                "published_at": f"2026-12-0{i + 1}T10:00:00Z", "html_url": f"{u.RELEASE_PAGE_PREFIX}tag/v1.2.{i}",
+                "assets": [{"name": name, "size": 5, "browser_download_url": f"{u.DOWNLOAD_PREFIX}v1.2.{i}/{name}",
+                            "digest": "sha256:" + "0" * 64}]}
+
+    releases = u.parse_releases([item(2), item(4), item(0), item(3, "windows-x64"), item(1)])
+    info = u.check_for_update("1.2.1", fetch=lambda: releases, platform="windows-x86")
+    assert [r.version_text for r in info.choices] == ["1.2.4", "1.2.2"]  # bez 1.2.1, starijih i one bez programa
+    assert u.check_for_update("1.2.4", fetch=lambda: releases, platform="windows-x86").choices == []
+    dlg = updates_ui.UpdateDialog(frame, info, self_update=True)
+    assert dlg.version.GetStrings() == ["1.2.4 (najnovija, preporučeno)", "1.2.2 (objavljena 03.12.2026.)"]
+    assert dlg.chosen_info().asset.name.endswith("1.2.4-windows-x86.exe") and dlg.older_note.GetLabel() == ""
+    assert "Izmena 4" in dlg.notes.GetValue() and "Izmena 1" not in dlg.notes.GetValue()
+    dlg.version.SetSelection(1)
+    dlg.version.ProcessEvent(wx.CommandEvent(wx.wxEVT_CHOICE, dlg.version.GetId()))
+    assert dlg.chosen_info().asset.name.endswith("1.2.2-windows-x86.exe") and "1.2.2-windows" in dlg.hint.GetLabel()
+    assert "Izmena 2" in dlg.notes.GetValue() and "Izmena 4" not in dlg.notes.GetValue()
+    assert "Nema ispravke" in dlg.older_note.GetLabel()
+    dlg.Destroy()
+    dlg = updates_ui.UpdateDialog(frame, u.check_for_update("1.2.2", fetch=lambda: releases, platform="windows-x86"), True)
+    assert dlg.version is None  # samo jedna novija: nema šta da se bira
+    dlg.Destroy()
+
+    # izabrana verzija stvarno ide na preuzimanje, i sa klika i pri pokretanju; podsećanje važi za najnoviju
+    downloads = []
+    monkeypatch.setattr(updates_ui, "check_for_update", lambda: info)
+    monkeypatch.setattr(u, "can_self_update", lambda: True)
+    monkeypatch.setattr(updates_ui, "download_with_progress", lambda p, asset, folder: downloads.append(asset.name))
+    monkeypatch.setattr(updates_ui.UpdateDialog, "ShowModal",
+                        lambda self: self.version.SetSelection(1) or updates_ui.ID_DOWNLOAD)
+    frame.on_check_updates()
+    assert frame.on_startup_update(info) == "ažuriraj"
+    assert downloads == ["DnevnikBrzePoste-1.2.2-windows-x86.exe"] * 2
+    monkeypatch.setattr(wx, "MessageBox", lambda *a, **k: wx.OK)
+    monkeypatch.setattr(updates_ui.UpdateDialog, "ShowModal",
+                        lambda self: self.version.SetSelection(1) or updates_ui.ID_REMIND)
+    assert frame.on_startup_update(info) == "podseti"
+    with frame.db.session() as s:
+        assert u.reminder(s)[0] == "1.2.4"
+
+
 def test_update_download_then_restart_after_close(app, db, tmp_path, monkeypatch, no_dialogs):
     from dnevnik.services import updates as u
     from dnevnik.ui import updates as updates_ui
@@ -1395,12 +1446,60 @@ def test_download_progress_fixed_width_and_abort(app, frame):
     dlg = updates_ui.DownloadProgress(frame, asset)
     dlg.Show()
     width = dlg.GetSize().width
-    assert dlg.report(1024, asset.size) and "0.0 MB od 30.0 MB (0 %)" == dlg.detail.GetLabel()
-    assert dlg.report(29 * 1024 * 1024, asset.size) and "(96 %)" in dlg.detail.GetLabel()
+    dlg.show_progress(1024, asset.size)
+    assert "0.0 MB od 30.0 MB (0 %)" == dlg.detail.GetLabel()
+    dlg.show_progress(29 * 1024 * 1024, asset.size)
+    assert "(96 %)" in dlg.detail.GetLabel() and dlg.report(29 * 1024 * 1024, asset.size)
     assert dlg.gauge.GetValue() == 966 and dlg.GetSize().width == width  # veličina se ne menja
     dlg._abort()
     assert not dlg.report(30 * 1024 * 1024, asset.size)  # „Prekini“ zaustavlja preuzimanje
     dlg.Destroy()
+
+
+def test_download_runs_in_thread_and_can_be_stopped(frame, tmp_path, monkeypatch):
+    """1.2.8: preuzimanje ide u pomoćnoj niti; „Prekini“ reaguje i dok veza stoji, a greška se prikazuje."""
+    import threading
+
+    from dnevnik.services.updates import Asset, UpdateError
+    from dnevnik.ui import updates as updates_ui
+
+    asset = Asset("DnevnikBrzePoste-0.5.0-windows-x86.exe", "https://x", 100, None)
+    main, messages, windows = threading.get_ident(), [], []
+    monkeypatch.setattr(wx, "MessageBox", lambda msg, *a, **k: messages.append(msg) or wx.OK)
+
+    class Progress(updates_ui.DownloadProgress):
+        def __init__(self, *a):
+            super().__init__(*a)
+            windows.append(self)
+
+    monkeypatch.setattr(updates_ui, "DownloadProgress", Progress)
+    pressed = threading.Event()
+
+    def stalled(asset, folder, progress=None):
+        assert threading.get_ident() != main and progress(10, 100)
+        assert pressed.wait(10), "prozor nije reagovao"
+        if not progress(20, 100):
+            raise UpdateError("Preuzimanje je prekinuto.")
+        return folder / asset.name
+
+    def press_stop():
+        button = windows[-1].cancel
+        button.ProcessEvent(wx.CommandEvent(wx.wxEVT_BUTTON, button.GetId()))
+        pressed.set()
+
+    monkeypatch.setattr(updates_ui, "download_asset", stalled)
+    wx.CallLater(100, press_stop)
+    assert updates_ui.download_with_progress(frame, asset, tmp_path) is None
+    assert messages == ["Preuzimanje je prekinuto."] and frame.IsEnabled()
+    monkeypatch.setattr(updates_ui, "download_asset", lambda a, folder, progress=None: folder / a.name)
+    assert updates_ui.download_with_progress(frame, asset, tmp_path) == tmp_path / asset.name
+
+    def broken(asset, folder, progress=None):
+        raise ValueError("greška u programu")
+
+    monkeypatch.setattr(updates_ui, "download_asset", broken)
+    with pytest.raises(ValueError):  # neočekivana greška se ne guta (ide u dnevnik grešaka)
+        updates_ui.download_with_progress(frame, asset, tmp_path)
 
 
 def test_update_restart_cancelled_when_close_vetoed(frame, tmp_path, monkeypatch, no_dialogs):
@@ -2798,6 +2897,153 @@ def test_post_express_in_status_windows(frame, db, no_dialogs, opened_pages, mon
     dlg = scu.CourierStatusDialog(frame, db, sid)
     assert "Nema veze" in dlg.info.GetLabel()
     dlg.Destroy()
+
+
+def test_settings_api_access_per_company(frame, db, monkeypatch):
+    """1.2.8: uz više firmi svaka može da ima svoj pristup; bez njega važi zajednički."""
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services import postexpress_api as pe
+    from dnevnik.services.settings import set_setting
+    from dnevnik.ui import settings as st
+
+    errors = []
+    monkeypatch.setattr(st.dialogs, "show_errors", lambda parent, texts: errors.append(texts[0]))
+
+    def choose(dlg, control, index):
+        control.SetSelection(index)
+        control.ProcessEvent(wx.CommandEvent(wx.wxEVT_CHOICE, control.GetId()))
+
+    first = _add_company(frame, db, "Firma A")
+    with db.session() as s:
+        set_setting(s, ce.KEY_SETTING, "zajednicki")  # upisano u 1.2.7
+    dlg = st.SettingsDialog(frame, db)
+    assert not dlg.api_company.IsShown() and dlg.city_express_key.GetValue() == "zajednicki"  # jedna firma: nema izbora
+    dlg.Destroy()
+    second = _add_company(frame, db, "Firma B")
+    dlg = st.SettingsDialog(frame, db)
+    assert dlg.api_company.IsShown() and dlg.api_company.GetStrings()[1:] == ["Firma A", "Firma B"]
+    choose(dlg, dlg.api_company, 2)
+    assert dlg.city_express_key.GetValue() == "" and "zajednički" in dlg.api_state.GetLabel() and not dlg.is_dirty()
+    dlg.city_express_key.SetValue(" samo-b ")
+    assert dlg.api_state.GetLabel() == "Pristup je upisan." and dlg.is_dirty()
+    choose(dlg, dlg.api_company, 1)
+    assert dlg.city_express_key.GetValue() == ""
+    dlg.post_express_password.SetValue("bez imena")
+    choose(dlg, dlg.api_company, 0)
+    assert dlg.city_express_key.GetValue() == "zajednicki"
+    assert not dlg.save() and errors and dlg.api_company.GetSelection() == 1  # firma kojoj podaci nisu potpuni
+    dlg.post_express_password.SetValue("")
+    assert dlg.save() and not dlg.is_dirty()
+    dlg.Destroy()
+    with db.session() as s:
+        assert [ce.access(s, i) for i in (None, first, second)] == ["zajednicki", "zajednicki", "samo-b"]
+        assert pe.access(s, first) is None
+        set_setting(s, pe.USER_SETTING, "zajednicko-ime")
+        set_setting(s, f"{pe.PASSWORD_SETTING}:{first}", "lozinka-a")
+        assert pe.access(s, first) is None  # ime jedne i lozinka druge prijave se ne mešaju
+
+
+def _bulk_shipments(frame, db):
+    from dnevnik.services.couriers import list_couriers
+    from dnevnik.services.shipments import ShipmentInput, create_shipment
+
+    company = _add_company(frame, db, "Firma ZB")
+    with db.session() as s:
+        couriers = {c.name: c.id for c in list_couriers(s)}
+        rows = [("City Express", "68800112345601"), ("City Express", "68800112345602"),
+                ("City Express", "68800112345603"), ("BEX", "206897445"), ("Post Express", "PE123456789RS"),
+                ("City Express", "68800112345606"), ("City Express", None)]
+        return company, [create_shipment(s, ShipmentInput(
+            company_id=company, courier_id=couriers[name], sent_date=date(2026, 12, 5), recipient_name=f"Primalac {i}",
+            recipient_phone="064 111 222", postage="350", tracking_number=number,
+            picked_up=i == 5, delivery_status=DeliveryStatus.DELIVERED if i == 5 else DeliveryStatus.IN_TRANSIT)).id
+            for i, (name, number) in enumerate(rows)]
+
+
+def test_bulk_check_window(frame, db, no_dialogs, monkeypatch):
+    """1.2.8: jedan klik proverava sve označene; upisuju se samo štiklirani predlozi."""
+    import threading
+    from datetime import datetime
+
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services.settings import set_setting
+    from dnevnik.ui import bulk_check
+    from dnevnik.ui import status_check as scu
+
+    company, ids = _bulk_shipments(frame, db)
+    with db.session() as s:
+        set_setting(s, ce.KEY_SETTING, "zajednicki")
+        set_setting(s, f"{ce.KEY_SETTING}:{company}", "firmin")
+    calls, main = [], threading.get_ident()
+
+    def fake(access, number):
+        assert threading.get_ident() != main
+        calls.append((access, number[-2:]))
+        if number.endswith("03"):
+            raise ce.CityExpressError("City Express ne pronalazi pošiljku.")
+        return ce.Result((ce.Event(datetime(2026, 12, 21, 9, 0), 44, "Preuzeta"),
+                          ce.Event(datetime(2026, 12, 22, 9, 0), 40, "Isporučeno")), False)
+
+    monkeypatch.setattr(scu, "api_check", fake)
+    monkeypatch.setattr(scu, "post_express_check", lambda *a: pytest.fail("nema pristupa za Post Express"))
+    dlg = bulk_check.BulkCheckDialog(frame, db, ids)
+    text = lambda row, col: dlg.list.GetItemText(row, col)  # noqa: E731
+    assert "nema provere" in text(3, 5) and "nije upisan" in text(4, 5)
+    assert "završena" in text(5, 5) and "nema broj" in text(6, 5) and not dlg.save_button.IsEnabled()
+    finished = dlg._finished
+    dlg._finished = lambda stop: (finished(stop), dlg.EndModal(wx.ID_CLOSE))  # zatvori kad je sve provereno
+    dlg.start()
+    assert text(0, 5) == "Čeka se…" and dlg.save() == 0
+    dlg.ShowModal()
+    assert calls == [("firmin", "01"), ("firmin", "02"), ("firmin", "03")]
+    assert dlg.checked_rows() == [0, 1] and "ne pronalazi" in text(2, 5) and dlg.save_button.IsEnabled()
+    assert text(0, 5) == "22.12.2026. 09:00 Isporučeno" and text(0, 4) == "Kurir preuzeo, Isporučena"
+    dlg.list.Select(2)
+    dlg._show_detail()
+    assert dlg.detail.GetLabel() == "Primalac 2: City Express ne pronalazi pošiljku."
+    dlg.list.CheckItem(1, False)
+    dlg.list.CheckItem(2, True)  # nema predloga: ne može da se štiklira
+    dlg._on_checked(type("E", (), {"GetIndex": lambda self: 2})())
+    assert not dlg.list.IsItemChecked(2)
+    assert dlg.save() == 1 and dlg.changed_ids == [ids[0]] and text(0, 4) == "Upisano"
+    assert dlg.checked_rows() == [] and not dlg.save_button.IsEnabled()
+    dlg.Destroy()
+    with db.session() as s:
+        assert s.get(Shipment, ids[0]).delivery_status == DeliveryStatus.DELIVERED.value
+        assert s.get(Shipment, ids[1]).delivery_status == DeliveryStatus.IN_TRANSIT.value
+        assert any(h.source == "Provera statusa kod kurira" for h in status_history(s, ids[0]))
+
+
+def test_bulk_check_interrupt_and_menu(frame, db, no_dialogs, monkeypatch):
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services.bulk_check import Job
+    from dnevnik.services.settings import set_setting
+    from dnevnik.ui import bulk_check
+
+    _company, ids = _bulk_shipments(frame, db)
+    with db.session() as s:
+        set_setting(s, ce.KEY_SETTING, "kljuc")
+    started = []
+    monkeypatch.setattr(bulk_check.threading, "Thread",
+                        lambda target, daemon: type("T", (), {"start": lambda self: started.append(target)})())
+    dlg = bulk_check.BulkCheckDialog(frame, db, ids)
+    dlg.start()
+    stop, result = dlg.stop, ce.Result((ce.Event(None, 40, "Isporučeno"),), False)
+    dlg._answer(stop, dlg.jobs[0], result, None)
+    dlg.interrupt()
+    dlg._answer(stop, dlg.jobs[1], result, None)  # zakasneli odgovor
+    dlg._finished(stop)
+    assert dlg.checked_rows() == [0] and dlg.save_button.IsEnabled() and not dlg.stop_button.IsEnabled()
+    assert "prekinuto" in dlg.list.GetItemText(1, 5) and isinstance(dlg.jobs[1], Job)
+    dlg.Destroy()
+
+    opened = []
+    monkeypatch.setattr(bulk_check.BulkCheckDialog, "ShowModal", lambda d: opened.append(len(d.items)) or wx.ID_CLOSE)
+    frame.refresh()
+    frame.select_rows([0, 1, 2])
+    assert frame.on_bulk_check() == [] and opened == [3] and len(started) >= 1
+    menu = frame.GetMenuBar().GetMenu(frame.GetMenuBar().FindMenu("Pošiljke"))
+    assert "Proveri označene kod kurira…" in [i.GetItemLabelText() for i in menu.GetMenuItems()]
 
 
 def test_courier_statuses_window_and_double_click(frame, db, no_dialogs, monkeypatch):

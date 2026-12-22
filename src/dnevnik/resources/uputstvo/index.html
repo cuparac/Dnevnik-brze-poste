@@ -397,7 +397,9 @@
      pošiljaka.“).</p>
   <h3 id="api-city-express">Provera preko City Express-a i Post Express-a</h3>
   <p>Ova dva kurira program može sam da pita za status, ako u <span class="meni">Datoteka → Podešavanja…</span>
-     (kartica „API“) izaberete kurira i upišete pristup koji ste dobili od njega. Čuva se posebno za svakog.</p>
+     (kartica „API“) izaberete kurira i upišete pristup koji ste dobili od njega. Čuva se posebno za svakog.
+     Ako vodite više firmi, izaberite i firmu: kurir daje pristup na ugovor firme, pa svaka može da ima svoj. Za firmu
+     bez svog pristupa važi zajednički (<em>Sve firme</em>).</p>
   <ul>
     <li><strong>City Express:</strong> API ključ. Daje ga svojim korisnicima, uz ugovor; pristup se ne naplaćuje. Ključ
         vidi pošiljke firme na čiji ugovor je izdat.</li>
@@ -410,11 +412,18 @@
      „City Express: Isporučeno (21.12.2026. 14:22)“) i označi predlog — kurir preuzeo i isporuka. Proverite predlog
      i kliknite <em>Upiši i sledeća</em>; ništa se ne upisuje bez vašeg klika.</p>
   <ul>
+    <li><strong>Više pošiljaka odjednom:</strong> označite ih u tabeli (<kbd>Ctrl</kbd>+<kbd>A</kbd> označava sve) i izaberite
+        <span class="meni">Pošiljke → Proveri označene kod kurira…</span>. Program pita kurira redom i za svaku pokaže
+        status kod kurira i predlog. Predlozi koji se razlikuju od programa su štiklirani; skinite one koje ne želite i
+        kliknite <em>Upiši štiklirane</em>. Pošiljke koje su u programu već isporučene ili vraćene se ne proveravaju.
+        <em>Prekini</em> zaustavlja proveru, a do tada pristigli predlozi ostaju. Ako kurir odbije pristup ili nema
+        veze, program ne pokušava dalje sa istim pristupom.</li>
     <li><strong>Svi statusi jedne pošiljke:</strong> dvoklik na broj pošiljke tog kurira u tabeli (ili desni klik
         → <span class="meni">Statusi kod kurira…</span>) otvara prozor sa svim statusima kod kurira, najnoviji
         prvi, i predlogom statusa. <em>Upiši predlog</em> ga upisuje, <em>Osveži</em> ponovo pita kurira.
         Dvoklik na ostale kolone i dalje otvara izmenu pošiljke.</li>
-    <li>Program pita kurira samo kada vi to zatražite (dugme ili prozor sa statusima), za jednu pošiljku, i od odgovora koristi samo
+    <li>Program pita kurira samo kada vi to zatražite (dugme, prozor sa statusima ili provera označenih), pošiljku po
+        pošiljku, i od odgovora koristi samo
         statuse pošiljke. Ključ, korisničko ime i lozinka se čuvaju u bazi na vašem računaru (pa i u
         rezervnim kopijama), nešifrovani.</li>
     <li>Ako odgovor ne stigne odmah, pojavi se mali prozor „Čeka se odgovor kurira…“. <em>Prekini</em>
@@ -672,6 +681,9 @@
     <li>Ako imate najnoviju verziju, program to javi.</li>
     <li>Ako postoji novija, prikazuje verziju i spisak izmena (<em>Šta je novo</em>) — ako ste preskočili neke
         verzije, vide se izmene svih novijih verzija, najnovija prva.</li>
+    <li><strong>Izbor verzije:</strong> ako ima više verzija novijih od vaše, u polju <em>Verzija</em> birate na koju
+        prelazite. Najnovija je unapred izabrana i preporučuje se, jer starije nemaju kasnije ispravke. Verzije starije
+        od vaše se ne nude. Ako izaberete neku između, program će i dalje nuditi noviju.</li>
     <li><strong>Instalirana verzija</strong> (Windows):
         <em>Preuzmi i instaliraj</em> preuzima instalaciju nove verzije (sa prozorom napretka) i proverava da je fajl
         ispravan (veličina i SHA-256 otisak); posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — a nova verzija se instalira
@@ -716,7 +728,7 @@
     <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>.</li>
     <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko poslednjih kopija se čuva
         (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>); po želji i druga kopija na drugom mestu.</li>
-    <li><strong>Provera statusa preko kurira:</strong> na kartici „API“ birate kurira — API ključ za City Express, korisničko ime i
+    <li><strong>Provera statusa preko kurira:</strong> na kartici „API“ birate kurira (i firmu, ako ih je više) — API ključ za City Express, korisničko ime i
         lozinka za Post Express (vidi <a href="#api-city-express">Provera preko City Express-a i Post Express-a</a>).</li>
     <li><strong>Ažuriranja:</strong> provera nove verzije pri pokretanju; ako ste izabrali „Podseti me za…“, vidi
         se za koju verziju i do kog dana, a <em>Poništi podsećanje</em> ga briše (program pita pri sledećem

@@ -22,7 +22,8 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.7. Novo u poslednjim verzijama: provera statusa i preko Post Express-a, uz pristup od
+> **Stanje:** verzija 1.2.8. Novo u poslednjim verzijama: provera svih označenih pošiljaka kod kurira odjednom i pristup
+> kuriru po firmi (1.2.8), provera statusa i preko Post Express-a, uz pristup od
 > Pošte Srbije (1.2.7; još nije isprobana sa pravim nalogom), bolje čuvanje rezervnih kopija i kopija pre nadogradnje
 > baze (1.2.6), provera statusa preko City Express-a sa vašim API ključem (1.2.5), obaveštenje o ranijim povratima
 > primaoca (1.2.4), mesečni izveštaj, trošak povrata i druga rezervna kopija (1.2.3). Šta je novo u svakoj verziji:
@@ -79,6 +80,8 @@ tried with a real account yet).
 - Provera statusa pošiljku po pošiljku uz ručni upis onoga što piše kod kurira; za City Express i Post Express i
   automatski predlog statusa preko njihovog API-ja (potreban je vaš pristup od kurira, uz ugovor sa njim; za Post
   Express još nije isprobano sa pravim nalogom).
+- Provera svih označenih pošiljaka odjednom, za ta dva kurira: program pokaže predloge, a vi ih potvrdite jednim
+  klikom. Svaka firma može da ima svoj pristup kuriru.
 - Svi statusi jedne pošiljke kod City Express-a ili Post Express-a u posebnom prozoru (dvoklik na broj pošiljke, uz
   upisan pristup).
 
@@ -211,7 +214,8 @@ na drugom disku ili USB-u.
 **Pri svakom pokretanju** program (u pozadini, posle otvaranja prozora) pita GitHub da li postoji nova verzija;
 isto radi i *Pomoć → Proveri ažuriranja…* na klik. Ne šalju se nikakvi lični podaci, samo naziv i verzija
 programa. Ako nove verzije nema ili nema interneta, program ništa ne prikazuje. Ako postoji, prikazuje šta je novo
-u svim novijim verzijama (spisak izmena je u [IZMENE.md](IZMENE.md)) i nudi izbor:
+u svim novijim verzijama (spisak izmena je u [IZMENE.md](IZMENE.md)). Ako ste preskočili neke verzije, možete da
+izaberete na koju prelazite (od 1.2.8): nude se samo verzije novije od vaše, a najnovija je unapred izabrana. Izbor:
 
 - **ažuriraj odmah** (opisano ispod);
 - **Podseti me za** 1, 3, 7, 14 ili 30 dana — do tada program ne pita za tu verziju (za još noviju pita odmah);
@@ -244,7 +248,8 @@ praćenje kod kurira i za proveru statusa preko City Express-a ili Post Express-
 <summary><b>Da li program sam proverava status pošiljke kod kurira?</b></summary>
 
 Samo na vaš klik. Za City Express i Post Express, ako u Podešavanjima (kartica „API“) upišete pristup koji ste dobili od
-njih, dugme *Proveri kod City Express-a*, odnosno *Proveri kod Post Express-a*, donese poslednji status i označi predlog, a upisujete ga vi. Za ostale kurire program
+njih, dugme *Proveri kod City Express-a*, odnosno *Proveri kod Post Express-a*, donese poslednji status i označi predlog, a upisujete ga vi. *Pošiljke → Proveri označene kod
+kurira…* to radi za više pošiljaka odjednom. Za ostale kurire program
 otvara zvaničnu stranicu za praćenje i kopira broj pošiljke, a status upisujete vi
 (*Pošiljke → Provera statusa kod kurira…* vodi pošiljku po pošiljku).
 </details>

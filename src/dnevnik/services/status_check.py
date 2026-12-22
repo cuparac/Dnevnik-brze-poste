@@ -1,9 +1,9 @@
 """FAZA 3a/3b: zvanična stranica za praćenje i provera statusa na zahtev korisnika.
 
-Program ne čita stranice kurira i ne šalje im zahteve: otvara zvaničnu stranicu u pregledaču, a broj pošiljke
+Program ne čita stranice kurira: otvara zvaničnu stranicu u pregledaču, a broj pošiljke
 kopira u clipboard. Status koji korisnik vidi na stranici upisuje on sam; promena ide u istoriju sa izvorom
-„Provera statusa kod kurira“. Zvanične API integracije (Pošta, BEX…) zahtevaju nalog kod kurira — vidi
-plan FAZE 3.
+„Provera statusa kod kurira“. Zvanični API-ji su u `cityexpress_api` i `postexpress_api`, a zbirna provera u
+`bulk_check`.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ class CheckItem:
     picked_up: bool
     delivery_status: str
     prefixes: tuple[str, ...] = ()
+    company_id: int | None = None
 
     @property
     def page_number(self) -> str:
@@ -75,7 +76,8 @@ def check_items(session: Session, shipment_ids: list[int]) -> list[CheckItem]:
     ).all()
     by_id = {
         s.id: CheckItem(s.id, s.sent_date, s.recipient_name, c.name, s.tracking_number, c.tracking_url,
-                        bool(s.picked_up), s.delivery_status, tuple(compact(p) for p in c.prefixes))
+                        bool(s.picked_up), s.delivery_status, tuple(compact(p) for p in c.prefixes),
+                        s.company_id)
         for s, c in rows
     }
     return [by_id[i] for i in shipment_ids if i in by_id]

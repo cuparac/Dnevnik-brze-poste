@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from dnevnik.db.models import DeliveryStatus
 from dnevnik.i18n import ENGLISH, language, tr
-from dnevnik.services.courier_api import CourierApiError
+from dnevnik.services.courier_api import CourierApiError, access_key, access_levels
 from dnevnik.services.settings import get_setting
 from dnevnik.services.tracking import compact
 from dnevnik.services.updates import ssl_context, user_agent
@@ -97,11 +97,14 @@ class Result:
         return tr("Post Express: {0}{1}", last.description, when)
 
 
-def access(session: Session) -> tuple[str, str] | None:
-    """Korisničko ime i lozinka iz Podešavanja; None ako nisu upisani oba."""
-    user = (get_setting(session, USER_SETTING) or "").strip()
-    password = get_setting(session, PASSWORD_SETTING) or ""
-    return (user, password) if user and password else None
+def access(session: Session, company_id: int | None = None) -> tuple[str, str] | None:
+    """Korisničko ime i lozinka te firme, a ako ih nema, zajednički; None ako nisu upisani (oba)."""
+    for level in access_levels(company_id):
+        user = (get_setting(session, access_key(USER_SETTING, level)) or "").strip()
+        password = get_setting(session, access_key(PASSWORD_SETTING, level)) or ""
+        if user and password:
+            return user, password
+    return None
 
 
 def api_number(number: str | None) -> str | None:
@@ -141,9 +144,11 @@ def _refused(data: dict, secrets: tuple[str, str]) -> PostExpressError:
     text = str((info.get("PorukaKorisnik") if isinstance(info, dict) else None) or "").strip()
     for secret in secrets:
         text = text.replace(secret, "…")
+    # Isti odgovor stiže i za pogrešnu prijavu i za nepoznatu pošiljku, pa zbirna provera staje posle tri ista.
     if not text:
-        return PostExpressError(tr("Post Express je vratio grešku{0}. Pokušajte kasnije.", f" {data.get('Rezultat')}"))
-    return PostExpressError(tr("Post Express nije dao status. Njihova poruka: {0}", text[:300]))
+        return PostExpressError(tr("Post Express je vratio grešku{0}. Pokušajte kasnije.", f" {data.get('Rezultat')}"),
+                                stop_after=3)
+    return PostExpressError(tr("Post Express nije dao status. Njihova poruka: {0}", text[:300]), stop_after=3)
 
 
 def parse_result(data, number: str, secrets: tuple[str, str] = ()) -> Result:
@@ -211,12 +216,13 @@ def check(credentials: tuple[str, str] | None, number: str, opener=None) -> Resu
         err.close()
         if err.code in (401, 403):
             raise PostExpressError(tr("Post Express nije prihvatio korisničko ime i lozinku. Proverite ih u "
-                                      "Podešavanjima.")) from None
-        raise PostExpressError(tr("Post Express je vratio grešku{0}. Pokušajte kasnije.", f" {err.code}")) from None
+                                      "Podešavanjima."), stop_after=1) from None
+        raise PostExpressError(tr("Post Express je vratio grešku{0}. Pokušajte kasnije.", f" {err.code}"),
+                               stop_after=3) from None
     except (urllib.error.URLError, OSError, http.client.HTTPException) as err:
         reason = str(getattr(err, "reason", "") or err.__class__.__name__)
         raise PostExpressError(tr("Nema veze sa Post Express-om. Proverite internet vezu i pokušajte ponovo.\n({0})",
-                                  reason)) from None
+                                  reason), stop_after=1) from None
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except (UnicodeDecodeError, ValueError):

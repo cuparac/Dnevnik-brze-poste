@@ -114,11 +114,15 @@ class WaitDialog(wx.Dialog):
             self.EndModal(code)
 
 
+def courier_check(courier: str):
+    return post_express_check if courier == postexpress_api.COURIER_NAME else api_check
+
+
 def ask_courier(parent: wx.Window, access, number: str, courier: str = cityexpress_api.COURIER_NAME) -> Result:
     """Pita kurira u pomoćnoj niti da se program ne zamrzne (1.2.6). Ako odgovor ne stigne odmah, prikazuje se
     `WaitDialog`; posle „Prekini“ se zakasneli odgovor odbacuje."""
     box: dict = {}
-    check = post_express_check if courier == postexpress_api.COURIER_NAME else api_check
+    check = courier_check(courier)
     lock = threading.Lock()
 
     def answered() -> None:  # u glavnoj niti
@@ -336,7 +340,7 @@ class StatusCheckDialog(wx.Dialog):
         item = self.current
         if item is None or item.courier_name not in COURIER_APIS:
             return None
-        access = courier_access(self.db, item.courier_name)
+        access = courier_access(self.db, item.courier_name, item.company_id)
         if access is None:
             wx.MessageBox(missing_access_text(item.courier_name) + "\n" +
                           tr("Do tada status možete proveriti na njihovoj stranici („Otvori stranicu za praćenje“)."),
@@ -389,13 +393,14 @@ class StatusCheckDialog(wx.Dialog):
         return count
 
 
-def courier_access(db: Database, courier_name: str):
-    """Pristup kuriru iz Podešavanja (ključ, odnosno korisničko ime i lozinka); None ako nije upisan."""
+def courier_access(db: Database, courier_name: str, company_id: int | None = None):
+    """Pristup kuriru iz Podešavanja (ključ, odnosno korisničko ime i lozinka): te firme, inače zajednički; None ako
+    nije upisan."""
     api = COURIER_APIS.get(courier_name)
     if api is None:
         return None
     with db.session() as s:
-        return api.access(s)
+        return api.access(s, company_id)
 
 
 def missing_access_text(courier_name: str) -> str:
@@ -406,9 +411,11 @@ def missing_access_text(courier_name: str) -> str:
               "Datoteka → Podešavanja → API.")
 
 
-def can_ask_courier(db: Database, courier_name: str) -> bool:
-    """Da li program može da pita kurira za status (City Express ili Post Express, uz upisan pristup)."""
-    return courier_access(db, courier_name) is not None
+def can_ask_courier(db: Database, shipment_id: int) -> bool:
+    """Da li program može da pita kurira za tu pošiljku (City Express ili Post Express, uz pristup njene firme)."""
+    with db.session() as s:
+        items = check_items(s, [shipment_id])
+    return bool(items) and courier_access(db, items[0].courier_name, items[0].company_id) is not None
 
 
 class CourierStatusDialog(wx.Dialog):
@@ -476,7 +483,7 @@ class CourierStatusDialog(wx.Dialog):
             self.info.SetLabel(tr("Pošiljka nije pronađena."))
         else:
             try:
-                self.result = ask_courier(self, courier_access(self.db, item.courier_name),
+                self.result = ask_courier(self, courier_access(self.db, item.courier_name, item.company_id),
                                           item.tracking_number or "", item.courier_name)
             except CourierApiError as err:
                 self.info.SetLabel(str(err) + "\n" + self._current_text())

@@ -183,10 +183,20 @@ class UpdateInfo:
     latest: Release | None
     platform: str | None
     installed: bool = False  # program je instaliran (Windows instalacija), pa se ažurira novom instalacijom
+    releases: list[Release] = field(default_factory=list)
 
     @property
     def available(self) -> bool:
         return self.latest is not None and self.latest.version > self.current
+
+    @property
+    def choices(self) -> list[Release]:
+        """Verzije koje korisnik može da izabere (1.2.8): samo novije od njegove, najnovija prva. Starije se ne nude,
+        jer ne bi umele da otvore bazu koju je novija nadogradila. Preskaču se one bez programa za ovu platformu."""
+        if not self.available:
+            return []
+        return [self.latest, *(r for r in self.releases if self.current < r.version < self.latest.version
+                               and r.asset_for(self.platform, installer=self.installed))]
 
     @property
     def asset(self) -> Asset | None:
@@ -308,7 +318,7 @@ def check_for_update(current: str = __version__, fetch: Callable[[], list[Releas
         raise UpdateError(tr("Neispravna oznaka trenutne verzije: {0}", current))
     releases = fetch()
     return UpdateInfo(cur, releases[0] if releases else None, platform if platform is not None else platform_key(),
-                      is_installed() if installed is None else installed)
+                      is_installed() if installed is None else installed, releases)
 
 
 def download_asset(asset: Asset, target_dir: Path, progress: Callable[[int, int], bool] | None = None,

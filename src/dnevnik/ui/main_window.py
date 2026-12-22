@@ -402,6 +402,7 @@ class MainFrame(wx.Frame):
         self._menu(m_ship, tr("Otvori stranicu za praćenje"), lambda e: self.open_tracking_page())
         self._menu(m_ship, tr("Provera statusa kod kurira…"), lambda e: self.on_status_check())
         self._menu(m_ship, tr("Statusi kod kurira…"), lambda e: self.show_courier_statuses())
+        self._menu(m_ship, tr("Proveri označene kod kurira…"), lambda e: self.on_bulk_check())
         m_reg = wx.Menu()
         self._menu(m_reg, tr("Firme…"), self.on_companies)
         self._menu(m_reg, tr("Primaoci…"), self.on_recipients)
@@ -1158,6 +1159,22 @@ class MainFrame(wx.Frame):
         self.status.SetStatusText(status_check_ui.summary_text(len(set(changed)), total), 0)
         return changed
 
+    def on_bulk_check(self) -> list[int]:
+        """Pita kurira za sve označene pošiljke odjednom; korisnik potvrđuje predloge (1.2.8)."""
+        from dnevnik.ui.bulk_check import BulkCheckDialog
+
+        ids = self._need_selection()
+        if not ids:
+            return []
+        with BulkCheckDialog(self, self.db, ids) as dlg:
+            dlg.start()
+            dlg.ShowModal()
+            changed, total = dlg.changed_ids, dlg.done
+        if changed:
+            self.refresh(ids)
+        self.status.SetStatusText(status_check_ui.summary_text(len(changed), total), 0)
+        return changed
+
     def show_courier_statuses(self) -> bool:
         """Prozor sa svim statusima označene pošiljke kod kurira (City Express i Post Express, uz upisan pristup)."""
         ids = self._need_selection(single=True)
@@ -1169,7 +1186,7 @@ class MainFrame(wx.Frame):
                              "Za kurira {0} koristite „Otvori stranicu za praćenje“.", row.courier_name), APP_NAME,
                           wx.OK | wx.ICON_INFORMATION, self)
             return False
-        if not status_check_ui.can_ask_courier(self.db, row.courier_name):
+        if not status_check_ui.can_ask_courier(self.db, row.id):
             wx.MessageBox(status_check_ui.missing_access_text(row.courier_name), APP_NAME,
                           wx.OK | wx.ICON_INFORMATION, self)
             return False
@@ -1186,7 +1203,8 @@ class MainFrame(wx.Frame):
         row, col = event.GetRow(), event.GetCol()
         if 0 <= row < len(self.table.rows) and 0 <= col < len(COLUMNS) and \
                 self._col_key(col) == "tracking_number" and self.table.rows[row].tracking_number and \
-                status_check_ui.can_ask_courier(self.db, self.table.rows[row].courier_name):
+                self.table.rows[row].courier_name in status_check_ui.COURIER_APIS and \
+                status_check_ui.can_ask_courier(self.db, self.table.rows[row].id):
             self.select_rows([row])
             self.show_courier_statuses()
             return
@@ -1393,7 +1411,8 @@ class MainFrame(wx.Frame):
             (tr("Kopiraj broj pošiljke"), lambda e: self.copy_tracking_numbers()),
             (tr("Otvori stranicu za praćenje"), lambda e: self.open_tracking_page()),
             (tr("Provera statusa kod kurira…"), lambda e: self.on_status_check()),
-            (tr("Statusi kod kurira…"), lambda e: self.show_courier_statuses()), (None, None),
+            (tr("Statusi kod kurira…"), lambda e: self.show_courier_statuses()),
+            (tr("Proveri označene kod kurira…"), lambda e: self.on_bulk_check()), (None, None),
             (tr("Kurir preuzeo"), lambda e: self.set_pickup_selected(True)),
             (tr("Čeka kurira"), lambda e: self.set_pickup_selected(False)),
             (tr("Promeni status…"), self.on_status), (tr("Istorija pošiljke"), self.on_history), (None, None),
@@ -1607,7 +1626,8 @@ class MainFrame(wx.Frame):
             return
         with updates_ui.UpdateDialog(self, info, updates_service.can_self_update()) as dlg:
             choice = dlg.ShowModal()
-        self._update_choice(info, choice)
+            chosen = dlg.chosen_info()
+        self._update_choice(chosen, choice)
 
     # --- provera ažuriranja pri pokretanju (1.1.5, zahtev vlasnika) -------------------
     STARTUP_CHECK_DELAY_MS = 3000  # posle otvaranja prozora, da ne usporava pokretanje
@@ -1652,6 +1672,7 @@ class MainFrame(wx.Frame):
         with updates_ui.UpdateDialog(self, info, updates_service.can_self_update(), at_startup=True) as dlg:
             choice = dlg.ShowModal()
             days, auto = dlg.chosen_days(), dlg.auto_check.GetValue()
+            chosen = dlg.chosen_info()
         if not auto:
             self.set_auto_update(False)
         if choice == updates_ui.ID_REMIND:
@@ -1661,7 +1682,7 @@ class MainFrame(wx.Frame):
                              "Ranije je možete preuzeti preko Pomoć → Proveri ažuriranja…", info.latest.version_text, format_date(when)), tr("Nova verzija"), wx.OK | wx.ICON_INFORMATION, self)
             return "podseti"
         if choice in (updates_ui.ID_PAGE, updates_ui.ID_DOWNLOAD):
-            self._update_choice(info, choice)
+            self._update_choice(chosen, choice)
             return "ažuriraj"
         return "ne sada"
 

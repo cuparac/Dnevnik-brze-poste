@@ -3,6 +3,8 @@ me za N dana, ne sada), preuzimanje sa napretkom."""
 
 from __future__ import annotations
 
+import threading
+from dataclasses import replace
 from pathlib import Path
 
 import wx
@@ -52,32 +54,27 @@ class UpdateDialog(wx.Dialog):
         release = info.latest
         assert release is not None
         self.info = info
-        asset = info.asset
+        self.self_update = self_update
+        self.choices = info.choices or [release]
         head = wx.StaticText(self, label=tr("Dostupna je verzija {0} (objavljena {1}). Vi imate {2}.", release.version_text, self._date(release.published), __version__))
         head.SetFont(head.GetFont().Bold())
-        # Samo izmene verzija novijih od ove (i preskočenih), bez tabele fajlova i Markdown oznaka.
-        self.changes_text = whats_new(release.notes, info.current) or tr("(bez opisa izmena)")
-        notes = wx.TextCtrl(self, value=self.changes_text,
-                            style=wx.TE_MULTILINE | wx.TE_READONLY, size=self.FromDIP(wx.Size(620, 260)))
-        if self_update and asset and info.installed:
-            hint = (tr("„Preuzmi i instaliraj“ preuzima {0} ({1}) i proverava da je fajl ispravan.\n"
-                       "Posle toga se ova verzija zatvara (uz automatsku rezervnu kopiju), nova "
-                       "verzija se instalira umesto nje i sama pokreće. Baza i podešavanja ostaju "
-                       "ista.", asset.name, megabytes(asset.size)))
-        elif self_update and asset:
-            hint = (tr("„Preuzmi i pokreni“ preuzima {0} ({1}) i proverava da je fajl ispravan.\nPosle "
-                       "toga se ova verzija zatvara (uz automatsku rezervnu kopiju), pokreće se nova, "
-                       "a stara se briše sa diska. Baza ostaje ista.", asset.name, megabytes(asset.size)))
-        elif asset:
-            hint = (tr("Na stranici izdanja preuzmite {0} i raspakujte ga umesto postojećeg programa.\n"
-                       "Baza ostaje ista.", asset.name))
-        else:
-            hint = tr("Za vašu platformu u ovom izdanju nema programa — pogledajte stranicu izdanja.")
-        self.hint = wx.StaticText(self, label=hint)
+        # Izbor verzije (1.2.8, zahtev vlasnika): samo novije od ove; prikazuje se kad ih je više.
+        self.version = self.older_note = None
+        if len(self.choices) > 1:
+            self.version = wx.Choice(self, choices=[
+                tr("{0} (najnovija, preporučeno)", r.version_text) if i == 0 else
+                tr("{0} (objavljena {1})", r.version_text, self._date(r.published))
+                for i, r in enumerate(self.choices)])
+            self.version.SetMinSize(self.FromDIP(wx.Size(280, -1)))  # na Mac-u je tekst bio odsečen
+            self.version.SetSelection(0)
+            self.version.Bind(wx.EVT_CHOICE, lambda e: self._show_version())
+            self.older_note = wx.StaticText(self)
+        self.notes = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY, size=self.FromDIP(wx.Size(620, 260)))
+        self.hint = wx.StaticText(self)
 
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         self.download_button = None
-        if self_update and asset:
+        if self_update and any(replace(info, latest=r).asset for r in self.choices):
             label = tr("Preuzmi i instaliraj") if info.installed else tr("Preuzmi i pokreni")
             self.download_button = wx.Button(self, ID_DOWNLOAD, label)
             self.download_button.SetDefault()
@@ -106,15 +103,55 @@ class UpdateDialog(wx.Dialog):
 
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(head, 0, wx.ALL, 12)
+        if self.version:
+            row = wx.BoxSizer(wx.HORIZONTAL)
+            row.Add(wx.StaticText(self, label=tr("Verzija:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+            row.Add(self.version, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
+            row.Add(self.older_note, 1, wx.ALIGN_CENTER_VERTICAL)
+            sizer.Add(row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
         sizer.Add(wx.StaticText(self, label=tr("Šta je novo:")), 0, wx.LEFT | wx.RIGHT, 12)
-        sizer.Add(notes, 1, wx.EXPAND | wx.ALL, 12)
+        sizer.Add(self.notes, 1, wx.EXPAND | wx.ALL, 12)
         sizer.Add(self.hint, 0, wx.LEFT | wx.RIGHT, 12)
         sizer.Add(buttons, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
         if later is not None:
             sizer.Add(later, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
             sizer.Add(self.auto_check, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        self._show_version()
         self.SetSizerAndFit(sizer)
         self.CentreOnParent()
+
+    def chosen_info(self) -> UpdateInfo:
+        """Podaci o izabranoj verziji (bez izbora: najnovija)."""
+        return replace(self.info, latest=self.choices[max(self.version.GetSelection(), 0) if self.version else 0])
+
+    def _show_version(self) -> None:
+        """Izmene do izabrane verzije (i preskočenih, bez tabele fajlova i Markdown oznaka) i šta se preuzima."""
+        info = self.chosen_info()
+        self.changes_text = whats_new(info.latest.notes, info.current) or tr("(bez opisa izmena)")
+        self.notes.SetValue(self.changes_text)
+        self.hint.SetLabel(self._hint_text(info))
+        if self.older_note:
+            newest = info.latest is self.choices[0]
+            self.older_note.SetLabel("" if newest else tr("Nema ispravke iz kasnijih verzija."))
+        if self.download_button:
+            self.download_button.Enable(info.asset is not None)
+        self.Layout()
+
+    def _hint_text(self, info: UpdateInfo) -> str:
+        asset = info.asset
+        if self.self_update and asset and info.installed:
+            return tr("„Preuzmi i instaliraj“ preuzima {0} ({1}) i proverava da je fajl ispravan.\n"
+                      "Posle toga se ova verzija zatvara (uz automatsku rezervnu kopiju), nova "
+                      "verzija se instalira umesto nje i sama pokreće. Baza i podešavanja ostaju "
+                      "ista.", asset.name, megabytes(asset.size))
+        if self.self_update and asset:
+            return tr("„Preuzmi i pokreni“ preuzima {0} ({1}) i proverava da je fajl ispravan.\nPosle "
+                      "toga se ova verzija zatvara (uz automatsku rezervnu kopiju), pokreće se nova, "
+                      "a stara se briše sa diska. Baza ostaje ista.", asset.name, megabytes(asset.size))
+        if asset:
+            return tr("Na stranici izdanja preuzmite {0} i raspakujte ga umesto postojećeg programa.\n"
+                      "Baza ostaje ista.", asset.name)
+        return tr("Za vašu platformu u ovom izdanju nema programa — pogledajte stranicu izdanja.")
 
     def chosen_days(self) -> int:
         idx = self.remind_days.GetSelection() if self.remind_days else -1
@@ -137,7 +174,8 @@ def open_release_page(parent: wx.Window, info: UpdateInfo) -> bool:
 
 class DownloadProgress(wx.Dialog):
     """Prozor napretka stalne širine (sistemski prozor napretka je na Windows-u menjao veličinu dok traje
-    preuzimanje — prijava vlasnika na v0.4.2)."""
+    preuzimanje — prijava vlasnika na v0.4.2). Od 1.2.8 je modalan, a fajl se preuzima u pomoćnoj niti: prozor
+    reaguje i kada veza zastane."""
 
     WIDTH = 460
     RANGE = 1000
@@ -167,33 +205,51 @@ class DownloadProgress(wx.Dialog):
         return tr("{0} od {1} ({2} %)", megabytes(done), megabytes(self.total), percent)
 
     def _abort(self) -> None:
+        """Prozor se zatvara kad nit obriše delimično preuzet fajl."""
         self.cancelled = True
         self.cancel.Disable()
         self.detail.SetLabel(tr("Prekidam preuzimanje..."))
 
     def report(self, done: int, total: int) -> bool:
-        """Poziva se tokom preuzimanja; vraća False ako je korisnik prekinuo."""
-        if not self.cancelled:
+        """Poziva se tokom preuzimanja, iz pomoćne niti; vraća False ako je korisnik prekinuo."""
+        wx.CallAfter(self.show_progress, done, total)
+        return not self.cancelled
+
+    def show_progress(self, done: int, total: int) -> None:
+        if self and not self.cancelled:
             self.gauge.SetValue(min(self.RANGE, done * self.RANGE // max(total, 1)))
             self.detail.SetLabel(self._detail(done))
-        wx.YieldIfNeeded()  # prozor se osvežava i dugme „Prekini“ reaguje
-        return not self.cancelled
+
+    def finish(self) -> None:
+        if self and self.IsModal():
+            self.EndModal(wx.ID_OK)
 
 
 def download_with_progress(parent: wx.Window, asset: Asset, folder: Path) -> Path | None:
     """Preuzimanje uz prozor napretka (može se prekinuti); None ako nije uspelo ili je prekinuto."""
-    progress = DownloadProgress(parent, asset)
-    disabler = wx.WindowDisabler(progress)  # ostali prozori ne reaguju dok traje preuzimanje
-    progress.Show()
+    box: dict = {}
+    dlg = DownloadProgress(parent, asset)
+
+    def work() -> None:
+        try:
+            box["path"] = download_asset(asset, folder, progress=dlg.report)
+        except BaseException as err:  # noqa: BLE001 - prenosi se u glavnu nit
+            box["error"] = err
+        wx.CallAfter(dlg.finish)  # izvršava se tek u petlji modalnog prozora, i kad je preuzimanje već gotovo
+
+    thread = threading.Thread(target=work, daemon=True)
     try:
-        return download_asset(asset, folder, progress=progress.report)
-    except UpdateError as err:
-        del disabler
-        progress.Destroy()
-        progress = None
-        wx.MessageBox(str(err), tr("Preuzimanje nove verzije"), wx.OK | wx.ICON_WARNING, parent)
-        return None
+        thread.start()
+        dlg.ShowModal()
+        thread.join()
+        if dlg.cancelled:  # i kad je „Prekini“ pritisnuto u trenutku kad je fajl već stigao
+            box.setdefault("error", UpdateError(tr("Preuzimanje je prekinuto.")))
     finally:
-        if progress:
-            del disabler
-            progress.Destroy()
+        dlg.Destroy()
+    error = box.get("error")
+    if isinstance(error, UpdateError):
+        wx.MessageBox(str(error), tr("Preuzimanje nove verzije"), wx.OK | wx.ICON_WARNING, parent)
+        return None
+    if error is not None:
+        raise error
+    return box["path"]

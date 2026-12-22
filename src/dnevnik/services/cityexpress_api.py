@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from dnevnik.db.models import DeliveryStatus
 from dnevnik.i18n import ENGLISH, language, tr
-from dnevnik.services.courier_api import CourierApiError
+from dnevnik.services.courier_api import CourierApiError, access_key, access_levels
 from dnevnik.services.settings import get_setting
 from dnevnik.services.tracking import compact
 from dnevnik.services.updates import ssl_context, user_agent
@@ -93,9 +93,10 @@ class Result:
         return text
 
 
-def access(session: Session) -> str | None:
-    """API ključ iz Podešavanja; None ako nije upisan."""
-    return (get_setting(session, KEY_SETTING) or "").strip() or None
+def access(session: Session, company_id: int | None = None) -> str | None:
+    """API ključ te firme, a ako ga nema, zajednički; None ako nije upisan nijedan."""
+    keys = (get_setting(session, access_key(KEY_SETTING, level)) for level in access_levels(company_id))
+    return next((key.strip() for key in keys if key and key.strip()), None)
 
 
 def cargo_id(number: str | None) -> str | None:
@@ -147,7 +148,7 @@ def _error(body: bytes) -> CityExpressError:
     except (ValueError, KeyError, TypeError, UnicodeDecodeError):
         code = None
     if code == ERROR_BAD_KEY:
-        return CityExpressError(tr("City Express nije prihvatio API ključ. Proverite ključ u Podešavanjima."))
+        return CityExpressError(tr("City Express nije prihvatio API ključ. Proverite ključ u Podešavanjima."), stop_after=1)
     if code == ERROR_NOT_FOUND:
         return CityExpressError(tr("City Express ne pronalazi pošiljku sa tim brojem (možda još nije uneta kod "
                                    "njih ili ključ nije za vašu firmu)."))
@@ -179,7 +180,7 @@ def check(key: str, number: str, opener=None) -> Result:
     except (urllib.error.URLError, OSError, http.client.HTTPException) as err:
         reason = str(getattr(err, "reason", "") or err.__class__.__name__).replace(key, "…")
         raise CityExpressError(tr("Nema veze sa City Express-om. Proverite internet vezu i pokušajte ponovo.\n({0})",
-                                  reason)) from None
+                                  reason), stop_after=1) from None
     try:
         data = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):

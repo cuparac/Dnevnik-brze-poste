@@ -1891,6 +1891,56 @@ EN = {
         "Returned before: {0} of {1} shipments",
     "Vraćene bez troška":
         "Returned without cost",
+    # 1.2.8: izbor verzije pri ažuriranju
+    "{0} (najnovija, preporučeno)":
+        "{0} (latest, recommended)",
+    "{0} (objavljena {1})":
+        "{0} (published {1})",
+    "Nema ispravke iz kasnijih verzija.":
+        "Does not include fixes from later versions.",
+    "Verzija:":
+        "Version:",
+    # 1.2.8: provera označenih i pristup po firmi
+    "Program pita kurira samo kada vi to zatražite. Podaci se čuvaju posebno za svakog kurira i firmu, u bazi\nna ovom računaru (i u rezervnim kopijama), nešifrovani. Bez njih provera ide preko stranice kurira.":
+        "The program asks the courier only when you request it. The data is kept separately for each courier and company,\nin the database on this computer (and in backups), unencrypted. Without it, checking works through the courier's page.",
+    "Sve firme (zajednički pristup)":
+        "All companies (shared access)",
+    "Koristi se zajednički pristup.":
+        "The shared access is used.",
+    "Proveri označene kod kurira…":
+        "Check selected with the courier…",
+    "Provera označenih kod kurira":
+        "Checking the selected shipments with the courier",
+    "Program pita kurira za svaku pošiljku sa spiska. Štiklirani predlozi se upisuju tek na „Upiši štiklirane“.":
+        "The program asks the courier about every shipment in the list. Checked suggestions are saved only when you click “Save checked”.",
+    "U programu":
+        "In the program",
+    "Predlog":
+        "Suggestion",
+    "Kod kurira":
+        "At the courier",
+    "Upiši štiklirane":
+        "Save checked",
+    "Čeka se…":
+        "Waiting…",
+    "Slaže se":
+        "Matches",
+    "Upisano":
+        "Saved",
+    "Nije provereno (prekinuto).":
+        "Not checked (stopped).",
+    "Nema nijedne pošiljke za koju program može da pita kurira.":
+        "There is no shipment for which the program can ask the courier.",
+    "Provereno: {0} od {1} | predloga: {2} | grešaka: {3} | upisano: {4}":
+        "Checked: {0} of {1} | suggestions: {2} | errors: {3} | saved: {4}",
+    "Ne proverava se: već je završena.":
+        "Not checked: already finished.",
+    "Za ovog kurira nema provere u programu.":
+        "The program has no check for this courier.",
+    "Pristup kuriru nije upisan (Podešavanja, kartica API).":
+        "Courier access is not entered (Settings, API tab).",
+    "Neočekivana greška ({0}).":
+        "Unexpected error ({0}).",
     # 1.2.7: Post Express i kartica „API“
     "Post Express: {0}{1}":
         "Post Express: {0}{1}",
@@ -1930,8 +1980,6 @@ EN = {
         "City Express gives the key to its customers (with a contract).",
     "Pristup daje Pošta Srbije firmama sa ugovorom (b2b@posta.rs). Provera je napravljena po njihovoj\ndokumentaciji, ali još nije isprobana sa pravim nalogom.":
         "Pošta Srbije gives access to companies with a contract (b2b@posta.rs). The check was built from their\ndocumentation, but it has not been tried with a real account yet.",
-    "Program pita kurira samo kada vi to zatražite. Podaci se čuvaju posebno za svakog kurira, u bazi na ovom\nračunaru (i u rezervnim kopijama), nešifrovani. Bez njih provera ide preko stranice kurira.":
-        "The program asks the courier only when you request it. The data is kept separately for each courier, in the\ndatabase on this computer (and in backups), unencrypted. Without it, checking works through the courier's page.",
     "Za Post Express upišite i korisničko ime i lozinku (ili oba polja ostavite prazna).":
         "For Post Express enter both the user name and the password (or leave both fields empty).",
     "Za statuse kod City Express-a upišite API ključ koji ste dobili od njih: Datoteka → Podešavanja → API.":

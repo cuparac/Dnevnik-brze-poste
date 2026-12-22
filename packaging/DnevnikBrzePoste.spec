@@ -5,12 +5,14 @@
 #   macOS (arm64 i x86_64): DnevnikBrzePoste.app.
 # Pokretanje iz korena projekta:  pyinstaller --noconfirm --clean packaging/DnevnikBrzePoste.spec
 import os
+import re
 # Arhitektura build-a = arhitektura Python-a kojim se pokreće (32-bitni Python -> 32-bitni program).
 import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
 SRC = ROOT / "src"
+VERSION = re.search(r'__version__ = "(.+?)"', (SRC / "dnevnik" / "__init__.py").read_text(encoding="utf-8")).group(1)
 
 a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
@@ -74,5 +76,6 @@ else:
         name="DnevnikBrzePoste.app",
         bundle_identifier="rs.dnevnikbrzeposte.app",
         icon=str(ICONS / "DnevnikBrzePoste.icns"),
-        info_plist={"CFBundleDisplayName": "Dnevnik brze pošte", "NSHighResolutionCapable": True},
+        version=VERSION,
+        info_plist={"CFBundleVersion": VERSION, "CFBundleDisplayName": "Dnevnik brze pošte", "NSHighResolutionCapable": True},
     )
