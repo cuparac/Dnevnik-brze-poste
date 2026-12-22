@@ -3,8 +3,9 @@
 Program samo otvara zvaničnu stranicu kurira i kopira broj pošiljke u clipboard; stranicu ne čita.
 Status koji korisnik vidi na stranici upisuje sam, pošiljku po pošiljku.
 
-Od 1.2.5: za City Express, ako je u Podešavanjima upisan API ključ, dugme „Proveri kod City Express-a“ pita
-zvanični API za tu pošiljku i označi predlog statusa; upisuje se tek na „Upiši“ (vidi `services/cityexpress_api`).
+Od 1.2.5 za City Express i od 1.2.7 za Post Express: ako je u Podešavanjima upisan pristup, dugme „Proveri kod …“
+pita zvanični API za tu pošiljku i označi predlog statusa; upisuje se tek na „Upiši“ (vidi `services/cityexpress_api`
+i `services/postexpress_api`).
 """
 
 from __future__ import annotations
@@ -17,14 +18,18 @@ from dnevnik.dates import format_date
 from dnevnik.db.models import DeliveryStatus, PickupStatus
 from dnevnik.db.session import Database
 from dnevnik.i18n import tr
-from dnevnik.services import cityexpress_api
-from dnevnik.services.settings import get_setting
+from dnevnik.services import cityexpress_api, postexpress_api
+from dnevnik.services.courier_api import CourierApiError
 from dnevnik.services.status_check import CheckItem, apply_check, check_items
 from dnevnik.ui.widgets import fit_to_screen
 
 # Zamenjivo u testovima (da se pregledač ne otvara, odnosno da se simulira zauzet clipboard).
 launch_browser = wx.LaunchDefaultBrowser
 api_check = cityexpress_api.check
+post_express_check = postexpress_api.check
+# Kuriri koje program ume da pita (ime kurira → modul sa `access` i `check`).
+COURIER_APIS = {m.COURIER_NAME: m for m in (cityexpress_api, postexpress_api)}
+Result = cityexpress_api.Result | postexpress_api.Result
 WAIT_BEFORE_DIALOG_S = 0.3
 CLIPBOARD_TRIES = 5
 CLIPBOARD_WAIT_MS = 60
@@ -97,7 +102,7 @@ class WaitDialog(wx.Dialog):
         self.Bind(wx.EVT_TIMER, lambda e: self.gauge.Pulse(), self.timer)
         self.timer.Start(100)
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(wx.StaticText(self, label=tr("Čeka se odgovor City Express-a…")), 0, wx.ALL, 12)
+        sizer.Add(wx.StaticText(self, label=tr("Čeka se odgovor kurira…")), 0, wx.ALL, 12)
         sizer.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
         sizer.Add(stop, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
         self.SetSizerAndFit(sizer)
@@ -109,10 +114,11 @@ class WaitDialog(wx.Dialog):
             self.EndModal(code)
 
 
-def ask_courier(parent: wx.Window, key: str, number: str) -> cityexpress_api.Result:
+def ask_courier(parent: wx.Window, access, number: str, courier: str = cityexpress_api.COURIER_NAME) -> Result:
     """Pita kurira u pomoćnoj niti da se program ne zamrzne (1.2.6). Ako odgovor ne stigne odmah, prikazuje se
     `WaitDialog`; posle „Prekini“ se zakasneli odgovor odbacuje."""
     box: dict = {}
+    check = post_express_check if courier == postexpress_api.COURIER_NAME else api_check
     lock = threading.Lock()
 
     def answered() -> None:  # u glavnoj niti
@@ -121,7 +127,7 @@ def ask_courier(parent: wx.Window, key: str, number: str) -> cityexpress_api.Res
 
     def work() -> None:
         try:
-            box["result"] = api_check(key, number)
+            box["result"] = check(access, number)
         except BaseException as err:  # noqa: BLE001 - prenosi se u glavnu nit
             box["error"] = err
         with lock:
@@ -144,7 +150,7 @@ def ask_courier(parent: wx.Window, key: str, number: str) -> cityexpress_api.Res
                 box["dialog"] = None
             dlg.Destroy()
         if stopped:
-            raise cityexpress_api.CityExpressError(tr("Provera je prekinuta."))
+            raise CourierApiError(tr("Provera je prekinuta."))
     if "error" in box:
         raise box["error"]
     return box["result"]
@@ -289,7 +295,9 @@ class StatusCheckDialog(wx.Dialog):
         problem = item.page_problem()
         self.open_button.Enable(problem is None)
         self.copy_button.Enable(bool(item.tracking_number))
-        self.api_button.Show(item.courier_name == cityexpress_api.COURIER_NAME)
+        self.api_button.Show(item.courier_name in COURIER_APIS)
+        self.api_button.SetLabel(tr("Proveri kod Post Express-a") if item.courier_name == postexpress_api.COURIER_NAME
+                                 else tr("Proveri kod City Express-a"))
         self.api_button.Enable(bool(item.tracking_number))
         if problem:
             self.hint.SetLabel(problem)
@@ -323,22 +331,20 @@ class StatusCheckDialog(wx.Dialog):
         self.Layout()
         return copied
 
-    def check_api(self) -> cityexpress_api.Result | None:
-        """Pita City Express (samo na klik) i označi predlog statusa; upis ostaje na korisniku („Upiši“)."""
+    def check_api(self) -> Result | None:
+        """Pita kurira (samo na klik) i označi predlog statusa; upis ostaje na korisniku („Upiši“)."""
         item = self.current
-        if item is None or item.courier_name != cityexpress_api.COURIER_NAME:
+        if item is None or item.courier_name not in COURIER_APIS:
             return None
-        with self.db.session() as s:
-            key = get_setting(s, cityexpress_api.KEY_SETTING) or ""
-        if not key.strip():
-            wx.MessageBox(tr("Za proveru preko City Express-a upišite API ključ koji ste dobili od njih: "
-                             "Datoteka → Podešavanja → Kuriri.\n"
-                             "Do tada status možete proveriti na njihovoj stranici („Otvori stranicu za praćenje“)."),
+        access = courier_access(self.db, item.courier_name)
+        if access is None:
+            wx.MessageBox(missing_access_text(item.courier_name) + "\n" +
+                          tr("Do tada status možete proveriti na njihovoj stranici („Otvori stranicu za praćenje“)."),
                           tr("Provera statusa kod kurira"), wx.OK | wx.ICON_INFORMATION, self)
             return None
         try:
-            result = ask_courier(self, key, item.tracking_number or "")
-        except cityexpress_api.CityExpressError as err:
+            result = ask_courier(self, access, item.tracking_number or "", item.courier_name)
+        except CourierApiError as err:
             self.hint.SetLabel(str(err))
             self.Layout()
             return None
@@ -383,14 +389,26 @@ class StatusCheckDialog(wx.Dialog):
         return count
 
 
-def api_key(db: Database) -> str:
+def courier_access(db: Database, courier_name: str):
+    """Pristup kuriru iz Podešavanja (ključ, odnosno korisničko ime i lozinka); None ako nije upisan."""
+    api = COURIER_APIS.get(courier_name)
+    if api is None:
+        return None
     with db.session() as s:
-        return (get_setting(s, cityexpress_api.KEY_SETTING) or "").strip()
+        return api.access(s)
+
+
+def missing_access_text(courier_name: str) -> str:
+    if courier_name == postexpress_api.COURIER_NAME:
+        return tr("Za statuse kod Post Express-a upišite korisničko ime i lozinku koje ste dobili od Pošte Srbije: "
+                  "Datoteka → Podešavanja → API.")
+    return tr("Za statuse kod City Express-a upišite API ključ koji ste dobili od njih: "
+              "Datoteka → Podešavanja → API.")
 
 
 def can_ask_courier(db: Database, courier_name: str) -> bool:
-    """Da li program može da pita kurira za status (za sada samo City Express, uz upisan ključ)."""
-    return courier_name == cityexpress_api.COURIER_NAME and bool(api_key(db))
+    """Da li program može da pita kurira za status (City Express ili Post Express, uz upisan pristup)."""
+    return courier_access(db, courier_name) is not None
 
 
 class CourierStatusDialog(wx.Dialog):
@@ -405,7 +423,7 @@ class CourierStatusDialog(wx.Dialog):
         with db.session() as s:
             items = check_items(s, [shipment_id])
         self.item = items[0] if items else None
-        self.result: cityexpress_api.Result | None = None
+        self.result: Result | None = None
         self.saved = False
 
         self.title = wx.StaticText(self)
@@ -449,7 +467,7 @@ class CourierStatusDialog(wx.Dialog):
             return None
         return self.item.picked_up or self.result.picked_up, self.result.delivery
 
-    def load(self) -> cityexpress_api.Result | None:
+    def load(self) -> Result | None:
         """Pita kurira i popunjava spisak; greška se prikazuje u prozoru."""
         self.list.DeleteAllItems()
         self.result = None
@@ -458,8 +476,9 @@ class CourierStatusDialog(wx.Dialog):
             self.info.SetLabel(tr("Pošiljka nije pronađena."))
         else:
             try:
-                self.result = ask_courier(self, api_key(self.db), item.tracking_number or "")
-            except cityexpress_api.CityExpressError as err:
+                self.result = ask_courier(self, courier_access(self.db, item.courier_name),
+                                          item.tracking_number or "", item.courier_name)
+            except CourierApiError as err:
                 self.info.SetLabel(str(err) + "\n" + self._current_text())
         if self.result is not None:
             for idx, event in enumerate(reversed(self.result.events)):  # najnoviji prvi

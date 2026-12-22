@@ -20,8 +20,12 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
 
+from sqlalchemy.orm import Session
+
 from dnevnik.db.models import DeliveryStatus
 from dnevnik.i18n import ENGLISH, language, tr
+from dnevnik.services.courier_api import CourierApiError
+from dnevnik.services.settings import get_setting
 from dnevnik.services.tracking import compact
 from dnevnik.services.updates import ssl_context, user_agent
 
@@ -42,7 +46,7 @@ PROBLEM = {78, 80, 95, 100, 110, 130, 160}
 ERROR_NOT_FOUND, ERROR_BAD_ID, ERROR_BAD_KEY = 1024, 1026, 7000
 
 
-class CityExpressError(Exception):
+class CityExpressError(CourierApiError):
     """Greška koja se prikazuje korisniku (bez API ključa u tekstu)."""
 
 
@@ -87,6 +91,11 @@ class Result:
         if self.canceled and last.status_id not in CANCELED:
             text += tr(" — pošiljka je otkazana")
         return text
+
+
+def access(session: Session) -> str | None:
+    """API ključ iz Podešavanja; None ako nije upisan."""
+    return (get_setting(session, KEY_SETTING) or "").strip() or None
 
 
 def cargo_id(number: str | None) -> str | None:

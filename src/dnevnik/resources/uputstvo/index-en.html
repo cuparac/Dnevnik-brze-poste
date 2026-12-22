@@ -138,8 +138,8 @@
   </ul>
   <p>The exact path of the database is shown in the bottom right corner of the main window and in
      <span class="meni">Help → About…</span>. Your data stays on your computer. The program goes online only to check for a
-     new version (it sends only the name and version of the program) and when you ask for a status from City Express (it
-     sends them the number of that shipment and your API key).</p>
+     new version (it sends only the name and version of the program) and when you ask for a status from City Express or
+     Post Express (it sends that courier the number of that shipment and your API key, or user name and password).</p>
   <h3>First steps</h3>
   <ol>
     <li>Add your company: <span class="meni">Lists → Companies…</span> → <em>New company…</em> (chapter 3).</li>
@@ -308,7 +308,7 @@
   <h3>Editing and copying</h3>
   <ul>
     <li><strong>Editing:</strong> select a shipment and click <em>Edit</em>, press <kbd>Enter</kbd> or double-click the
-        row. (With an API key entered, double-clicking the <em>tracking number</em> of a City Express shipment opens the
+        row. (With courier access entered, double-clicking the <em>tracking number</em> of a City Express or Post Express shipment opens the
         <a href="#api-city-express">courier statuses</a>.)</li>
     <li><strong>Copying</strong> (<em>Copy shipment</em>, <kbd>Ctrl</kbd>+<kbd>D</kbd>): a new shipment with the data of
         the selected one — handy when you send to the same recipient or with the same data again. The copy has no ship date
@@ -385,7 +385,7 @@
 <section id="pracenje">
   <h2>8. Tracking and checking the status with the courier</h2>
   <p>The program opens the <strong>courier's official page</strong> and copies the tracking number, and you enter the
-     status you see; it does not read the couriers' pages. Only for City Express, if you have their API key, the program can
+     status you see; it does not read the couriers' pages. Only for City Express and Post Express, if you have their access, the program can
      also <a href="#api-city-express">ask the courier for the status</a> itself.</p>
   <ul>
     <li><span class="meni">Shipments → Copy tracking number</span> (<kbd>Ctrl</kbd>+<kbd>C</kbd> in the table) — copies the
@@ -414,25 +414,33 @@
   </ol>
   <p>Every change is written to the history with the source “Courier status check”. After the window closes, the bar at the
      bottom of the main window says how many shipments were changed (e.g. “Status check: 4 of 10 shipments changed.”).</p>
-  <h3 id="api-city-express">Checking through City Express</h3>
-  <p>For City Express the program can ask the courier for the status itself, if in <span class="meni">File → Settings…</span>
-     (the “Couriers” tab) you enter the API key you received from City Express (they give it to
-     their customers, with a contract; access is free of charge). Then in the “Courier status check” window, for a City
-     Express shipment, click <em>Check with City Express</em>: the program shows the latest status with its time (e.g.
+  <h3 id="api-city-express">Checking through City Express and Post Express</h3>
+  <p>The program can ask these two couriers for the status itself, if in <span class="meni">File → Settings…</span>
+     (the “API” tab) you choose the courier and enter the access you received from them. It is kept separately for each.</p>
+  <ul>
+    <li><strong>City Express:</strong> an API key. They give it to their customers, with a contract; access is free of
+        charge. The key sees the shipments of the company whose contract it was issued for.</li>
+    <li><strong>Post Express:</strong> a user name and password. Pošta Srbije gives them to a company with a contract
+        (<code>b2b@posta.rs</code>); access is free of charge. This check was built from Pošta's official documentation
+        but has not been tried with a real account yet, so compare the first suggestions with their page.</li>
+  </ul>
+  <p>Then in the “Courier status check” window, for a shipment of that courier, click <em>Check with City
+     Express</em> or <em>Check with Post Express</em>: the program shows the latest status with its time (e.g.
      “City Express: Delivered (21.12.2026. 14:22)”) and marks a suggestion — picked up and delivery. Check the suggestion
      and click <em>Save and next</em>; nothing is saved without your click.</p>
   <ul>
-    <li><strong>All statuses of one shipment:</strong> double-clicking a City Express shipment number in the table (or
+    <li><strong>All statuses of one shipment:</strong> double-clicking that courier's shipment number in the table (or
         right-click → <span class="meni">Courier statuses…</span>) opens a window with all of the courier's statuses,
         newest first, and a suggested status. <em>Save suggestion</em> saves it, <em>Refresh</em> asks the courier again.
         Double-clicking other columns still opens the shipment for editing.</li>
-    <li>The program asks City Express only when you ask for it (the button or the statuses window), for one shipment, and uses only the shipment
-        statuses from the answer. The key is kept in the database on your computer (and so also in backups).</li>
-    <li>If the answer does not arrive at once, a small window “Waiting for City Express to answer…” appears.
+    <li>The program asks the courier only when you ask for it (the button or the statuses window), for one shipment, and uses only the shipment
+        statuses from the answer. The key, user name and password are kept in the database on your computer (and so also
+        in backups), unencrypted.</li>
+    <li>If the answer does not arrive at once, a small window “Waiting for the courier to answer…” appears.
         <em>Cancel</em> stops the waiting; the shipment status is then not changed.</li>
-    <li>The shipment number must be in the City Express form (<code>688 001/12345678</code>). For other couriers, and
-        without a key, checking works through their page as before.</li>
-    <li>If City Express does not accept the key, cannot find the shipment, or there is no internet connection, a message
+    <li>The shipment number must be in the City Express form (<code>688 001/12345678</code>) or the Post Express form
+        (<code>PE123456789RS</code>). For other couriers, and without access entered, checking works through their page as before.</li>
+    <li>If the courier does not accept the access, cannot find the shipment, or there is no internet connection, a message
         appears in the window, and you can still check the status on the courier's page.</li>
   </ul>
   <div class="napomena">If the message “The clipboard is busy” appears, another program is using the clipboard at that
@@ -725,8 +733,8 @@
     <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>.</li>
     <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many of the latest backups are kept
         (the same as in the <a href="#kopije">Backups</a> window); optionally a second backup in another place.</li>
-    <li><strong>Status check through the courier:</strong> the City Express API key (see
-        <a href="#api-city-express">Checking through City Express</a>).</li>
+    <li><strong>Status check through the courier:</strong> the “API” tab — the City Express API key, the Post Express
+        user name and password (see <a href="#api-city-express">Checking through City Express and Post Express</a>).</li>
     <li><strong>Updates:</strong> the check for a new version at startup; if you chose “Remind me in…”, you can see for which
         version and until which day, and <em>Cancel reminder</em> deletes it (the program asks at the next start).</li>
   </ul>
@@ -762,7 +770,7 @@
     <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Copy the selected shipment</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search (cursor in the search field)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Settings</td></tr>
-    <tr><td><kbd>Enter</kbd> / double-click (in the table)</td><td>Edit the selected shipment (double-click on a City Express tracking number, with an API key: courier statuses)</td></tr>
+    <tr><td><kbd>Enter</kbd> / double-click (in the table)</td><td>Edit the selected shipment (double-click on a City Express or Post Express tracking number, with access entered: courier statuses)</td></tr>
     <tr><td><kbd>Delete</kbd> (in the table)</td><td>Delete the selected shipments (asks first)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> (in the table)</td><td>Copy the numbers of the selected shipments</td></tr>
     <tr><td><kbd>Space</kbd> (in the table, with checkboxes on)</td><td>Tick or clear the row</td></tr>

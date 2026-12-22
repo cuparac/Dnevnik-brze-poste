@@ -5,6 +5,14 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.7 — 22.12.2026.
+
+- Provera statusa i za Post Express: ako upišete korisničko ime i lozinku koje Pošta Srbije daje firmama sa ugovorom,
+  rade *Proveri kod Post Express-a* i prozor „Statusi kod kurira“. Napravljeno je po zvaničnoj dokumentaciji Pošte,
+  ali još nije isprobano sa pravim nalogom.
+- *Datoteka → Podešavanja…*: kartica „Kuriri“ je sada „API“. Izaberete kurira i upišete ono što on traži (City
+  Express ključ, Post Express korisničko ime i lozinku); čuva se posebno za svakog. Upisan ključ ostaje.
+
 ## 1.2.6 — 22.12.2026.
 
 - Automatske kopije: uz poslednjih 7 čuva se i po jedna za svaki od 7 dana i svaku od prethodne 4 nedelje, pa se

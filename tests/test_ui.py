@@ -2683,8 +2683,8 @@ def test_settings_city_express_key(frame, db):
 
     dlg = st.SettingsDialog(frame, db)
     assert [dlg.book.GetPageText(i) for i in range(dlg.book.GetPageCount())] == [
-        "Opšte", "Rezervne kopije", "Kuriri", "Ažuriranja"]
-    assert dlg.city_express_key.GetGrandParent() is dlg.book.GetPage(2)  # ključ je na kartici Kuriri
+        "Opšte", "Rezervne kopije", "API", "Ažuriranja"]
+    assert dlg.api_courier.GetGrandParent() is dlg.book.GetPage(2)  # pristup kuririma je na kartici API
     assert dlg.city_express_key.GetValue() == "" and not dlg.is_dirty()
     dlg.city_express_key.SetValue("  kljuc-456 ")
     assert dlg.is_dirty()
@@ -2700,6 +2700,103 @@ def test_settings_city_express_key(frame, db):
     dlg.on_save()
     with db.session() as s:
         assert get_setting(s, ce.KEY_SETTING) is None
+    dlg.Destroy()
+
+
+def test_settings_api_access_per_courier(frame, db, monkeypatch):
+    """1.2.7: na kartici API se bira kurir; prikazuju se njegova polja, a pristup se čuva posebno za svakog."""
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services import postexpress_api as pe
+    from dnevnik.services.settings import get_setting
+    from dnevnik.ui import settings as st
+
+    errors = []
+    monkeypatch.setattr(st.dialogs, "show_errors", lambda parent, texts: errors.append(texts[0]))
+
+    def shown(dlg):
+        fields = {"City Express": [dlg.city_express_key], "Post Express": [dlg.post_express_user,
+                                                                          dlg.post_express_password]}
+        return [name for name, ctrls in fields.items() if all(c.IsShown() for c in ctrls)]
+
+    def choose(dlg, name):
+        dlg.api_courier.SetStringSelection(name)
+        dlg.api_courier.ProcessEvent(wx.CommandEvent(wx.wxEVT_CHOICE, dlg.api_courier.GetId()))
+
+    dlg = st.SettingsDialog(frame, db)
+    assert dlg.api_courier.GetStrings() == ["City Express", "Post Express"]
+    assert shown(dlg) == ["City Express"] and "nije upisan" in dlg.api_state.GetLabel()
+    dlg.city_express_key.SetValue("kljuc-1")
+    assert dlg.api_state.GetLabel() == "Pristup je upisan."
+    choose(dlg, "Post Express")
+    assert shown(dlg) == ["Post Express"] and "nije upisan" in dlg.api_state.GetLabel()
+    assert dlg.post_express_password.GetWindowStyle() & wx.TE_PASSWORD
+    dlg.post_express_user.SetValue(" firma@primer.rs ")
+    choose(dlg, "City Express")
+    assert not dlg.save() and "Post Express" in errors[-1]  # bez lozinke se ne čuva
+    assert dlg.book.GetSelection() == 2 and shown(dlg) == ["Post Express"]  # otvorena su polja sa greškom
+    dlg.post_express_password.SetValue("taj na ")
+    dlg.reset_defaults()
+    assert dlg.is_dirty() and dlg.save() and not dlg.is_dirty()
+    dlg.Destroy()
+    with db.session() as s:
+        assert ce.access(s) == "kljuc-1" and pe.access(s) == ("firma@primer.rs", "taj na ")
+    dlg = st.SettingsDialog(frame, db)
+    choose(dlg, "Post Express")
+    assert dlg.post_express_user.GetValue() == "firma@primer.rs" and dlg.api_state.GetLabel() == "Pristup je upisan."
+    dlg.post_express_user.SetValue("")
+    dlg.post_express_password.SetValue("")
+    assert dlg.save()
+    dlg.Destroy()
+    with db.session() as s:  # brisanje jednog ne dira drugog
+        assert ce.access(s) == "kljuc-1" and pe.access(s) is None and get_setting(s, pe.PASSWORD_SETTING) is None
+
+
+def test_post_express_in_status_windows(frame, db, no_dialogs, opened_pages, monkeypatch):
+    """1.2.7: Post Express u oba prozora, sa svojim pristupom; City Express ključ se za njega ne koristi."""
+    from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services import postexpress_api as pe
+    from dnevnik.services.couriers import list_couriers
+    from dnevnik.services.settings import set_setting
+    from dnevnik.services.shipments import ShipmentInput, create_shipment
+    from dnevnik.ui import status_check as scu
+
+    _add_company(frame, db, "Firma PE")
+    with db.session() as s:
+        courier = next(c.id for c in list_couriers(s) if c.name == "Post Express")
+        sid = create_shipment(s, ShipmentInput(
+            company_id=frame.current_company_id(), courier_id=courier, sent_date=date(2026, 12, 5),
+            recipient_name="Bojan", recipient_phone="064 111 222", postage="350",
+            tracking_number="PE123456789RS")).id
+        set_setting(s, ce.KEY_SETTING, "kljuc")
+    frame.refresh()
+    calls, messages = [], []
+    monkeypatch.setattr(wx, "MessageBox", lambda msg, *a, **k: messages.append(msg) or wx.OK)
+    monkeypatch.setattr(scu, "api_check", lambda *a: pytest.fail("pitan je City Express"))
+    monkeypatch.setattr(scu, "post_express_check", lambda access, number: calls.append((access, number)) or pe.Result(
+        (pe.Event(None, "PR", "", "Prijem"), pe.Event(None, "UR", "", "Uručena (primaocu)"))))
+    frame.select_rows([0])
+    assert not frame.show_courier_statuses() and "korisničko ime i lozinku" in messages[-1]
+    dlg = scu.StatusCheckDialog(frame, db, [sid])
+    assert dlg.api_button.IsShown() and dlg.api_button.GetLabel() == "Proveri kod Post Express-a"
+    assert dlg.check_api() is None and "korisničko ime i lozinku" in messages[-1] and calls == []
+    with db.session() as s:
+        set_setting(s, pe.USER_SETTING, "firma")
+        set_setting(s, pe.PASSWORD_SETTING, "tajna")
+    assert dlg.check_api().delivery == DeliveryStatus.DELIVERED and calls == [(("firma", "tajna"), "PE123456789RS")]
+    assert "Post Express: Uručena" in dlg.hint.GetLabel()
+    dlg.Destroy()
+    dlg = scu.CourierStatusDialog(frame, db, sid)
+    assert dlg.list.GetItemCount() == 2 and dlg.save() == 2
+    dlg.Destroy()
+    with db.session() as s:
+        assert s.get(Shipment, sid).delivery_status == DeliveryStatus.DELIVERED.value
+
+    def failing(access, number):
+        raise pe.PostExpressError("Nema veze sa Post Express-om.")
+
+    monkeypatch.setattr(scu, "post_express_check", failing)
+    dlg = scu.CourierStatusDialog(frame, db, sid)
+    assert "Nema veze" in dlg.info.GetLabel()
     dlg.Destroy()
 
 
@@ -2793,6 +2890,7 @@ def test_waiting_for_courier_does_not_freeze(frame, monkeypatch):
     import threading
 
     from dnevnik.services import cityexpress_api as ce
+    from dnevnik.services.courier_api import CourierApiError
     from dnevnik.ui import status_check as scu
 
     release = threading.Event()
@@ -2824,7 +2922,7 @@ def test_waiting_for_courier_does_not_freeze(frame, monkeypatch):
         stop.ProcessEvent(wx.CommandEvent(wx.wxEVT_BUTTON, stop.GetId()))  # kao klik na „Prekini“
 
     wx.CallLater(100, press_stop)
-    with pytest.raises(ce.CityExpressError, match="prekinuta"):
+    with pytest.raises(CourierApiError, match="prekinuta"):
         scu.ask_courier(frame, "k", "1")
     assert len(opened) == 2 and not release.is_set()  # prekinuto pre nego što je kurir odgovorio
     release.set()

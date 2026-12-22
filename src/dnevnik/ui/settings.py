@@ -17,7 +17,7 @@ import wx
 from dnevnik import i18n
 from dnevnik.dates import format_date
 from dnevnik.i18n import LANGUAGE_SETTING, LANGUAGES, SERBIAN, tr
-from dnevnik.services import cityexpress_api, updates
+from dnevnik.services import cityexpress_api, postexpress_api, updates
 from dnevnik.services.backup import DEFAULT_KEEP, AutoSettings, BackupError, auto_settings, default_auto_folder
 from dnevnik.services.backup import save_auto_settings
 from dnevnik.services.settings import get_setting, set_setting
@@ -47,6 +47,8 @@ class Values:
     second_enabled: bool = False
     second_folder: str = ""
     city_express_key: str = ""
+    post_express_user: str = ""
+    post_express_password: str = ""
 
 
 def default_values(db_path: Path) -> Values:
@@ -148,18 +150,53 @@ class SettingsDialog(wx.Dialog):
         upd.Add(wx.StaticText(ub, label=tr("Ručna provera je uvek u meniju Pomoć → Proveri ažuriranja…")), 0,
                 wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
-        # Provera statusa preko API-ja kurira (1.2.5): ključ dobija korisnik od kurira, uz ugovor sa njim.
+        # Provera statusa preko API-ja kurira (1.2.5; izbor kurira 1.2.7, zahtev vlasnika): pristup dobija korisnik
+        # od kurira, uz ugovor sa njim. Čuva se posebno za svakog; prikazana su polja izabranog kurira.
         api = wx.StaticBoxSizer(wx.VERTICAL, tabs["couriers"], tr("Provera statusa preko kurira"))
         ab = api.GetStaticBox()
+        self.api_courier = wx.Choice(ab, choices=[cityexpress_api.COURIER_NAME, postexpress_api.COURIER_NAME])
+        self.api_courier.SetMinSize(self.FromDIP(wx.Size(150, -1)))  # na Mac-u je „Post Express“ bio odsečen
+        self.api_courier.SetSelection(0)
+        self.api_courier.Bind(wx.EVT_CHOICE, lambda e: self._show_api_courier())
+        self.api_state = wx.StaticText(ab)
+        choice_row = wx.BoxSizer(wx.HORIZONTAL)
+        choice_row.Add(wx.StaticText(ab, label=tr("Kurir:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        choice_row.Add(self.api_courier, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
+        choice_row.Add(self.api_state, 1, wx.ALIGN_CENTER_VERTICAL)
+        api.Add(choice_row, 0, wx.EXPAND | wx.ALL, 8)
         self.city_express_key = wx.TextCtrl(ab)
         self.city_express_key.SetHint(tr("ključ koji ste dobili od City Express-a"))
         key_row = wx.BoxSizer(wx.HORIZONTAL)
         key_row.Add(wx.StaticText(ab, label=tr("API ključ za City Express:")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
         key_row.Add(self.city_express_key, 1, wx.EXPAND)
-        api.Add(key_row, 0, wx.EXPAND | wx.ALL, 8)
+        ce_sizer = wx.BoxSizer(wx.VERTICAL)
+        ce_sizer.Add(key_row, 0, wx.EXPAND | wx.BOTTOM, 8)
+        ce_sizer.Add(wx.StaticText(ab, label=tr("Ključ daje City Express svojim korisnicima (uz ugovor).")))
+
+        self.post_express_user = wx.TextCtrl(ab)
+        self.post_express_password = wx.TextCtrl(ab, style=wx.TE_PASSWORD)
+        grid = wx.FlexGridSizer(cols=2, vgap=6, hgap=8)
+        grid.AddGrowableCol(1)
+        for label, ctrl in ((tr("Korisničko ime:"), self.post_express_user),
+                            (tr("Lozinka:"), self.post_express_password)):
+            grid.Add(wx.StaticText(ab, label=label), 0, wx.ALIGN_CENTER_VERTICAL)
+            grid.Add(ctrl, 1, wx.EXPAND)
+        pe_sizer = wx.BoxSizer(wx.VERTICAL)
+        pe_sizer.Add(grid, 0, wx.EXPAND | wx.BOTTOM, 8)
+        pe_sizer.Add(wx.StaticText(ab, label=tr(
+            "Pristup daje Pošta Srbije firmama sa ugovorom (b2b@posta.rs). Provera je napravljena po njihovoj\n"
+            "dokumentaciji, ali još nije isprobana sa pravim nalogom.")))
+        # Bez posebnih panela: na Mac-u bi imali belu podlogu unutar okvira.
+        self.api_pages = {cityexpress_api.COURIER_NAME: ce_sizer, postexpress_api.COURIER_NAME: pe_sizer}
+        height = max(p.GetMinSize().height for p in self.api_pages.values())  # izbor kurira ne pomera ostatak
+        for ctrl in (self.city_express_key, self.post_express_user, self.post_express_password):
+            ctrl.Bind(wx.EVT_TEXT, lambda e: (e.Skip(), self._show_api_state()))
+        for page in self.api_pages.values():
+            page.SetMinSize(wx.Size(-1, height))
+            api.Add(page, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         api.Add(wx.StaticText(ab, label=tr(
-            "Ključ daje City Express svojim korisnicima (uz ugovor). Program pita City Express samo kada u prozoru\n"
-            "„Provera statusa kod kurira“ kliknete „Proveri kod City Express-a“. Bez ključa provera ide kao do sada.")),
+            "Program pita kurira samo kada vi to zatražite. Podaci se čuvaju posebno za svakog kurira, u bazi na ovom\n"
+            "računaru (i u rezervnim kopijama), nešifrovani. Bez njih provera ide preko stranice kurira.")),
             0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         # Dugmad
@@ -180,7 +217,7 @@ class SettingsDialog(wx.Dialog):
 
         for name, title, boxes in (("general", tr("Opšte"), (general, limits)),
                                    ("backup", tr("Rezervne kopije"), (backup,)),
-                                   ("couriers", tr("Kuriri"), (api,)),
+                                   ("couriers", tr("API"), (api,)),
                                    ("updates", tr("Ažuriranja"), (upd,))):
             column = wx.BoxSizer(wx.VERTICAL)
             for box in boxes:
@@ -211,10 +248,13 @@ class SettingsDialog(wx.Dialog):
             language = get_setting(s, LANGUAGE_SETTING)
             late_days, cod_late_days = late_limits(s)
             city_express_key = get_setting(s, cityexpress_api.KEY_SETTING) or ""
+            post_express_user = get_setting(s, postexpress_api.USER_SETTING) or ""
+            post_express_password = get_setting(s, postexpress_api.PASSWORD_SETTING) or ""
         return Values(look, self.frame.checkboxes_shown(), self.frame.paged, cfg.enabled, str(cfg.folder),
                       cfg.keep, update_check, language=language if language in LANGUAGE_CODES else SERBIAN,
                       late_days=late_days, cod_late_days=cod_late_days, second_enabled=cfg.second_enabled,
-                      second_folder=str(cfg.second_folder or ""), city_express_key=city_express_key)
+                      second_folder=str(cfg.second_folder or ""), city_express_key=city_express_key,
+                      post_express_user=post_express_user, post_express_password=post_express_password)
 
     def show(self, v: Values) -> None:
         self.language.SetSelection(LANGUAGE_CODES.index(v.language))
@@ -230,6 +270,9 @@ class SettingsDialog(wx.Dialog):
         self.second_enabled.SetValue(v.second_enabled)
         self.second_folder.SetPath(v.second_folder)
         self.city_express_key.SetValue(v.city_express_key)
+        self.post_express_user.SetValue(v.post_express_user)
+        self.post_express_password.SetValue(v.post_express_password)
+        self._show_api_courier()
         self._update_second()
         self.clear_pending = v.clear_reminder
         self._show_reminder()
@@ -240,7 +283,22 @@ class SettingsDialog(wx.Dialog):
                       self.backup_keep.GetValue(), self.update_check.GetValue(), self.clear_pending,
                       LANGUAGE_CODES[self.language.GetSelection()], self.late_days.GetValue(),
                       self.cod_late_days.GetValue(), self.second_enabled.GetValue(),
-                      self.second_folder.GetPath().strip(), self.city_express_key.GetValue().strip())
+                      self.second_folder.GetPath().strip(), self.city_express_key.GetValue().strip(),
+                      self.post_express_user.GetValue().strip(), self.post_express_password.GetValue())
+
+    def _show_api_courier(self) -> None:
+        for name, page in self.api_pages.items():
+            page.ShowItems(name == self.api_courier.GetStringSelection())
+        self._show_api_state()
+        self.tabs["couriers"].Layout()
+
+    def _show_api_state(self) -> None:
+        """Za izabranog kurira: da li je pristup upisan (pre „Sačuvaj“ prema onome što je u poljima)."""
+        if self.api_courier.GetStringSelection() == postexpress_api.COURIER_NAME:
+            entered = bool(self.post_express_user.GetValue().strip() and self.post_express_password.GetValue())
+        else:
+            entered = bool(self.city_express_key.GetValue().strip())
+        self.api_state.SetLabel(tr("Pristup je upisan.") if entered else tr("Pristup nije upisan."))
 
     def _update_second(self) -> None:
         """Druga kopija se pravi zajedno sa automatskom, pa zavisi od nje."""
@@ -275,11 +333,12 @@ class SettingsDialog(wx.Dialog):
         self._show_reminder()
 
     def reset_defaults(self) -> None:
-        """Popuni prozor podrazumevanim vrednostima (čuvaju se tek na „Sačuvaj“); izabrani jezik i API ključ
-        ostaju (ključ nije podešavanje izgleda, nego pristupni podatak kod kurira)."""
+        """Popuni prozor podrazumevanim vrednostima (čuvaju se tek na „Sačuvaj“); izabrani jezik i pristup
+        kuririma ostaju (nisu podešavanje izgleda, nego podaci dobijeni od kurira)."""
         current = self.values()
         self.show(replace(default_values(self.db.path), language=current.language,
-                          city_express_key=current.city_express_key))
+                          city_express_key=current.city_express_key, post_express_user=current.post_express_user,
+                          post_express_password=current.post_express_password))
 
     # --- čuvanje i zatvaranje ------------------------------------------------------------
     def save(self) -> bool:
@@ -294,6 +353,13 @@ class SettingsDialog(wx.Dialog):
             dialogs.show_errors(self, [tr("Folder za drugu kopiju ne postoji (da li je USB priključen?): {0}",
                                           v.second_folder)])
             return False
+        if bool(v.post_express_user) != bool(v.post_express_password):
+            self.book.SetSelection(self.book.FindPage(self.tabs["couriers"]))  # pokaži polja na koja se greška odnosi
+            self.api_courier.SetStringSelection(postexpress_api.COURIER_NAME)
+            self._show_api_courier()
+            dialogs.show_errors(self, [tr("Za Post Express upišite i korisničko ime i lozinku (ili oba polja ostavite "
+                                          "prazna).")])
+            return False
         try:
             with self.db.session() as s:
                 save_auto_settings(s, AutoSettings(v.backup_enabled, Path(v.backup_folder), v.backup_keep,
@@ -304,8 +370,12 @@ class SettingsDialog(wx.Dialog):
                     updates.clear_reminder(s)
                 if v.language != self.saved.language:
                     set_setting(s, LANGUAGE_SETTING, v.language)
-                if v.city_express_key != self.saved.city_express_key:
-                    set_setting(s, cityexpress_api.KEY_SETTING, v.city_express_key or None)
+                for key, value, before in (
+                        (cityexpress_api.KEY_SETTING, v.city_express_key, self.saved.city_express_key),
+                        (postexpress_api.USER_SETTING, v.post_express_user, self.saved.post_express_user),
+                        (postexpress_api.PASSWORD_SETTING, v.post_express_password, self.saved.post_express_password)):
+                    if value != before:
+                        set_setting(s, key, value or None)
         except BackupError as err:
             dialogs.show_errors(self, [str(err)])
             return False

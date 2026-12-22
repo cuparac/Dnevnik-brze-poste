@@ -1891,6 +1891,59 @@ EN = {
         "Returned before: {0} of {1} shipments",
     "Vraćene bez troška":
         "Returned without cost",
+    # 1.2.7: Post Express i kartica „API“
+    "Post Express: {0}{1}":
+        "Post Express: {0}{1}",
+    "Post Express: pošiljka još nema nijedan status.":
+        "Post Express: the shipment has no status yet.",
+    "Post Express je vratio neočekivan odgovor.":
+        "Post Express returned an unexpected response.",
+    "Post Express nije dao status. Njihova poruka: {0}":
+        "Post Express did not give a status. Their message: {0}",
+    "Post Express je vratio grešku{0}. Pokušajte kasnije.":
+        "Post Express returned an error{0}. Please try again later.",
+    " (privremen status)":
+        " (temporary status)",
+    "Nisu upisani korisničko ime i lozinka za Post Express (Podešavanja).":
+        "No user name and password are entered for Post Express (Settings).",
+    "Broj pošiljke nije u obliku Post Express-a (PE123456789RS), pa ne može da se proveri preko API-ja.":
+        "The shipment number is not in the Post Express form (PE123456789RS), so it cannot be checked through the API.",
+    "Post Express je vratio pošiljku sa drugim brojem ({0}). Proverite broj pošiljke.":
+        "Post Express returned a shipment with a different number ({0}). Check the shipment number.",
+    "Nema veze sa Post Express-om. Proverite internet vezu i pokušajte ponovo.\n({0})":
+        "No connection to Post Express. Check the internet connection and try again.\n({0})",
+    "Post Express nije prihvatio korisničko ime i lozinku. Proverite ih u Podešavanjima.":
+        "Post Express did not accept the user name and password. Check them in Settings.",
+    "Statuse kod kurira program za sada može da pita samo City Express i Post Express. Za kurira {0} koristite „Otvori stranicu za praćenje“.":
+        "For now the program can ask only City Express and Post Express for courier statuses. For the courier {0} use “Open tracking page”.",
+    "Korisničko ime:":
+        "User name:",
+    "Lozinka:":
+        "Password:",
+    "API":
+        "API",
+    "Pristup je upisan.":
+        "Access is entered.",
+    "Pristup nije upisan.":
+        "Access is not entered.",
+    "Ključ daje City Express svojim korisnicima (uz ugovor).":
+        "City Express gives the key to its customers (with a contract).",
+    "Pristup daje Pošta Srbije firmama sa ugovorom (b2b@posta.rs). Provera je napravljena po njihovoj\ndokumentaciji, ali još nije isprobana sa pravim nalogom.":
+        "Pošta Srbije gives access to companies with a contract (b2b@posta.rs). The check was built from their\ndocumentation, but it has not been tried with a real account yet.",
+    "Program pita kurira samo kada vi to zatražite. Podaci se čuvaju posebno za svakog kurira, u bazi na ovom\nračunaru (i u rezervnim kopijama), nešifrovani. Bez njih provera ide preko stranice kurira.":
+        "The program asks the courier only when you request it. The data is kept separately for each courier, in the\ndatabase on this computer (and in backups), unencrypted. Without it, checking works through the courier's page.",
+    "Za Post Express upišite i korisničko ime i lozinku (ili oba polja ostavite prazna).":
+        "For Post Express enter both the user name and the password (or leave both fields empty).",
+    "Za statuse kod City Express-a upišite API ključ koji ste dobili od njih: Datoteka → Podešavanja → API.":
+        "For City Express statuses, enter the API key you received from them: File → Settings → API.",
+    "Za statuse kod Post Express-a upišite korisničko ime i lozinku koje ste dobili od Pošte Srbije: Datoteka → Podešavanja → API.":
+        "For Post Express statuses, enter the user name and password you received from Pošta Srbije: File → Settings → API.",
+    "Proveri kod Post Express-a":
+        "Check with Post Express",
+    "Čeka se odgovor kurira…":
+        "Waiting for the courier to answer…",
+    "Do tada status možete proveriti na njihovoj stranici („Otvori stranicu za praćenje“).":
+        "Until then you can check the status on their page (“Open tracking page”).",
     # 1.2.5: provera statusa preko API-ja City Express-a
     "City Express: {0}{1}":
         "City Express: {0}{1}",
@@ -1922,21 +1975,13 @@ EN = {
         "the key you received from City Express",
     "API ključ za City Express:":
         "City Express API key:",
-    "Ključ daje City Express svojim korisnicima (uz ugovor). Program pita City Express samo kada u prozoru\n„Provera statusa kod kurira“ kliknete „Proveri kod City Express-a“. Bez ključa provera ide kao do sada.":
-        "City Express gives the key to its customers (with a contract). The program asks City Express only when you click\n“Check with City Express” in the “Courier status check” window. Without a key, checking works as before.",
     "Proveri kod City Express-a":
         "Check with City Express",
-    "Za proveru preko City Express-a upišite API ključ koji ste dobili od njih: Datoteka → Podešavanja → Kuriri.\nDo tada status možete proveriti na njihovoj stranici („Otvori stranicu za praćenje“).":
-        "To check through City Express, enter the API key you received from them: File → Settings → Couriers.\nUntil then you can check the status on their page (“Open tracking page”).",
     "Predlog statusa je označen ispod — proverite ga i kliknite „{0}“.":
         "The suggested status is marked below — check it and click “{0}”.",
     # 1.2.5: prozor „Statusi kod kurira“
     "Statusi kod kurira…":
         "Courier statuses…",
-    "Statuse kod kurira program za sada može da pita samo City Express. Za kurira {0} koristite „Otvori stranicu za praćenje“.":
-        "For now the program can ask only City Express for courier statuses. For the courier {0} use “Open tracking page”.",
-    "Za statuse kod City Express-a upišite API ključ koji ste dobili od njih: Datoteka → Podešavanja → Kuriri.":
-        "For City Express statuses, enter the API key you received from them: File → Settings → Couriers.",
     "Status pošiljke je upisan po statusima kurira.":
         "The shipment status was saved according to the courier's statuses.",
     "U programu: {0}, {1}.":
@@ -1962,8 +2007,6 @@ EN = {
     # 1.2.5: kartice u Podešavanjima
     "Opšte":
         "General",
-    "Kuriri":
-        "Couriers",
     # 1.2.6
     "Kopija pre nadogradnje":
         "Backup before upgrade",
@@ -1973,6 +2016,4 @@ EN = {
         "GitHub did not send a SHA-256 checksum for this file, so for security reasons the program will not continue. Try again later or download the new version from the releases page:\n{0}",
     "Provera je prekinuta.":
         "The check was stopped.",
-    "Čeka se odgovor City Express-a…":
-        "Waiting for City Express to answer…",
 }

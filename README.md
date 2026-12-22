@@ -22,7 +22,8 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.6. Novo u poslednjim verzijama: bolje čuvanje rezervnih kopija i kopija pre nadogradnje
+> **Stanje:** verzija 1.2.7. Novo u poslednjim verzijama: provera statusa i preko Post Express-a, uz pristup od
+> Pošte Srbije (1.2.7; još nije isprobana sa pravim nalogom), bolje čuvanje rezervnih kopija i kopija pre nadogradnje
 > baze (1.2.6), provera statusa preko City Express-a sa vašim API ključem (1.2.5), obaveštenje o ranijim povratima
 > primaoca (1.2.4), mesečni izveštaj, trošak povrata i druga rezervna kopija (1.2.3). Šta je novo u svakoj verziji:
 > [IZMENE.md](IZMENE.md) (u programu: *Pomoć → Izmene po verzijama…*). Podaci iz ranijih verzija ostaju i posle
@@ -73,9 +74,11 @@ status, courier invoices and COD payouts, with statistics and PDF and Excel repo
 **Statusi i praćenje**
 - Kurir preuzeo / čeka kurira i status isporuke, sa istorijom svake promene.
 - Zvanična stranica za praćenje kod kurira jednim klikom (broj se kopira).
-- Provera statusa pošiljku po pošiljku uz ručni upis onoga što piše kod kurira; za City Express i automatski
-  predlog statusa preko njihovog API-ja (potreban je vaš ključ od City Express-a).
-- Svi statusi jedne pošiljke kod City Express-a u posebnom prozoru (dvoklik na broj pošiljke, uz upisan ključ).
+- Provera statusa pošiljku po pošiljku uz ručni upis onoga što piše kod kurira; za City Express i Post Express i
+  automatski predlog statusa preko njihovog API-ja (potreban je vaš pristup od kurira, uz ugovor sa njim; za Post
+  Express još nije isprobano sa pravim nalogom).
+- Svi statusi jedne pošiljke kod City Express-a ili Post Express-a u posebnom prozoru (dvoklik na broj pošiljke, uz
+  upisan pristup).
 
 **Finansije**
 - Fakture kurira za poštarinu i isplate otkupa (i delimične), sa statusima i istorijom.
@@ -191,7 +194,8 @@ Baza podataka (jedan SQLite fajl):
 
 Tačna putanja piše u statusnoj traci glavnog prozora i u *Pomoć → O programu…*. Podaci ostaju na vašem računaru.
 Program se javlja na internet samo u dva slučaja: kada proverava novu verziju (GitHub-u šalje samo naziv i verziju
-programa) i kada vi zatražite status kod City Express-a (njima šalje broj te pošiljke i vaš API ključ). Stranicu
+programa) i kada vi zatražite status kod City Express-a ili Post Express-a (tom kuriru šalje broj te
+pošiljke i vaš pristup: API ključ, odnosno korisničko ime i lozinku). Stranicu
 kurira za praćenje otvara vaš pregledač.
 
 Pri svakom zatvaranju program pravi **automatsku rezervnu kopiju** u folderu `rezervne-kopije` pored
@@ -231,14 +235,14 @@ Baza ostaje ista; nova verzija je sama nadogradi.
 <summary><b>Da li je potreban internet?</b></summary>
 
 Ne. Internet je potreban samo za proveru novih verzija (pri pokretanju i na klik), za otvaranje stranice za
-praćenje kod kurira i za proveru statusa preko City Express-a. Bez interneta program radi isto, samo ne javlja nove verzije.
+praćenje kod kurira i za proveru statusa preko City Express-a ili Post Express-a. Bez interneta program radi isto, samo ne javlja nove verzije.
 </details>
 
 <details>
 <summary><b>Da li program sam proverava status pošiljke kod kurira?</b></summary>
 
-Samo na vaš klik. Za City Express, ako u Podešavanjima upišete API ključ koji ste dobili od njih, dugme
-*Proveri kod City Express-a* donese poslednji status i označi predlog, a upisujete ga vi. Za ostale kurire program
+Samo na vaš klik. Za City Express i Post Express, ako u Podešavanjima (kartica „API“) upišete pristup koji ste dobili od
+njih, dugme *Proveri kod City Express-a*, odnosno *Proveri kod Post Express-a*, donese poslednji status i označi predlog, a upisujete ga vi. Za ostale kurire program
 otvara zvaničnu stranicu za praćenje i kopira broj pošiljke, a status upisujete vi
 (*Pošiljke → Provera statusa kod kurira…* vodi pošiljku po pošiljku).
 </details>

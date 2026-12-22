@@ -17,7 +17,7 @@ from dnevnik.db.session import Database
 from dnevnik import i18n
 from dnevnik.i18n import tr
 from dnevnik.money import format_amount
-from dnevnik.services import ValidationError, cityexpress_api
+from dnevnik.services import ValidationError
 from dnevnik.services.backup import BackupError, SecondBackupError, auto_backup
 from dnevnik.services.companies import list_companies
 from dnevnik.services.couriers import list_couriers
@@ -1159,19 +1159,18 @@ class MainFrame(wx.Frame):
         return changed
 
     def show_courier_statuses(self) -> bool:
-        """Prozor sa svim statusima označene pošiljke kod kurira (1.2.5; za sada City Express uz API ključ)."""
+        """Prozor sa svim statusima označene pošiljke kod kurira (City Express i Post Express, uz upisan pristup)."""
         ids = self._need_selection(single=True)
         if not ids:
             return False
         row = self.table.rows[self.selected_rows()[0]]
-        if row.courier_name != cityexpress_api.COURIER_NAME:
-            wx.MessageBox(tr("Statuse kod kurira program za sada može da pita samo City Express. Za kurira {0} "
-                             "koristite „Otvori stranicu za praćenje“.", row.courier_name), APP_NAME,
+        if row.courier_name not in status_check_ui.COURIER_APIS:
+            wx.MessageBox(tr("Statuse kod kurira program za sada može da pita samo City Express i Post Express. "
+                             "Za kurira {0} koristite „Otvori stranicu za praćenje“.", row.courier_name), APP_NAME,
                           wx.OK | wx.ICON_INFORMATION, self)
             return False
         if not status_check_ui.can_ask_courier(self.db, row.courier_name):
-            wx.MessageBox(tr("Za statuse kod City Express-a upišite API ključ koji ste dobili od njih: "
-                             "Datoteka → Podešavanja → Kuriri."), APP_NAME,
+            wx.MessageBox(status_check_ui.missing_access_text(row.courier_name), APP_NAME,
                           wx.OK | wx.ICON_INFORMATION, self)
             return False
         with status_check_ui.CourierStatusDialog(self, self.db, row.id) as dlg:
@@ -1183,7 +1182,7 @@ class MainFrame(wx.Frame):
         return True
 
     def _on_cell_dclick(self, event: gridlib.GridEvent) -> None:
-        """Dvoklik na broj pošiljke kod City Express-a (uz API ključ) otvara statuse kod kurira; inače izmena."""
+        """Dvoklik na broj pošiljke kurira čiji je pristup upisan otvara statuse kod kurira; inače izmena."""
         row, col = event.GetRow(), event.GetCol()
         if 0 <= row < len(self.table.rows) and 0 <= col < len(COLUMNS) and \
                 self._col_key(col) == "tracking_number" and self.table.rows[row].tracking_number and \

@@ -136,8 +136,8 @@
   </ul>
   <p>Tačna putanja baze piše u donjem desnom uglu glavnog prozora i u <span class="meni">Pomoć → O programu…</span>.
      Podaci ostaju na vašem računaru. Program se javlja na internet samo kada proverava novu verziju (šalje samo
-     naziv i verziju programa) i kada vi zatražite status kod City Express-a (njima šalje broj te pošiljke i vaš API
-     ključ).</p>
+     naziv i verziju programa) i kada vi zatražite status kod City Express-a ili Post Express-a (tom
+     kuriru šalje broj te pošiljke i vaš API ključ, odnosno korisničko ime i lozinku).</p>
   <h3>Prvi koraci</h3>
   <ol>
     <li>Dodajte svoju firmu: <span class="meni">Šifarnici → Firme…</span> → <em>Nova firma…</em> (poglavlje 3).</li>
@@ -294,7 +294,7 @@
   <h3>Izmena i kopija</h3>
   <ul>
     <li><strong>Izmena:</strong> označite pošiljku i kliknite <em>Izmeni</em>, pritisnite <kbd>Enter</kbd> ili
-        dvokliknite red. (Uz upisan API ključ, dvoklik na <em>broj pošiljke</em> City Express-a otvara
+        dvokliknite red. (Uz upisan pristup kuriru, dvoklik na <em>broj pošiljke</em> City Express-a ili Post Express-a otvara
         <a href="#api-city-express">statuse kod kurira</a>.)</li>
     <li><strong>Kopija</strong> (<em>Kopiraj pošiljku</em>, <kbd>Ctrl</kbd>+<kbd>D</kbd>): nova pošiljka sa podacima
         označene — zgodno kad istom primaocu ili sa istim podacima šaljete ponovo. Kopija nema datum slanja ni broj
@@ -366,7 +366,7 @@
 <section id="pracenje">
   <h2>8. Praćenje i provera statusa kod kurira</h2>
   <p>Program otvara <strong>zvaničnu stranicu kurira</strong> i kopira broj pošiljke, a status koji vidite upisujete
-     sami; stranice kurira ne čita. Samo za City Express, ako imate njihov API ključ, program može i sam da
+     sami; stranice kurira ne čita. Samo za City Express i Post Express, ako imate njihov pristup, program može i sam da
      <a href="#api-city-express">pita kurira za status</a>.</p>
   <ul>
     <li><span class="meni">Pošiljke → Kopiraj broj pošiljke</span> (<kbd>Ctrl</kbd>+<kbd>C</kbd> u tabeli) — kopira
@@ -395,25 +395,33 @@
   <p>Svaka promena se upisuje u istoriju sa izvorom „Provera statusa kod kurira“. Posle zatvaranja prozora donja
      traka glavnog prozora kaže koliko je pošiljaka promenjeno (npr. „Provera statusa: promenjeno 4 od 10
      pošiljaka.“).</p>
-  <h3 id="api-city-express">Provera preko City Express-a</h3>
-  <p>Za City Express program može sam da pita kurira za status, ako u <span class="meni">Datoteka → Podešavanja…</span>
-     (kartica „Kuriri“) upišete API ključ koji ste dobili od City Express-a (daje ga svojim
-     korisnicima, uz ugovor; pristup se ne naplaćuje). Tada u prozoru „Provera statusa kod kurira“, kod pošiljke City
-     Express-a, kliknite <em>Proveri kod City Express-a</em>: program prikaže poslednji status sa vremenom (npr.
+  <h3 id="api-city-express">Provera preko City Express-a i Post Express-a</h3>
+  <p>Ova dva kurira program može sam da pita za status, ako u <span class="meni">Datoteka → Podešavanja…</span>
+     (kartica „API“) izaberete kurira i upišete pristup koji ste dobili od njega. Čuva se posebno za svakog.</p>
+  <ul>
+    <li><strong>City Express:</strong> API ključ. Daje ga svojim korisnicima, uz ugovor; pristup se ne naplaćuje. Ključ
+        vidi pošiljke firme na čiji ugovor je izdat.</li>
+    <li><strong>Post Express:</strong> korisničko ime i lozinka. Daje ih Pošta Srbije firmi koja ima ugovor
+        (<code>b2b@posta.rs</code>); pristup se ne naplaćuje. Ova provera je napravljena po zvaničnoj dokumentaciji
+        Pošte, ali još nije isprobana sa pravim nalogom, pa prve predloge uporedite sa njihovom stranicom.</li>
+  </ul>
+  <p>Tada u prozoru „Provera statusa kod kurira“, kod pošiljke tog kurira, kliknite <em>Proveri kod City
+     Express-a</em>, odnosno <em>Proveri kod Post Express-a</em>: program prikaže poslednji status sa vremenom (npr.
      „City Express: Isporučeno (21.12.2026. 14:22)“) i označi predlog — kurir preuzeo i isporuka. Proverite predlog
      i kliknite <em>Upiši i sledeća</em>; ništa se ne upisuje bez vašeg klika.</p>
   <ul>
-    <li><strong>Svi statusi jedne pošiljke:</strong> dvoklik na broj pošiljke City Express-a u tabeli (ili desni klik
+    <li><strong>Svi statusi jedne pošiljke:</strong> dvoklik na broj pošiljke tog kurira u tabeli (ili desni klik
         → <span class="meni">Statusi kod kurira…</span>) otvara prozor sa svim statusima kod kurira, najnoviji
         prvi, i predlogom statusa. <em>Upiši predlog</em> ga upisuje, <em>Osveži</em> ponovo pita kurira.
         Dvoklik na ostale kolone i dalje otvara izmenu pošiljke.</li>
-    <li>Program pita City Express samo kada vi to zatražite (dugme ili prozor sa statusima), za jednu pošiljku, i od odgovora koristi samo
-        statuse pošiljke. Ključ se čuva u bazi na vašem računaru (pa i u rezervnim kopijama).</li>
-    <li>Ako odgovor ne stigne odmah, pojavi se mali prozor „Čeka se odgovor City Express-a…“. <em>Prekini</em>
+    <li>Program pita kurira samo kada vi to zatražite (dugme ili prozor sa statusima), za jednu pošiljku, i od odgovora koristi samo
+        statuse pošiljke. Ključ, korisničko ime i lozinka se čuvaju u bazi na vašem računaru (pa i u
+        rezervnim kopijama), nešifrovani.</li>
+    <li>Ako odgovor ne stigne odmah, pojavi se mali prozor „Čeka se odgovor kurira…“. <em>Prekini</em>
         zaustavlja čekanje; status pošiljke se tada ne menja.</li>
-    <li>Broj pošiljke mora biti u obliku City Express-a (<code>688 001/12345678</code>). Za ostale kurire, i bez
-        ključa, provera ide preko njihove stranice kao do sada.</li>
-    <li>Ako City Express ne prihvati ključ, ne pronađe pošiljku ili nema veze sa internetom, poruka se pojavi u
+    <li>Broj pošiljke mora biti u obliku City Express-a (<code>688 001/12345678</code>), odnosno Post Express-a
+        (<code>PE123456789RS</code>). Za ostale kurire, i bez upisanog pristupa, provera ide preko njihove stranice kao do sada.</li>
+    <li>Ako kurir ne prihvati pristup, ne pronađe pošiljku ili nema veze sa internetom, poruka se pojavi u
         prozoru, a status možete proveriti i na stranici kurira.</li>
   </ul>
   <div class="napomena">Ako se pojavi poruka „Clipboard je zauzet“, neki drugi program je trenutno zauzeo clipboard —
@@ -708,8 +716,8 @@
     <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>.</li>
     <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko poslednjih kopija se čuva
         (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>); po želji i druga kopija na drugom mestu.</li>
-    <li><strong>Provera statusa preko kurira:</strong> API ključ za City Express (vidi
-        <a href="#api-city-express">Provera preko City Express-a</a>).</li>
+    <li><strong>Provera statusa preko kurira:</strong> kartica „API“ — API ključ za City Express, korisničko ime i
+        lozinka za Post Express (vidi <a href="#api-city-express">Provera preko City Express-a i Post Express-a</a>).</li>
     <li><strong>Ažuriranja:</strong> provera nove verzije pri pokretanju; ako ste izabrali „Podseti me za…“, vidi
         se za koju verziju i do kog dana, a <em>Poništi podsećanje</em> ga briše (program pita pri sledećem
         pokretanju).</li>
@@ -747,7 +755,7 @@
     <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Kopiraj označenu pošiljku</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Pretraga (kursor u polje za pretragu)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Podešavanja</td></tr>
-    <tr><td><kbd>Enter</kbd> / dvoklik (u tabeli)</td><td>Izmeni označenu pošiljku (dvoklik na broj pošiljke City Express-a, uz API ključ: statusi kod kurira)</td></tr>
+    <tr><td><kbd>Enter</kbd> / dvoklik (u tabeli)</td><td>Izmeni označenu pošiljku (dvoklik na broj pošiljke City Express-a ili Post Express-a, uz upisan pristup: statusi kod kurira)</td></tr>
     <tr><td><kbd>Delete</kbd> (u tabeli)</td><td>Obriši označene pošiljke (uz potvrdu)</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> (u tabeli)</td><td>Kopiraj broj označenih pošiljaka</td></tr>
     <tr><td><kbd>Razmak</kbd> (u tabeli, uz uključene kućice)</td><td>Štikliraj ili poništi red</td></tr>
