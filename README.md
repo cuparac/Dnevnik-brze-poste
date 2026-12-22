@@ -33,7 +33,9 @@ isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni s
 
 **Dnevnik brze pošte** ("Courier shipment journal") is a free desktop program for small companies that send parcels
 with courier services in Serbia. It keeps track of recipients, postage, cash on delivery (COD), pickup and delivery
-status, courier invoices and COD payouts, with statistics and PDF and Excel reports.
+status, courier invoices and COD payouts, with statistics and PDF and Excel reports. With your own access from the
+courier it can also ask City Express and Post Express for a shipment's status (the Post Express check has not been
+tried with a real account yet).
 
 - For one user on one computer: no accounts and no server. **All data stays on your computer.**
 - Runs on Windows 10 (including 32-bit), Windows 11 and macOS (Apple Silicon and Intel).
@@ -195,8 +197,8 @@ Baza podataka (jedan SQLite fajl):
 Tačna putanja piše u statusnoj traci glavnog prozora i u *Pomoć → O programu…*. Podaci ostaju na vašem računaru.
 Program se javlja na internet samo u dva slučaja: kada proverava novu verziju (GitHub-u šalje samo naziv i verziju
 programa) i kada vi zatražite status kod City Express-a ili Post Express-a (tom kuriru šalje broj te
-pošiljke i vaš pristup: API ključ, odnosno korisničko ime i lozinku). Stranicu
-kurira za praćenje otvara vaš pregledač.
+pošiljke i vaš pristup: API ključ, odnosno korisničko ime i lozinku). Stranicu kurira za praćenje otvara vaš
+pregledač. Taj pristup se čuva u bazi nešifrovan, pa ga sadrže i rezervne kopije — čuvajte ih kao i lozinku.
 
 Pri svakom zatvaranju program pravi **automatsku rezervnu kopiju** u folderu `rezervne-kopije` pored
 baze ili u folderu koji izaberete. Čuva se poslednjih 7 kopija (može 1–100), a uz njih i poslednja kopija svakog od 7

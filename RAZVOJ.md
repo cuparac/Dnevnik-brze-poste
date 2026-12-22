@@ -176,8 +176,11 @@ packaging/         PyInstaller spec, Windows build skripte, Inno Setup instalaci
 
 ## Pravila koda
 
-- Podaci korisnika se nikad ne šalju na server; jedina mrežna veza je provera ažuriranja (javni GitHub API
-  izdanja — pri pokretanju, ako nije isključena, i na klik) i otvaranje stranica kurira u pregledaču.
+- Podaci korisnika se nikad ne šalju na server; mrežne veze su samo provera ažuriranja (javni GitHub API
+  izdanja — pri pokretanju, ako nije isključena, i na klik), otvaranje stranica kurira u pregledaču i, samo na zahtev
+  korisnika, upit za status kod City Express-a ili Post Express-a (šalje se broj pošiljke i pristup koji je korisnik
+  upisao; `services/cityexpress_api.py`, `services/postexpress_api.py`). Post Express još nije isprobano sa pravim
+  nalogom.
 - Bez lažnih podataka u programu — test podaci samo u testovima i skriptama za snimke.
 - Sve promene moraju imati automatske testove; build se ne pravi ako testovi ne prolaze.
 
