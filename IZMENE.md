@@ -5,6 +5,16 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.10 — 23.12.2026.
+
+- Datum isporuke: kada izaberete „Isporučena“, možete odmah da upišete i kog dana. Ako ga ne izaberete, upisuje se
+  današnji. Kasnije se ispravlja u izmeni pošiljke ili u *Promeni status…*, i za više pošiljaka odjednom.
+- Provera preko City Express-a i Post Express-a uzima datum isporuke od kurira. Ako pošiljka nije bila označena kao
+  preuzeta, od kurira se uzima i datum slanja.
+- „Isporučene sa zakašnjenjem“, „Otkup kasni“, reklamacija kuriru i grafikon kašnjenja računaju po datumu isporuke.
+- Nova kolona „Datum isporuke“ u tabeli, izveštajima i uvozu iz Excel-a. Za ranije isporučene pošiljke prenet je dan
+  kada ste upisali status.
+
 ## 1.2.9 — 23.12.2026.
 
 - Pregled pre čuvanja: svaki PDF (izveštaj, mesečni izveštaj, faktura, isplata otkupa, spisak za kurira, reklamacija) se prvo

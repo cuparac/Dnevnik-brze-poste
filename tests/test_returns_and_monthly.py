@@ -241,7 +241,7 @@ def test_dialogs(frame, db, session, two_companies, tmp_path, monkeypatch):
     assert dlg.return_cost.IsShown() and dlg.return_cost.GetValue() == "200,00" and not dlg.is_dirty()
     dlg.return_cost.SetValue("neispravno")
     dlg.delivery.SetSelection(order.index(DELIVERED))
-    dlg._update_return_cost()
+    dlg._update_delivery_fields()
     assert not dlg.return_cost.IsShown() and dlg.save()
     session.expire_all()
     assert s1.return_cost == Decimal("200.00") and s1.delivery_status == DELIVERED.value
@@ -251,7 +251,7 @@ def test_dialogs(frame, db, session, two_companies, tmp_path, monkeypatch):
     dlg = dialogs.StatusDialog(frame, 1)
     assert not dlg.return_cost.IsEnabled()
     dlg.delivery.SetSelection(order.index(RETURNED) + 1)
-    dlg._update_return_cost()
+    dlg._update_fields()
     dlg.return_cost.SetValue("x")
     dlg._on_ok(None)
     assert dlg.return_cost.IsEnabled() and len(errors) == 1

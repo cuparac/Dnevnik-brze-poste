@@ -4,15 +4,18 @@ predloge odjednom."""
 from __future__ import annotations
 
 import threading
+from datetime import date
 
 import wx
 
 from dnevnik.db.models import DeliveryStatus, PickupStatus
 from dnevnik.db.session import Database
 from dnevnik.i18n import tr
+from dnevnik.services import ValidationError
 from dnevnik.services.bulk_check import Job, ask_all, proposal, skip_reason
 from dnevnik.services.status_check import apply_check, check_items
 from dnevnik.ui import status_check as scu
+from dnevnik.ui.dialogs import show_errors
 from dnevnik.ui.widgets import fit_to_screen
 
 COLUMNS = [(tr("Primalac"), 170), (tr("Kurir"), 100), (tr("Broj pošiljke"), 140), (tr("U programu"), 190),
@@ -20,8 +23,8 @@ COLUMNS = [(tr("Primalac"), 170), (tr("Kurir"), 100), (tr("Broj pošiljke"), 140
 COL_PROGRAM, COL_PROPOSAL, COL_COURIER = 3, 4, 5
 
 
-def status_text(picked_up: bool, delivery: DeliveryStatus | str) -> str:
-    return f"{PickupStatus.from_bool(picked_up).label}, {DeliveryStatus(delivery).label}"
+def status_text(picked_up: bool, delivery: DeliveryStatus | str, day: date | None = None) -> str:
+    return f"{PickupStatus.from_bool(picked_up).label}, {scu.delivery_text(delivery, day)}"
 
 
 class BulkCheckDialog(wx.Dialog):
@@ -34,6 +37,7 @@ class BulkCheckDialog(wx.Dialog):
         self.db = db
         self.changed_ids: list[int] = []
         self.proposals: dict[int, tuple[bool, DeliveryStatus]] = {}
+        self.days: dict[int, tuple[date | None, date | None]] = {}  # red → (datum isporuke, dan preuzimanja) od kurira
         self.jobs: list[Job] = []
         self.done = self.errors = 0
         self.stop: threading.Event | None = None  # postoji dok provera traje
@@ -77,7 +81,7 @@ class BulkCheckDialog(wx.Dialog):
         for row, item in enumerate(self.items):
             self.list.InsertItem(row, item.recipient_name)
             for col, value in enumerate((item.courier_name, item.tracking_number or "",
-                                         status_text(item.picked_up, item.delivery_status)), start=1):
+                                         status_text(item.picked_up, item.delivery_status, item.delivered_date)), start=1):
                 self.list.SetItem(row, col, value)
             access = scu.courier_access(db, item.courier_name, item.company_id)
             reason = skip_reason(item, item.courier_name in scu.COURIER_APIS, access)
@@ -126,7 +130,8 @@ class BulkCheckDialog(wx.Dialog):
             new = proposal(job.item, result)
             if new:
                 self.proposals[job.index] = new
-                self.list.SetItem(job.index, COL_PROPOSAL, status_text(*new))
+                self.days[job.index] = (result.delivered_day, result.picked_up_day)
+                self.list.SetItem(job.index, COL_PROPOSAL, status_text(*new, result.delivered_day))
                 self.list.CheckItem(job.index, True)
             elif last:
                 self.list.SetItem(job.index, COL_PROPOSAL, tr("Slaže se"))
@@ -180,19 +185,26 @@ class BulkCheckDialog(wx.Dialog):
         """Upisuje štiklirane predloge (istorija: „Provera statusa kod kurira“); vraća broj pošiljaka."""
         if self.stop is not None:
             return 0
-        count = 0
+        count, problems = 0, []
         with self.db.session() as s:
             for row in self.checked_rows():
                 item, (picked, delivery) = self.items[row], self.proposals[row]
-                if apply_check(s, item.id, picked, delivery):
+                try:
+                    changed = apply_check(s, item.id, picked, delivery, *self.days[row])
+                except ValidationError as err:  # npr. datum slanja u programu je posle isporuke; ostale se upisuju
+                    problems += err.errors
+                    continue
+                if changed:
                     self.changed_ids.append(item.id)
                     count += 1
-                item.picked_up, item.delivery_status = picked, delivery.value
+                item = self.items[row] = check_items(s, [item.id])[0]
                 del self.proposals[row]
                 self.list.CheckItem(row, False)
-                self.list.SetItem(row, COL_PROGRAM, status_text(picked, delivery))
+                self.list.SetItem(row, COL_PROGRAM, status_text(picked, delivery, item.delivered_date))
                 self.list.SetItem(row, COL_PROPOSAL, tr("Upisano"))
         self._update()
+        if problems:
+            show_errors(self, problems)
         return count
 
     def _close(self) -> None:

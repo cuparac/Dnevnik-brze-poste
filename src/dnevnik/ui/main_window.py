@@ -48,6 +48,7 @@ from dnevnik.services.shipments import (
     late_counts,
     late_limits,
     list_rows,
+    check_delivered_day,
     set_delivery_status,
     set_picked_up,
     set_courier_pays,
@@ -69,6 +70,7 @@ from dnevnik.services import updates as updates_service
 from dnevnik.ui.preview import preview_and_save
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
+from dnevnik.services.status_check import pickup_day
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, SELECT_COL, create_shipment_grid
 from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, set_app_icon
 
@@ -1039,18 +1041,23 @@ class MainFrame(wx.Frame):
             if dlg.ShowModal() != wx.ID_OK:
                 return
             pickup, delivery = dlg.chosen_pickup(), dlg.chosen_delivery()
-            return_cost = dlg.chosen_return_cost()
-        self.change_status(ids, pickup, delivery, return_cost)
+            return_cost, day = dlg.chosen_return_cost(), dlg.chosen_delivered_day()
+        self.change_status(ids, pickup, delivery, return_cost, day)
 
     def change_status(self, ids: list[int], pickup: bool | None, delivery: DeliveryStatus | None,
-                      return_cost: str = "") -> None:
-        with self.db.session() as s:
-            if pickup is not None:
-                set_picked_up(s, ids, pickup)
-            if delivery is not None:
-                set_delivery_status(s, ids, delivery)
-            if return_cost:
-                set_return_cost(s, ids, return_cost)
+                      return_cost: str = "", delivered_day: date | None = None) -> None:
+        try:
+            with self.db.session() as s:
+                check_delivered_day(s, ids, delivered_day)  # pre prvog upisa: sve ili ništa
+                if pickup is not None:
+                    set_picked_up(s, ids, pickup, day=pickup_day(delivered_day))
+                if delivery is not None:
+                    set_delivery_status(s, ids, delivery, day=delivered_day)
+                if return_cost:
+                    set_return_cost(s, ids, return_cost)
+        except ValidationError as err:
+            show_errors(self, err.errors)
+            return
         self.refresh(ids)
 
     def on_courier_pays(self) -> int:

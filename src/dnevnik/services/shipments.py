@@ -58,6 +58,7 @@ class ShipmentInput:
     package_type: str = ""  # vrsta iz cenovnika kurira („Pojedinačni paket“ ili posebna stavka); prazno = ručno
     weights: list[str] = field(default_factory=list)  # težine paketa u kg (tekst iz forme), za „Pojedinačni paket“
     delivery_status: DeliveryStatus = DeliveryStatus.IN_TRANSIT
+    delivered_date: date | None = None  # samo za „Isporučena“; prazno = ne zna se
     return_cost: str = ""  # trošak povrata (samo za „Vraćena“); prazno = nije upisan
 
 
@@ -78,6 +79,7 @@ COD_LATE = "otkup_kasni"  # isporučeno pre više od `cod_late_days` dana, a otk
 LATE_DAYS_SETTING, COD_LATE_DAYS_SETTING = "rok.isporuka_dana", "rok.otkup_dana"
 DEFAULT_LATE_DAYS, DEFAULT_COD_LATE_DAYS = 5, 14
 MAX_LATE_DAYS = 365
+SOURCE_IMPORT = "uvoz"  # izvor u istoriji: uvoz iz Excel-a
 SOURCE_HANDOVER = "predaja"  # izvor u istoriji: prozor „Predaja kuriru“
 
 
@@ -142,6 +144,7 @@ class ShipmentRow:
     package_type: str | None = None  # samo za izvoz (u tabeli se ne prikazuje)
     weight_g: int | None = None
     return_cost: Decimal | None = None  # samo dok je status „Vraćena“
+    delivered_date: date | None = None
 
 
 @dataclass
@@ -194,6 +197,7 @@ SORT_COLUMNS = {
     "tracking_number": Shipment.tracking_number,
     "picked_up": Shipment.picked_up,
     "delivery_status": Shipment.delivery_status,
+    "delivered_date": Shipment.delivered_date,
     "recipient_kind": Shipment.recipient_kind,
     "address": Shipment.address,
     "city": Shipment.city,
@@ -253,6 +257,11 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     return_cost = _optional_amount(data.return_cost, tr("Trošak povrata"), errors)
     tracking, tracking_errors = normalize_tracking(courier, data.tracking_number)
     errors += tracking_errors
+    # Označeno „Kurir preuzeo“ bez datuma: datum slanja je današnji.
+    sent, delivered = data.sent_date or (date.today() if data.picked_up else None), _input_delivered(data)
+    # Ranije sačuvani datumi se ne proveravaju ponovo, da ne bi smetali izmeni ostalih podataka.
+    if existing is None or (sent, delivered) != (existing.sent_date, existing.delivered_date):
+        errors += _delivered_errors(sent, delivered)
     if existing is not None and not errors:
         errors += finance.check_shipment_amounts(
             session, existing, PostagePayer(data.postage_payer).value, postage, cod if cod is not None else ZERO)
@@ -261,8 +270,7 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     return dict(
         company_id=company.id,
         courier_id=courier.id,
-        # Označeno „Kurir preuzeo“ bez datuma: datum slanja je današnji.
-        sent_date=data.sent_date or (date.today() if data.picked_up else None),
+        sent_date=sent,
         recipient_name=data.recipient_name.strip(),
         recipient_phone=_clean(data.recipient_phone),
         recipient_kind=RecipientKind(data.recipient_kind).value,
@@ -279,6 +287,20 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
         tracking_number=tracking,
         note=_clean(data.note),
     )
+
+
+def _input_delivered(data: ShipmentInput) -> date | None:
+    return data.delivered_date if DeliveryStatus(data.delivery_status) == DeliveryStatus.DELIVERED else None
+
+
+def _delivered_errors(sent: date | None, delivered: date | None) -> list[str]:
+    if delivered is None:
+        return []
+    if delivered > date.today():
+        return [tr("Datum isporuke ne može biti u budućnosti.")]
+    if sent is not None and delivered < sent:
+        return [tr("Datum isporuke ({0}) je pre datuma slanja ({1}).", format_date(delivered), format_date(sent))]
+    return []
 
 
 def _recipient_pib(data: ShipmentInput) -> str:
@@ -309,6 +331,7 @@ def create_shipment(session: Session, data: ShipmentInput, commit: bool = True) 
         created_at=datetime.now(),
         picked_up=bool(data.picked_up),
         delivery_status=DeliveryStatus(data.delivery_status).value,
+        delivered_date=_input_delivered(data),
         is_deleted=False,
     )
     session.add(shipment)
@@ -346,7 +369,7 @@ def update_shipment(session: Session, shipment_id: int, data: ShipmentInput, com
     shipment.updated_at = datetime.now()
     finance.recompute_statuses(session, shipment, finance.SOURCE_SHIPMENT)
     _change_pickup(session, shipment, bool(data.picked_up), source, set_date=False)  # datum je iz unosa
-    _change_delivery(session, shipment, DeliveryStatus(data.delivery_status), source)
+    _change_delivery(session, shipment, DeliveryStatus(data.delivery_status), source, data.delivered_date, exact=True)
     if commit:
         session.commit()
     else:
@@ -366,6 +389,7 @@ def shipment_to_input(session: Session, shipment_id: int) -> ShipmentInput:
         recipient_kind=RecipientKind(s.recipient_kind or RecipientKind.PERSON.value),
         address=s.address or "", city=s.city or "", note=s.note or "",
         picked_up=bool(s.picked_up), delivery_status=DeliveryStatus(s.delivery_status),
+        delivered_date=s.delivered_date,
         recipient_pib=(s.recipient.pib or "") if s.recipient is not None else "",
         package_type=s.package_type or "",
         weights=[pricing.format_weight(g) for g in pricing.split_weights(s.package_weights, s.weight_g)],
@@ -380,6 +404,7 @@ def copy_input(session: Session, shipment_id: int) -> ShipmentInput:
     data.tracking_number = ""
     data.picked_up = False
     data.delivery_status = DeliveryStatus.IN_TRANSIT
+    data.delivered_date = None
     data.return_cost = ""
     if data.postage_payer == PostagePayer.COURIER:  # važilo je samo za tu pošiljku
         data.postage_payer = PostagePayer.SENDER
@@ -464,39 +489,76 @@ def _record(session: Session, shipment: Shipment, kind: StatusKind, old: str, ne
 
 
 def _change_pickup(session: Session, shipment: Shipment, picked_up: bool, source: str = "rucno",
-                   set_date: bool = True) -> bool:
-    """Promena preuzimanja sa istorijom. `set_date`: „Kurir preuzeo“ upisuje današnji datum slanja, a poništavanje
-    ga briše (pri izmeni pošiljke datum dolazi iz prozora, pa se ne dira)."""
+                   set_date: bool = True, day: date | None = None) -> bool:
+    """Promena preuzimanja sa istorijom. `set_date`: „Kurir preuzeo“ upisuje datum slanja (`day` ili današnji), a
+    poništavanje ga briše (pri izmeni pošiljke datum dolazi iz prozora, pa se ne dira)."""
     if bool(shipment.picked_up) == picked_up:
         return False
     old = PickupStatus.from_bool(bool(shipment.picked_up)).value
     shipment.picked_up = picked_up
     if set_date:
-        shipment.sent_date = date.today() if picked_up else None
+        shipment.sent_date = (day or date.today()) if picked_up else None
     _record(session, shipment, StatusKind.PICKUP, old, PickupStatus.from_bool(picked_up).value, source)
     return True
 
 
-def _change_delivery(session: Session, shipment: Shipment, status: DeliveryStatus, source: str = "rucno") -> bool:
-    if shipment.delivery_status == status.value:
-        return False
-    old = shipment.delivery_status
-    shipment.delivery_status = status.value
-    _record(session, shipment, StatusKind.DELIVERY, old, status.value, source)
-    return True
+def _change_delivery(session: Session, shipment: Shipment, status: DeliveryStatus, source: str = "rucno",
+                     day: date | None = None, exact: bool = False) -> bool:
+    """Promena isporuke i datuma isporuke, sa istorijom. Bez `day` se uz novi status „Isporučena“ upisuje današnji dan
+    (pri uvozu ostaje prazno, jer se ne zna), a već isporučenoj se datum ne menja. `exact`: datum je iz prozora
+    pošiljke, pa i prazno polje važi."""
+    today = date.today()
+    changed, old_day = shipment.delivery_status != status.value, shipment.delivered_date
+    if status != DeliveryStatus.DELIVERED:
+        new_day = None
+    elif day is not None or (exact and not changed):
+        new_day = day
+    elif not changed:
+        new_day = old_day
+    else:
+        known = source != SOURCE_IMPORT and (shipment.sent_date is None or shipment.sent_date <= today)
+        new_day = today if known else None
+    if changed:
+        _record(session, shipment, StatusKind.DELIVERY, shipment.delivery_status, status.value, source)
+        shipment.delivery_status = status.value
+    if new_day != old_day:
+        shipment.delivered_date = new_day
+        if not (changed and new_day == today):  # današnji dan se već vidi iz same promene statusa
+            finance.log_change(session, shipment.id, "delivered_date", format_date(old_day), format_date(new_day))
+    return changed or new_day != old_day
 
 
-def set_picked_up(session: Session, shipment_ids: list[int], picked_up: bool, source: str = "rucno") -> int:
-    """Ručna promena statusa preuzimanja (jedna ili više pošiljaka); vraća broj promenjenih."""
-    changed = sum(_change_pickup(session, _get_active(session, sid), picked_up, source) for sid in shipment_ids)
+def check_delivered_day(session: Session, shipment_ids: list[int], day: date | None) -> None:
+    """Datum isporuke mora da odgovara svim pošiljkama (sve ili ništa)."""
+    errors = []
+    for sid in shipment_ids:
+        shipment = _get_active(session, sid)
+        found = _delivered_errors(shipment.sent_date, day)
+        if found and day is not None and day > date.today():
+            raise ValidationError(found)
+        errors += [f"{shipment.recipient_name}: {text}" for text in found]
+    if errors:
+        raise ValidationError(errors[:5] + ([tr("… i još {0}.", len(errors) - 5)] if len(errors) > 5 else []))
+
+
+def set_picked_up(session: Session, shipment_ids: list[int], picked_up: bool, source: str = "rucno",
+                  day: date | None = None) -> int:
+    """Ručna promena statusa preuzimanja (jedna ili više pošiljaka); vraća broj promenjenih. `day`: datum slanja
+    ako nije današnji."""
+    changed = sum(_change_pickup(session, _get_active(session, sid), picked_up, source, day=day)
+                  for sid in shipment_ids)
     session.commit()
     return changed
 
 
 def set_delivery_status(session: Session, shipment_ids: list[int], status: DeliveryStatus,
-                        source: str = "rucno") -> int:
-    """Ručna promena statusa isporuke (jedna ili više pošiljaka); vraća broj promenjenih."""
-    changed = sum(_change_delivery(session, _get_active(session, sid), status, source) for sid in shipment_ids)
+                        source: str = "rucno", day: date | None = None) -> int:
+    """Ručna promena statusa isporuke (jedna ili više pošiljaka); vraća broj promenjenih. `day` je datum isporuke, za
+    „Isporučena“; bez njega važi današnji, a već isporučenima se datum ne menja."""
+    if status != DeliveryStatus.DELIVERED:
+        day = None
+    check_delivered_day(session, shipment_ids, day)
+    changed = sum(_change_delivery(session, _get_active(session, sid), status, source, day) for sid in shipment_ids)
     session.commit()
     return changed
 
@@ -548,7 +610,7 @@ def set_courier_pays(session: Session, shipment_ids: list[int]) -> int:
 
 SOURCE_LABELS = {
     "rucno": tr("Ručno"),
-    "uvoz": tr("Uvoz iz Excel-a"),
+    SOURCE_IMPORT: tr("Uvoz iz Excel-a"),
     "provera": tr("Provera statusa kod kurira"),
     SOURCE_HANDOVER: tr("Predaja kuriru"),
     finance.SOURCE_INVOICE: tr("Faktura"),
@@ -607,25 +669,16 @@ def _late(days: int):
                 Shipment.delivery_status.in_([DeliveryStatus.IN_TRANSIT.value, DeliveryStatus.PROBLEM.value]))
 
 
-def delivered_day():
-    """Dan kada je status „Isporučena“ upisan (istorija); NULL ako nije zapisan (npr. uvoz iz Excel-a)."""
-    return type_coerce(
-        select(func.date(func.max(StatusChange.changed_at)))
-        .where(StatusChange.shipment_id == Shipment.id, StatusChange.kind == StatusKind.DELIVERY.value,
-               StatusChange.new_value == DeliveryStatus.DELIVERED.value)
-        .correlate(Shipment).scalar_subquery(), Date)
-
-
 def _delivered_late(days: int):
-    """Isporučeno više od `days` dana posle slanja; bez zapisanog dana isporuke se ne zna, pa se ne prikazuje."""
+    """Isporučeno više od `days` dana posle slanja; bez datuma isporuke se ne zna, pa se ne prikazuje."""
     return and_(Shipment.picked_up.is_(True), Shipment.delivery_status == DeliveryStatus.DELIVERED.value,
-                func.julianday(delivered_day()) - func.julianday(Shipment.sent_date) > days)
+                func.julianday(Shipment.delivered_date) - func.julianday(Shipment.sent_date) > days)
 
 
 def _cod_late(days: int):
-    """Isporučeno pre više od `days` dana, a otkup nije isplaćen u celosti. Dan isporuke je dan kada je status
-    „Isporučena“ upisan (istorija); ako ga nema (npr. uvoz iz Excel-a) — datum slanja, odnosno unosa."""
-    day = type_coerce(func.coalesce(delivered_day(), SENT_OR_CREATED), Date)
+    """Isporučeno pre više od `days` dana, a otkup nije isplaćen u celosti. Ako datum
+    isporuke nije poznat (npr. uvoz iz Excel-a) — računa se od datuma slanja, odnosno unosa."""
+    day = type_coerce(func.coalesce(Shipment.delivered_date, SENT_OR_CREATED), Date)
     return and_(Shipment.delivery_status == DeliveryStatus.DELIVERED.value,
                 Shipment.cod_status.in_([CodStatus.NOT_PAID.value, CodStatus.PARTIAL.value]),
                 day < date.today() - timedelta(days=days))
@@ -732,6 +785,7 @@ def list_rows(
             Shipment.package_type,
             Shipment.weight_g,
             case((Shipment.delivery_status == DeliveryStatus.RETURNED.value, Shipment.return_cost)),
+            Shipment.delivered_date,
         )
         .join(Company, Shipment.company_id == Company.id)
         .join(Courier, Shipment.courier_id == Courier.id)

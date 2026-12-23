@@ -356,6 +356,11 @@
     <li>When a shipment is marked as <em>Picked up</em> (with the tick, from the menu, with <em>Change status…</em> or in
         the courier status check), the ship date becomes today's date; going back to <em>Waiting for courier</em> clears
         the ship date. You can always correct the date in the shipment window.</li>
+    <li id="datum-isporuke"><strong>Delivery date:</strong> when you choose <em>Delivered</em>, you also choose the date next to the
+        status. If you do not, today's date is saved. Correct it in the shipment window (<em>Edit</em>) or, for several shipments
+        at once, in <em>Change status…</em>: choose <em>Delivered</em> again and the date. For shipments already delivered, the date
+        changes only if you choose one there. The date cannot be before the ship date or in the future. If you choose a delivery
+        date together with <em>Picked up</em>, the same day is also saved as the ship date, so correct it if needed.</li>
     <li><em>Change status…</em> — pickup and/or delivery for one or more selected shipments (“— do not change —” leaves
         the existing value).</li>
     <li><strong>Return cost:</strong> when the delivery status is <em>Returned</em>, you can enter what the return cost
@@ -444,8 +449,12 @@
         Double-clicking other columns still opens the shipment for editing.</li>
     <li>The program asks the courier only when you ask for it (the button, the statuses window or the check of selected
         shipments), one shipment at a time, and uses only the shipment
-        statuses from the answer. The key, user name and password are kept in the database on your computer (and so also
+        statuses and their times from the answer. The key, user name and password are kept in the database on your computer (and so also
         in backups), unencrypted.</li>
+    <li><strong>The delivery date</strong> is taken from the courier and saved with the suggestion. If the shipment was not marked
+        as picked up in the program yet, the ship date is taken from the courier too. If the shipment is already marked as
+        delivered but the courier has another date, the <em>Courier statuses</em> window offers a correction. If the ship date in
+        the program is after the delivery, the program says so and saves nothing: correct the ship date first.</li>
     <li>If the answer does not arrive at once, a small window “Waiting for the courier to answer…” appears.
         <em>Cancel</em> stops the waiting; the shipment status is then not changed.</li>
     <li>The shipment number must be in the City Express form (<code>688 001/12345678</code>) or the Post Express form
@@ -481,13 +490,13 @@
   <ul>
     <li><strong>Late delivery:</strong> the courier has picked up the shipment, and more than 5 days after the ship date it is
         still not delivered (it is in transit or has a delivery problem). A returned shipment does not count.</li>
-    <li><strong>Delivered late:</strong> the shipment was delivered, but more than 5 days after the ship date. The delivery day
-        is the day the “Delivered” status was entered in the program, so enter it on time: if you enter it later, a shipment
-        can show up as late even though it was not. Shipments without a recorded delivery day (e.g. imported from Excel as
-        delivered) are not shown.</li>
+    <li><strong>Delivered late:</strong> the shipment was delivered, but more than 5 days after the ship date. This uses the
+        <a href="#datum-isporuke">delivery date</a>, so choose the real date when you enter the status later. For shipments
+        delivered before version 1.2.10 it is the day you entered the status. Shipments without a delivery date (e.g. imported
+        from Excel without it) are not shown.</li>
     <li><strong>COD payout late:</strong> the shipment is delivered, and after more than 14 days the COD is not fully paid out.
-        The days are counted from the day you marked it as delivered; if that day is not recorded (e.g. the shipment was
-        imported from Excel as delivered), from the ship date.</li>
+        The days are counted from the delivery date; if it is not known (e.g. the shipment was imported from Excel without
+        it), from the ship date.</li>
     <li>You can change the number of days in <a href="#podesavanja">Settings</a> (<em>Deadlines</em>).</li>
     <li>When something is late, the bar at the bottom says e.g. “Late — delivery: 5, COD: 2”, for the selected company and
         regardless of the other filters.</li>
@@ -647,7 +656,7 @@
         explanations (the instructions sheet).</li>
     <li>Fill in the file. Required columns: <strong>Courier, Recipient</strong>. The others: Ship date (empty = not picked up
         yet), Company, Recipient type, Phone, Address, City, Article, Postage paid by, Postage, COD, Tracking number, Note,
-        Picked up, Delivery. The program also recognizes common alternative column names, in Serbian too.</li>
+        Picked up, Delivery, Delivery date. The program also recognizes common alternative column names, in Serbian too.</li>
     <li><span class="meni">File → Import shipments from Excel…</span> → <em>Choose file…</em>. If the company is not in the
         file, you choose one company for all rows.</li>
     <li>The program shows <strong>every row</strong> before writing: new, change, duplicate or error with a message.</li>

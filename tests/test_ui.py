@@ -958,7 +958,7 @@ def test_status_check_dialog_walks_through_shipments(frame, db, no_dialogs, open
     dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
     assert dlg.save_current() == 2
     assert dlg.index == 1 and _clipboard_text() == "22222222"  # prelazi na sledeću i kopira njen broj
-    assert dlg.list.GetItemText(0, 5) == "Isporučena"
+    assert dlg.list.GetItemText(0, 5) == f"Isporučena ({date.today():%d.%m.%Y.})"
     assert (dlg.save_button.GetLabel(), dlg.skip_button.GetLabel()) == ("Upiši i zatvori", "Zatvori bez izmene")
     dlg.skip()  # poslednja: prozor se zatvara
     assert not dlg.IsShown() and dlg.GetReturnCode() == wx.ID_OK
@@ -3004,7 +3004,7 @@ def test_bulk_check_window(frame, db, no_dialogs, monkeypatch):
     dlg.ShowModal()
     assert calls == [("firmin", "01"), ("firmin", "02"), ("firmin", "03")]
     assert dlg.checked_rows() == [0, 1] and "ne pronalazi" in text(2, 5) and dlg.save_button.IsEnabled()
-    assert text(0, 5) == "22.12.2026. 09:00 Isporučeno" and text(0, 4) == "Kurir preuzeo, Isporučena"
+    assert text(0, 5) == "22.12.2026. 09:00 Isporučeno" and text(0, 4) == "Kurir preuzeo, Isporučena (22.12.2026.)"
     dlg.list.Select(2)
     dlg._show_detail()
     assert dlg.detail.GetLabel() == "Primalac 2: City Express ne pronalazi pošiljku."

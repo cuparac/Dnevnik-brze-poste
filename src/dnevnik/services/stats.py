@@ -28,7 +28,7 @@ from dnevnik.db.models import (
 from dnevnik.i18n import tr
 from dnevnik.money import ZERO, from_para
 from dnevnik.services.shipments import (NOT_DELIVERED, NOT_INVOICED_ANY, NOT_PAID_ANY, SENT_OR_CREATED, ShipmentFilter,
-                                        _apply_filter, _delivered_late, _late, delivered_day)
+                                        _apply_filter, _delivered_late, _late)
 
 MONTHS = [tr("januar"), tr("februar"), tr("mart"), tr("april"), tr("maj"), tr("jun"), tr("jul"), tr("avgust"), tr("septembar"), tr("oktobar"),
           tr("novembar"), tr("decembar")]
@@ -255,11 +255,11 @@ class CourierFigures:
 
 
 def courier_comparison(session: Session, flt: ShipmentFilter, late_days: int) -> list[CourierFigures]:
-    """Kuriri po broju pošiljaka. Kašnjenje: isporučene sa zapisanim danom isporuke i one koje još kasne (pošiljke u
+    """Kuriri po broju pošiljaka. Kašnjenje: isporučene sa poznatim datumom isporuke i one koje još kasne (pošiljke u
     transportu kojima rok nije istekao se ne računaju, jer se ishod ne zna)."""
     late, delivered_late = _late(late_days), _delivered_late(late_days)
     known = and_(Shipment.picked_up.is_(True), Shipment.sent_date.is_not(None),
-                 Shipment.delivery_status == DeliveryStatus.DELIVERED.value, delivered_day().is_not(None))
+                 Shipment.delivery_status == DeliveryStatus.DELIVERED.value, Shipment.delivered_date.is_not(None))
     count = func.count(Shipment.id)
     stmt = (select(Courier.name, count, _sum(case((Shipment.postage > ZERO, 1), else_=0)),
                    _sum(func.coalesce(Shipment.postage, 0)), _sum(case((or_(late, known), 1), else_=0)),

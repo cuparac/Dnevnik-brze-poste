@@ -216,6 +216,8 @@ class Shipment(Base):
     package_weights: Mapped[str | None] = mapped_column(String(500))
     # Koliko je firmu koštao povrat (od migracije 0012); računa se samo dok je status „Vraćena“, prazno = nije upisano.
     return_cost: Mapped[Decimal | None] = mapped_column(Money)
+    # Dan isporuke (od migracije 0013); postoji samo uz status „Isporučena“, prazno = ne zna se.
+    delivered_date: Mapped[date | None] = mapped_column(Date)
 
     company: Mapped[Company] = relationship()
     courier: Mapped[Courier] = relationship()

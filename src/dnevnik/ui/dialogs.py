@@ -392,7 +392,11 @@ class ShipmentDialog(_FormDialog):
         self.return_cost = self.add_field(tr("Trošak povrata (RSD)"), wx.TextCtrl(p))
         self._saved_return_cost = ""
         self.return_cost.SetHint(tr("koliko vas je povrat koštao (može i kasnije)"))
-        self.delivery.Bind(wx.EVT_CHOICE, lambda _e: self._update_return_cost())
+        # Datum isporuke se vidi samo za „Isporučena“ (1.2.10, zahtev vlasnika): ponuđen je današnji.
+        self.delivered = DateField(p, allow_empty=True)
+        self.add_field(tr("Datum isporuke"), self.delivered, date_row(p, self.delivered))
+        self._was_delivered = initial is not None and initial.delivery_status == DeliveryStatus.DELIVERED
+        self.delivery.Bind(wx.EVT_CHOICE, lambda _e: self._on_delivery())
         for field in (self.recipient, self.phone, self.pib):  # primalac upisan bez izbora iz predloga
             field.Bind(wx.EVT_KILL_FOCUS, self._on_recipient_left)
 
@@ -427,7 +431,7 @@ class ShipmentDialog(_FormDialog):
         self.finish_layout(tr("Sačuvaj izmene") if shipment_id is not None else tr("Sačuvaj pošiljku"), width=580)
         self.show_field(self.packages_box, self.package_type() == pricing.PACKAGE)
         self._update_pib()
-        self._update_return_cost()
+        self._update_delivery_fields()
         self._update_returns_info()
         if initial is not None and shipment_id is None:
             self.recipient.SetFocus()
@@ -642,9 +646,18 @@ class ShipmentDialog(_FormDialog):
         """Polje PIB se vidi samo kada je izabrano „Pravno lice“."""
         self.show_field(self.pib, self.kind.GetSelection() == 1)
 
-    def _update_return_cost(self) -> None:
-        returned = list(DeliveryStatus)[self.delivery.GetSelection()] == DeliveryStatus.RETURNED
-        self.show_field(self.return_cost, returned)
+    def _delivery(self) -> DeliveryStatus:
+        return list(DeliveryStatus)[self.delivery.GetSelection()]
+
+    def _update_delivery_fields(self) -> None:
+        self.show_field(self.return_cost, self._delivery() == DeliveryStatus.RETURNED)
+        self.show_field(self.delivered, self._delivery() == DeliveryStatus.DELIVERED)
+
+    def _on_delivery(self) -> None:
+        """Izbor „Isporučena“ upisuje današnji datum isporuke (može odmah da se izmeni)."""
+        if self._delivery() == DeliveryStatus.DELIVERED and not self._was_delivered and not self.delivered.GetValue():
+            self.delivered.set_date(date.today())
+        self._update_delivery_fields()
 
     def _on_picked_up(self, _event=None) -> None:
         """„Kurir preuzeo“ upisuje današnji datum slanja (može se izmeniti); poništavanje ga briše."""
@@ -680,6 +693,7 @@ class ShipmentDialog(_FormDialog):
         self.note.SetValue(d.note)
         self.picked_up.SetValue(d.picked_up)
         self.delivery.SetSelection(list(DeliveryStatus).index(d.delivery_status))
+        self.delivered.set_date(d.delivered_date)
         self.return_cost.SetValue(d.return_cost)
         self._saved_return_cost = d.return_cost
         if self.recipient_id:
@@ -878,7 +892,8 @@ class ShipmentDialog(_FormDialog):
             city=self.city.GetValue(),
             note=self.note.GetValue(),
             picked_up=self.picked_up.GetValue(),
-            delivery_status=list(DeliveryStatus)[self.delivery.GetSelection()],
+            delivery_status=self._delivery(),
+            delivered_date=self._delivered_date(),
             recipient_pib=self.pib.GetValue() if self.kind.GetSelection() == 1 else "",
             package_type=self.package_type(),
             weights=([pricing.format_weight(g) for g in self.packages_g] + [self.weight.GetValue()]
@@ -887,13 +902,22 @@ class ShipmentDialog(_FormDialog):
             return_cost=self.return_cost.GetValue() if self.return_cost.IsShown() else self._saved_return_cost,
         )
 
+    def _delivered_date(self) -> date | None:
+        """Prazno polje uz nov status „Isporučena“ = današnji dan; kod ranije isporučene ostaje prazno (ne zna se)."""
+        if self._delivery() != DeliveryStatus.DELIVERED:
+            return None
+        return self.delivered.get_date() or (None if self._was_delivered else date.today())
+
     def save(self) -> bool:
-        try:
-            data = self.build_input()
-        except DateError as err:
-            show_errors(self, [tr("Datum slanja: {0}", err)])
-            self.sent.SetFocus()
-            return False
+        for label, field in ((tr("Datum slanja"), self.sent), (tr("Datum isporuke"), self.delivered)):
+            try:
+                if field.IsShown():
+                    field.get_date()
+            except DateError as err:
+                show_errors(self, [f"{label}: {err}"])
+                field.SetFocus()
+                return False
+        data = self.build_input()
         try:
             with self.db.session() as s:
                 if self.shipment_id is None:
@@ -1090,7 +1114,16 @@ class StatusDialog(wx.Dialog):
         # Trošak povrata može odmah uz status „Vraćena“ (1.2.3, zahtev vlasnika); prazno = ne menja se.
         self.return_cost = wx.TextCtrl(self, size=self.FromDIP(wx.Size(110, -1)))
         self.return_cost.Enable(False)
-        self.delivery.Bind(wx.EVT_RADIOBOX, lambda _e: self._update_return_cost())
+        # Datum isporuke odmah uz „Isporučena“ (1.2.10, zahtev vlasnika); prazno = današnji.
+        self.delivered = DateField(self, allow_empty=True, size=self.FromDIP(wx.Size(110, -1)))
+        self.delivered.SetHint(tr("danas"))
+        delivered_row = wx.BoxSizer(wx.HORIZONTAL)
+        delivered_row.Add(wx.StaticText(self, label=tr("Datum isporuke")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+        delivered_row.Add(date_row(self, self.delivered), 0)
+        delivered_note = wx.StaticText(self, label=tr("Ako datum ne izaberete, upisuje se današnji. Pošiljkama koje su već "
+                                                      "isporučene datum se menja samo ako ga izaberete."))
+        delivered_note.SetForegroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+        self.delivery.Bind(wx.EVT_RADIOBOX, lambda _e: self._update_fields())
         cost_row = wx.BoxSizer(wx.HORIZONTAL)
         cost_row.Add(wx.StaticText(self, label=tr("Trošak povrata (RSD)") if count == 1
                                    else tr("Trošak povrata po pošiljci (RSD)")), 0,
@@ -1109,13 +1142,23 @@ class StatusDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(info, 0, wx.ALL, 12)
         sizer.Add(row, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+        sizer.Add(delivered_row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
+        delivered_note.Wrap(max(row.CalcMin().width, self.FromDIP(380)))
+        sizer.Add(delivered_note, 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
         sizer.Add(cost_row, 0, wx.LEFT | wx.RIGHT | wx.TOP, 12)
         sizer.Add(buttons, 0, wx.EXPAND | wx.ALL, 12)
         self.SetSizerAndFit(sizer)
+        self._update_fields()
         self.CentreOnParent()
 
-    def _update_return_cost(self) -> None:
+    def _update_fields(self) -> None:
         self.return_cost.Enable(self.chosen_delivery() == DeliveryStatus.RETURNED)
+        for ctrl in (self.delivered, self.delivered.calendar_button):
+            ctrl.Enable(self.chosen_delivery() == DeliveryStatus.DELIVERED)
+
+    def chosen_delivered_day(self) -> date | None:
+        """Izabran datum isporuke; None ako nije izabrana „Isporučena“ ili je polje prazno."""
+        return self.delivered.get_date() if self.chosen_delivery() == DeliveryStatus.DELIVERED else None
 
     def chosen_return_cost(self) -> str:
         """Trošak povrata (tekst); prazno ako nije izabrano „Vraćena“ ili nije upisan."""
@@ -1132,6 +1175,14 @@ class StatusDialog(wx.Dialog):
     def _on_ok(self, _event) -> None:
         if self.chosen_pickup() is None and self.chosen_delivery() is None:
             show_errors(self, [tr("Izaberite bar jedan novi status.")])
+            return
+        try:
+            day = self.chosen_delivered_day()
+        except DateError as err:
+            show_errors(self, [f"{tr('Datum isporuke')}: {err}"])
+            return
+        if day is not None and day > date.today():
+            show_errors(self, [tr("Datum isporuke ne može biti u budućnosti.")])
             return
         try:
             valid = not self.chosen_return_cost() or parse_amount(self.chosen_return_cost()) >= 0

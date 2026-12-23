@@ -50,6 +50,8 @@ COLUMNS: list[Column] = [
     Column("tracking_number", tr("Broj pošiljke"), 135, lambda i, r: r.tracking_number or ""),
     Column("picked_up", tr("Preuzeto"), 70, lambda i, r: "1" if r.picked_up else "", check=True),
     Column("delivery_status", tr("Isporuka"), 120, lambda i, r: DeliveryStatus(r.delivery_status).label),
+    Column("delivered_date", tr("Datum isporuke"), 105,
+           lambda i, r: r.delivered_date.strftime("%d.%m.%Y.") if r.delivered_date else ""),
     Column("invoice_status", tr("Fakturisanje"), 130,
            lambda i, r: InvoiceStatus(r.invoice_status).label if r.invoice_status else ""),
     Column("cod_status", tr("Isplata otkupa"), 130, lambda i, r: CodStatus(r.cod_status).label if r.cod_status else ""),

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Courier, DeliveryStatus, Shipment
 from dnevnik.i18n import tr
-from dnevnik.services.shipments import set_delivery_status, set_picked_up
+from dnevnik.services.shipments import check_delivered_day, set_delivery_status, set_picked_up
 from dnevnik.services.tracking import compact
 
 SOURCE_CHECK = "provera"
@@ -37,6 +37,7 @@ class CheckItem:
     delivery_status: str
     prefixes: tuple[str, ...] = ()
     company_id: int | None = None
+    delivered_date: date | None = None
 
     @property
     def page_number(self) -> str:
@@ -77,14 +78,25 @@ def check_items(session: Session, shipment_ids: list[int]) -> list[CheckItem]:
     by_id = {
         s.id: CheckItem(s.id, s.sent_date, s.recipient_name, c.name, s.tracking_number, c.tracking_url,
                         bool(s.picked_up), s.delivery_status, tuple(compact(p) for p in c.prefixes),
-                        s.company_id)
+                        s.company_id, s.delivered_date)
         for s, c in rows
     }
     return [by_id[i] for i in shipment_ids if i in by_id]
 
 
-def apply_check(session: Session, shipment_id: int, picked_up: bool, delivery: DeliveryStatus) -> int:
-    """Upisuje status utvrđen na stranici kurira; vraća broj promena (0 ako je sve isto)."""
-    changed = set_picked_up(session, [shipment_id], picked_up, SOURCE_CHECK)
-    changed += set_delivery_status(session, [shipment_id], delivery, SOURCE_CHECK)
+def pickup_day(delivered_day: date | None, picked_day: date | None = None) -> date | None:
+    """Datum slanja kada se „Kurir preuzeo“ upisuje naknadno: nije u budućnosti ni posle isporuke; None = današnji."""
+    days = [d for d in (picked_day, delivered_day) if d is not None]
+    return min(days + [date.today()]) if days else None
+
+
+def apply_check(session: Session, shipment_id: int, picked_up: bool, delivery: DeliveryStatus,
+                delivered_day: date | None = None, picked_day: date | None = None) -> int:
+    """Upisuje status utvrđen kod kurira; vraća broj promena (0 ako je sve isto). `delivered_day` je datum isporuke
+    (prazno = današnji), a `picked_day` dan kada je kurir preuzeo, ako pošiljka još nije označena kao preuzeta."""
+    if delivery != DeliveryStatus.DELIVERED:
+        delivered_day = None
+    check_delivered_day(session, [shipment_id], delivered_day)
+    changed = set_picked_up(session, [shipment_id], picked_up, SOURCE_CHECK, pickup_day(delivered_day, picked_day))
+    changed += set_delivery_status(session, [shipment_id], delivery, SOURCE_CHECK, delivered_day)
     return changed

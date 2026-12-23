@@ -340,6 +340,11 @@
     <li>Kad se pošiljka označi kao <em>Kurir preuzeo</em> (kvačicom, iz menija, preko <em>Promeni status…</em> ili u
         proveri statusa kod kurira), datum slanja postaje današnji; vraćanje na <em>Čeka kurira</em> briše datum
         slanja. Datum se uvek može ispraviti u prozoru pošiljke.</li>
+    <li id="datum-isporuke"><strong>Datum isporuke:</strong> kada izaberete <em>Isporučena</em>, pored statusa birate i datum. Ako ga ne
+        izaberete, upisuje se današnji. Ispravlja se u prozoru pošiljke (<em>Izmeni</em>), a za više pošiljaka odjednom u
+        <em>Promeni status…</em>: ponovo izaberite <em>Isporučena</em> i datum. Pošiljkama koje su već isporučene datum se
+        menja samo ako ga tada izaberete. Datum ne može biti pre datuma slanja ni u budućnosti. Ako datum isporuke izaberete
+        zajedno sa <em>Kurir preuzeo</em>, isti dan se upisuje i kao datum slanja, pa ga po potrebi ispravite.</li>
     <li><em>Promeni status…</em> — preuzimanje i/ili isporuka za jednu ili više označenih pošiljaka
         („— ne menjaj —“ ostavlja postojeću vrednost).</li>
     <li><strong>Trošak povrata:</strong> kada je isporuka <em>Vraćena</em>, može da se upiše koliko vas je povrat
@@ -425,8 +430,12 @@
         Dvoklik na ostale kolone i dalje otvara izmenu pošiljke.</li>
     <li>Program pita kurira samo kada vi to zatražite (dugme, prozor sa statusima ili provera označenih), pošiljku po
         pošiljku, i od odgovora koristi samo
-        statuse pošiljke. Ključ, korisničko ime i lozinka se čuvaju u bazi na vašem računaru (pa i u
+        statuse pošiljke i njihovo vreme. Ključ, korisničko ime i lozinka se čuvaju u bazi na vašem računaru (pa i u
         rezervnim kopijama), nešifrovani.</li>
+    <li><strong>Datum isporuke</strong> se uzima od kurira i upisuje zajedno sa predlogom. Ako pošiljka u programu još nije bila
+        preuzeta, od kurira se uzima i datum slanja. Ako je pošiljka već označena kao isporučena, a kurir ima drugi datum,
+        prozor <em>Statusi kod kurira</em> nudi ispravku. Ako je datum slanja u programu posle isporuke, program to javi i
+        ništa ne upiše: prvo ispravite datum slanja.</li>
     <li>Ako odgovor ne stigne odmah, pojavi se mali prozor „Čeka se odgovor kurira…“. <em>Prekini</em>
         zaustavlja čekanje; status pošiljke se tada ne menja.</li>
     <li>Broj pošiljke mora biti u obliku City Express-a (<code>688 001/12345678</code>), odnosno Post Express-a
@@ -463,13 +472,13 @@
   <ul>
     <li><strong>Kasne sa isporukom:</strong> kurir je preuzeo pošiljku, a ona ni posle 5 dana od slanja nije isporučena
         (u transportu je ili ima problem sa isporukom). Vraćena pošiljka se ne računa.</li>
-    <li><strong>Isporučene sa zakašnjenjem:</strong> pošiljka je isporučena, ali više od 5 dana posle slanja. Dan isporuke
-        je dan kada je status „Isporučena“ upisan u program, pa status upisujte na vreme: ako ga upišete kasnije, pošiljka
-        može da se prikaže kao zakasnela iako nije. Pošiljke bez zapisanog dana isporuke (npr. uvezene iz Excel-a kao
-        isporučene) se ne prikazuju.</li>
+    <li><strong>Isporučene sa zakašnjenjem:</strong> pošiljka je isporučena, ali više od 5 dana posle slanja. Računa
+        se po <a href="#datum-isporuke">datumu isporuke</a>, pa kod naknadnog upisa statusa izaberite pravi datum. Za pošiljke
+        isporučene pre verzije 1.2.10 to je dan kada ste upisali status. Pošiljke bez datuma isporuke (npr. uvezene iz
+        Excel-a bez tog podatka) se ne prikazuju.</li>
     <li><strong>Otkup kasni:</strong> pošiljka je isporučena, a otkup ni posle 14 dana nije isplaćen u celosti. Dani se
-        broje od dana kada ste upisali da je isporučena; ako taj dan nije zapisan (npr. pošiljka je uvezena iz
-        Excel-a kao isporučena), od datuma slanja.</li>
+        broje od datuma isporuke; ako se on ne zna (npr. pošiljka je uvezena iz Excel-a bez njega), od datuma
+        slanja.</li>
     <li>Broj dana se menja u <a href="#podesavanja">Podešavanjima</a> (<em>Rokovi</em>).</li>
     <li>Kada nešto kasni, u donjoj traci piše npr. „Kasni — isporuka: 5, otkup: 2“, za izabranu firmu i bez obzira na
         ostale filtere.</li>
@@ -625,7 +634,7 @@
         objašnjenjima (list sa uputstvom).</li>
     <li>Popunite fajl. Obavezne kolone: <strong>Kurir, Primalac</strong>. Ostale: Datum slanja (prazno = kurir još
         nije preuzeo), Firma, Vrsta primaoca, Telefon, Adresa, Mesto, Artikal, Plaća poštarinu, Poštarina, Otkup, Broj pošiljke, Napomena,
-        Preuzeto, Isporuka. Program prepoznaje i uobičajene drugačije nazive kolona.</li>
+        Preuzeto, Isporuka, Datum isporuke. Program prepoznaje i uobičajene drugačije nazive kolona.</li>
     <li><span class="meni">Datoteka → Uvoz pošiljaka iz Excel-a…</span> → <em>Izaberi fajl…</em>. Ako firma nije u
         fajlu, bira se firma za sve redove.</li>
     <li>Program prikazuje <strong>svaki red</strong> pre upisa: novo, izmena, duplikat ili greška sa porukom.</li>

@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -80,6 +80,18 @@ class Result:
         if self.canceled or ids & CANCELED or (self.last and self.last.status_id in PROBLEM):
             return DeliveryStatus.PROBLEM
         return DeliveryStatus.IN_TRANSIT
+
+    @property
+    def picked_up_day(self) -> date | None:
+        """Dan prvog statusa koji znači da je pošiljka kod kurira."""
+        return next((e.time.date() for e in self.events if e.status_id not in NOT_PICKED_UP and e.time), None)
+
+    @property
+    def delivered_day(self) -> date | None:
+        """Dan isporuke po kuriru; None ako nije isporučena ili kurir ne navodi vreme."""
+        if self.delivery != DeliveryStatus.DELIVERED:
+            return None
+        return next((e.time.date() for e in reversed(self.events) if e.status_id in DELIVERED and e.time), None)
 
     def summary(self) -> str:
         """Npr. „City Express: Isporučeno (21.12.2026. 14:22)“."""

@@ -14,14 +14,15 @@ import threading
 
 import wx
 
-from dnevnik.dates import format_date
+from dnevnik.dates import DateError, format_date
 from dnevnik.db.models import DeliveryStatus, PickupStatus
 from dnevnik.db.session import Database
 from dnevnik.i18n import tr
-from dnevnik.services import cityexpress_api, postexpress_api
+from dnevnik.services import ValidationError, cityexpress_api, postexpress_api
 from dnevnik.services.courier_api import CourierApiError
 from dnevnik.services.status_check import CheckItem, apply_check, check_items
-from dnevnik.ui.widgets import fit_to_screen
+from dnevnik.ui import dialogs
+from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, small_screen
 
 # Zamenjivo u testovima (da se pregledač ne otvara, odnosno da se simulira zauzet clipboard).
 launch_browser = wx.LaunchDefaultBrowser
@@ -171,7 +172,7 @@ SAVE_NEXT, SAVE_CLOSE = tr("Upiši i sledeća"), tr("Upiši i zatvori")
 SKIP_NEXT, SKIP_CLOSE = tr("Sledeća bez izmene"), tr("Zatvori bez izmene")
 
 COLUMNS = [(tr("Datum slanja"), 95), (tr("Primalac"), 190), (tr("Kurir"), 110), (tr("Broj pošiljke"), 150),
-           (tr("Preuzimanje"), 110), (tr("Isporuka"), 150)]
+           (tr("Preuzimanje"), 110), (tr("Isporuka"), 180)]
 
 
 class StatusCheckDialog(wx.Dialog):
@@ -185,6 +186,7 @@ class StatusCheckDialog(wx.Dialog):
             self.items = check_items(s, shipment_ids)
         self.changed_ids: list[int] = []
         self.index = -1
+        self.result: Result | None = None  # odgovor kurira za izabranu pošiljku
 
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         for i, (label, width) in enumerate(COLUMNS):
@@ -206,6 +208,11 @@ class StatusCheckDialog(wx.Dialog):
         self.picked_up = wx.CheckBox(sb, label=PickupStatus.PICKED_UP.label)
         self.delivery = wx.RadioBox(sb, label=tr("Isporuka"), choices=[s.label for s in DeliveryStatus],
                                     majorDimension=2, style=wx.RA_SPECIFY_COLS)
+        # Datum isporuke (1.2.10, zahtev vlasnika): od kurira ako program ume da ga pita, inače ga bira korisnik.
+        self.delivered = DateField(sb, allow_empty=True, size=self.FromDIP(wx.Size(100, -1)))
+        self.delivered.SetHint(tr("danas"))
+        self.delivered.SetToolTip(tr("Prazno = današnji datum"))
+        self.delivery.Bind(wx.EVT_RADIOBOX, lambda e: self._update_delivered())
         self.save_button = wx.Button(sb, label=SAVE_NEXT)
         self.save_button.SetDefault()
         self.save_button.Bind(wx.EVT_BUTTON, lambda e: self.save_current())
@@ -218,7 +225,11 @@ class StatusCheckDialog(wx.Dialog):
         top.Add(self.api_button, 0)
         status_row = wx.BoxSizer(wx.HORIZONTAL)
         status_row.Add(self.picked_up, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 16)
-        status_row.Add(self.delivery, 0)
+        status_row.Add(self.delivery, 0, wx.RIGHT, 16)
+        delivered_column = wx.BoxSizer(wx.VERTICAL)
+        delivered_column.Add(wx.StaticText(sb, label=tr("Datum isporuke")), 0, wx.BOTTOM, 4)
+        delivered_column.Add(date_row(sb, self.delivered, compact=True), 0)
+        status_row.Add(delivered_column, 0, wx.ALIGN_CENTER_VERTICAL)
         actions = wx.BoxSizer(wx.HORIZONTAL)
         actions.Add(self.save_button, 0, wx.RIGHT, 6)
         actions.Add(self.skip_button, 0)
@@ -242,6 +253,10 @@ class StatusCheckDialog(wx.Dialog):
             "Status koji vidite na stranici označite ovde i kliknite „Upiši i sledeća“. Promena se upisuje u istoriju.")))
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(intro, 0, wx.ALL, 12)
+        if small_screen(self):  # na niskom ekranu objašnjenje je u oblačiću, da za spisak ostane mesta
+            self.list.SetToolTip(intro.GetLabel())
+            sizer.Hide(intro)
+            sizer.Prepend((0, 12))
         sizer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
         sizer.Add(box, 0, wx.EXPAND | wx.ALL, 12)
         sizer.Add(bottom, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
@@ -263,12 +278,21 @@ class StatusCheckDialog(wx.Dialog):
         item = self.items[idx]
         for col, value in enumerate([item.recipient_name, item.courier_name, item.tracking_number or "",
                                      PickupStatus.from_bool(item.picked_up).label,
-                                     DeliveryStatus(item.delivery_status).label], start=1):
+                                     delivery_text(item.delivery_status, item.delivered_date)], start=1):
             self.list.SetItem(idx, col, value)
 
     def _enable(self, on: bool) -> None:
         for ctrl in (self.open_button, self.copy_button, self.api_button, self.picked_up, self.delivery, self.save_button,
                      self.skip_button):
+            ctrl.Enable(on)
+        self._update_delivered()
+
+    def _chosen_delivery(self) -> DeliveryStatus:
+        return list(DeliveryStatus)[self.delivery.GetSelection()]
+
+    def _update_delivered(self) -> None:
+        on = self.delivery.IsEnabled() and self._chosen_delivery() == DeliveryStatus.DELIVERED
+        for ctrl in (self.delivered, self.delivered.calendar_button):
             ctrl.Enable(on)
 
     def _update_info(self) -> None:
@@ -314,6 +338,9 @@ class StatusCheckDialog(wx.Dialog):
         self.skip_button.SetLabel(SKIP_CLOSE if last else SKIP_NEXT)
         self.picked_up.SetValue(item.picked_up)
         self.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus(item.delivery_status)))
+        self.delivered.set_date(item.delivered_date)
+        self.result = None
+        self._update_delivered()
         self.Layout()
 
     # --- radnje -------------------------------------------------------------------
@@ -354,6 +381,9 @@ class StatusCheckDialog(wx.Dialog):
             return None
         self.picked_up.SetValue(item.picked_up or result.picked_up)
         self.delivery.SetSelection(list(DeliveryStatus).index(result.delivery))
+        self.delivered.set_date(result.delivered_day or item.delivered_date)
+        self.result = result
+        self._update_delivered()
         self.hint.SetLabel(result.summary() + "\n" + tr("Predlog statusa je označen ispod — proverite ga i kliknite "
                                                        "„{0}“.", self.save_button.GetLabel()))
         self.Layout()
@@ -381,16 +411,32 @@ class StatusCheckDialog(wx.Dialog):
         if item is None:
             return 0
         picked_up = self.picked_up.GetValue()
-        delivery = list(DeliveryStatus)[self.delivery.GetSelection()]
-        with self.db.session() as s:
-            count = apply_check(s, item.id, picked_up, delivery)
+        delivery = self._chosen_delivery()
+        try:
+            day = self.delivered.get_date() if delivery == DeliveryStatus.DELIVERED else None
+            with self.db.session() as s:
+                count = apply_check(s, item.id, picked_up, delivery, day, self.result and self.result.picked_up_day)
+                saved = check_items(s, [item.id])[0]
+        except DateError as err:
+            dialogs.show_errors(self, [f"{tr('Datum isporuke')}: {err}"])
+            self.delivered.SetFocus()
+            return 0
+        except ValidationError as err:
+            dialogs.show_errors(self, err.errors)
+            return 0
         if count:
-            item.picked_up, item.delivery_status = picked_up, delivery.value
+            self.items[self.index] = saved
             self.changed_ids.append(item.id)
             self._fill_row(self.index)
             self._update_info()
         self.next()
         return count
+
+
+def delivery_text(status: DeliveryStatus | str, day=None) -> str:
+    """„Isporučena (18.12.2026.)“; bez datuma samo status."""
+    label = DeliveryStatus(status).label
+    return f"{label} ({format_date(day)})" if day and DeliveryStatus(status) == DeliveryStatus.DELIVERED else label
 
 
 def courier_access(db: Database, courier_name: str, company_id: int | None = None):
@@ -466,7 +512,7 @@ class CourierStatusDialog(wx.Dialog):
     def _current_text(self) -> str:
         item = self.item
         return tr("U programu: {0}, {1}.", PickupStatus.from_bool(item.picked_up).label,
-                  DeliveryStatus(item.delivery_status).label)
+                  delivery_text(item.delivery_status, item.delivered_date))
 
     def suggestion(self) -> tuple[bool, DeliveryStatus] | None:
         """(kurir preuzeo, isporuka) po statusima kurira; preuzeto se ne skida ako je već upisano."""
@@ -492,11 +538,13 @@ class CourierStatusDialog(wx.Dialog):
                 self.list.InsertItem(idx, f"{event.time:%d.%m.%Y. %H:%M}" if event.time else "")
                 self.list.SetItem(idx, 1, event.description)
             picked, delivery = self.suggestion()
-            same = (picked, delivery.value) == (item.picked_up, item.delivery_status)
+            day = self.result.delivered_day
+            same = ((picked, delivery.value) == (item.picked_up, item.delivery_status)
+                    and (day is None or day == item.delivered_date))
             text = (self._current_text() + "\n" +
                     (tr("Status u programu se slaže sa kurirom.") if same else
                      tr("Predlog po statusima kurira: {0}, {1}.", PickupStatus.from_bool(picked).label,
-                        delivery.label)))
+                        delivery_text(delivery, day))))
             if not self.result.events:
                 text = tr("Kurir još nema nijedan status za ovu pošiljku.") + "\n" + self._current_text()
             self.info.SetLabel(text)
@@ -512,8 +560,13 @@ class CourierStatusDialog(wx.Dialog):
         if proposal is None:
             return 0
         picked, delivery = proposal
-        with self.db.session() as s:
-            count = apply_check(s, self.item.id, picked, delivery)
+        try:
+            with self.db.session() as s:
+                count = apply_check(s, self.item.id, picked, delivery, self.result.delivered_day,
+                                    self.result.picked_up_day)
+        except ValidationError as err:
+            dialogs.show_errors(self, err.errors)
+            return 0
         self.saved = self.saved or bool(count)
         self._close(wx.ID_OK)
         return count

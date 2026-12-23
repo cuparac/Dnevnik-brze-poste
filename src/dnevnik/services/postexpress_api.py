@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -88,6 +88,19 @@ class Result:
             elif e.code in KNOWN:
                 state = DeliveryStatus.IN_TRANSIT
         return state
+
+    @property
+    def picked_up_day(self) -> date | None:
+        """Dan prvog statusa koji znači da je pošiljka kod kurira."""
+        return next((e.time.date() for e in self.events if e.code in KNOWN and not e.temporary and e.time), None)
+
+    @property
+    def delivered_day(self) -> date | None:
+        """Dan uručenja po Pošti; None ako nije isporučena ili vreme nije navedeno."""
+        if self.delivery != DeliveryStatus.DELIVERED:
+            return None
+        return next((e.time.date() for e in reversed(self.events) if e.code == DELIVERED and e.detail != RECALLED
+                     and not e.temporary and not e.returning and e.time), None)
 
     def summary(self) -> str:
         last = self.last

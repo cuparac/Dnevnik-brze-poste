@@ -84,6 +84,7 @@ REPORT_COLUMNS: list[ReportColumn] = [
     ReportColumn("tracking_number", tr("Broj pošiljke"), 34, lambda r: r.tracking_number or ""),
     ReportColumn("picked_up", tr("Preuzimanje"), 22, lambda r: PickupStatus.from_bool(bool(r.picked_up)).label),
     ReportColumn("delivery_status", tr("Isporuka"), 24, lambda r: DeliveryStatus(r.delivery_status).label),
+    ReportColumn("delivered_date", tr("Datum isporuke"), 20, lambda r: format_date(r.delivered_date), "date"),
     ReportColumn("invoice_status", tr("Fakturisanje"), 26, lambda r: _label(InvoiceStatus, r.invoice_status)),
     ReportColumn("cod_status", tr("Isplata otkupa"), 26, lambda r: _label(CodStatus, r.cod_status)),
     ReportColumn("note", tr("Napomena"), 36, lambda r: r.note or ""),
@@ -754,7 +755,7 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
             if c.kind == "index":
                 line.append(i)
             elif c.kind == "date":
-                value = row.created_at.date() if c.key == "created_at" else row.sent_date
+                value = row.created_at.date() if c.key == "created_at" else getattr(row, c.key)
                 line.append(cell(value, fmt="DD.MM.YYYY"))
             elif c.kind == "money":
                 line.append(cell(getattr(row, c.key), fmt=MONEY_FORMAT))  # Decimal -> Excel broj

@@ -314,19 +314,14 @@ def test_windows_fit_small_screens(frame, db, session, two_companies, tmp_path, 
 
 # --- isporučene sa zakašnjenjem, reklamacija, grafikoni -----------------------------------
 def _delivered(session, company, name, days, sent=None, courier="BEX", **extra):
-    """Pošiljka poslata `sent`, a status „Isporučena“ upisan `days` dana posle slanja."""
-    from datetime import datetime, timedelta
-
-    from dnevnik.db.models import StatusChange
+    """Pošiljka poslata `sent`, a isporučena `days` dana posle slanja."""
+    from datetime import timedelta
 
     sent = sent or date.today() - timedelta(days=40)
     cid = next(c.id for c in list_couriers(session) if c.name == courier)
     s = sh.create_shipment(session, sh.ShipmentInput(company_id=company.id, courier_id=cid, sent_date=sent,
                                                      recipient_name=name, postage="300,00", picked_up=True, **extra))
-    sh.set_delivery_status(session, [s.id], DeliveryStatus.DELIVERED)
-    change = session.query(StatusChange).filter_by(shipment_id=s.id, new_value="isporucena").one()
-    change.changed_at = datetime.combine(sent + timedelta(days=days), datetime.max.time())
-    session.commit()
+    sh.set_delivery_status(session, [s.id], DeliveryStatus.DELIVERED, day=sent + timedelta(days=days))
     return s
 
 

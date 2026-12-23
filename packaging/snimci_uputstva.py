@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import wx
@@ -71,6 +71,7 @@ def seed(db) -> dict:
                 postage_payer=PostagePayer.SENDER if i % 3 else PostagePayer.RECIPIENT,
                 postage="450,00" if i % 3 else "", cod_amount=f"{1500 + i * 350},00" if i % 2 == 0 else "",
                 tracking_number=number, picked_up=picked, delivery_status=delivery,
+                delivered_date=today - timedelta(days=max(0, 5 - i)) if delivery == DeliveryStatus.DELIVERED else None,
                 package_type=pkg[0], weights=pkg[1]))
             ids.append(sh.id)
         create_invoice(s, DocumentInput(company_id=firma.id, courier_id=couriers["City Express"], number="F-2026-101",
@@ -126,7 +127,7 @@ def capture(window: wx.TopLevelWindow, name: str, folder: Path | None = None) ->
 
 def seed_months(db, company_id: int) -> None:
     """Izmišljene pošiljke za poslednjih 8 meseci, samo za sliku prozora „Grafikoni“."""
-    from dnevnik.db.models import DeliveryStatus, StatusChange
+    from dnevnik.db.models import DeliveryStatus
     from dnevnik.services import shipments as sh
     from dnevnik.services.couriers import list_couriers
 
@@ -142,11 +143,8 @@ def seed_months(db, company_id: int) -> None:
                     company_id=company_id, courier_id=couriers[name], sent_date=sent, picked_up=True,
                     recipient_name=TEST_PRIMAOCI[i % 8][0], postage=f"{prices[name] + 40 * (i % 3)},00",
                     cod_amount=f"{1200 + 350 * (i % 5)},00" if i % 2 else ""))
-                sh.set_delivery_status(s, [row.id], DeliveryStatus.DELIVERED)
-                change = s.query(StatusChange).filter_by(shipment_id=row.id, new_value="isporucena").one()
-                change.changed_at = datetime.combine(sent, datetime.min.time()) + timedelta(
-                    days=8 if (i * 7 + month) % 9 == 0 else 2)
-        s.commit()
+                sh.set_delivery_status(s, [row.id], DeliveryStatus.DELIVERED,
+                                       day=sent + timedelta(days=8 if (i * 7 + month) % 9 == 0 else 2))
 
 
 def main() -> int:

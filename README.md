@@ -22,7 +22,8 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.9. Novo u poslednjim verzijama: pregled i štampa svakog PDF-a u programu i poštarina
+> **Stanje:** verzija 1.2.10. Novo u poslednjim verzijama: datum
+> isporuke, izabran ili preuzet od kurira (1.2.10), pregled i štampa svakog PDF-a u programu i poštarina
 > koju snosi kurir kada kasni ili pogreši, sa reklamacijom, i grafikoni (1.2.9), provera svih označenih pošiljaka kod kurira odjednom i pristup
 > kuriru po firmi (1.2.8), provera statusa i preko Post Express-a, uz pristup od
 > Pošte Srbije (1.2.7; još nije isprobana sa pravim nalogom), bolje čuvanje rezervnih kopija i kopija pre nadogradnje
@@ -114,6 +115,7 @@ tried with a real account yet).
 - Kopija pre nadogradnje baze na novu verziju; ako nadogradnja ne uspe, baza se vraća iz nje.
 - Svetli i tamni izgled; sva podešavanja na jednom mestu (*Datoteka → Podešavanja…*), uz vraćanje
   podrazumevanih.
+- Datum isporuke: birate ga uz status „Isporučena“, a kod provere preko API-ja stiže od kurira.
 - Pregledi pošiljaka koje kasne, isporučenih sa zakašnjenjem i otkupa koji nisu isplaćeni na vreme (rokovi se podešavaju).
 - Predaja kuriru: sve pošiljke odjednom „Kurir preuzeo“, uz PDF spisak sa mestom za potpis kurira.
 - Program na srpskom ili engleskom jeziku (*Datoteka → Podešavanja… → Jezik / Language*); i korisničko

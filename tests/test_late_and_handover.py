@@ -58,9 +58,7 @@ def test_late_cod_counts_from_delivery_day(session, two_companies):
     partial = _make(session, a, "delimično", 40, DeliveryStatus.DELIVERED, "1.000,00")
     sh.set_delivery_status(session, [fresh.id, old.id], DeliveryStatus.DELIVERED)
     for shipment, days in ((fresh, 1), (old, 15)):
-        change = session.scalar(select(StatusChange).where(StatusChange.shipment_id == shipment.id))
-        change.changed_at = datetime.now() - timedelta(days=days)
-    session.commit()
+        sh.set_delivery_status(session, [shipment.id], DeliveryStatus.DELIVERED, day=TODAY - timedelta(days=days))
     for shipment, amount in ((paid, "1.000,00"), (partial, "400,00")):
         create_payout(session, DocumentInput(company_id=a.id, courier_id=shipment.courier_id, number="",
                                              doc_date=TODAY, items=[(shipment.id, amount)]))

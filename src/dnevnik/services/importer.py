@@ -28,6 +28,7 @@ from dnevnik.i18n import both_languages, tr
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError
 from dnevnik.services.shipments import (
+    SOURCE_IMPORT,
     ShipmentInput,
     _validate,
     create_shipment,
@@ -73,6 +74,8 @@ IMPORT_COLUMNS: list[ImportColumn] = [
                  tr("Da / Kurir preuzeo ili prazno / Čeka kurira")),
     ImportColumn("delivery_status", tr("Isporuka"), ("isporuka", "status isporuke"), False,
                  tr("U transportu, Isporučena, Vraćena ili Problem sa isporukom (prazno = u transportu)")),
+    ImportColumn("delivered_date", tr("Datum isporuke"), ("datum isporuke", "isporuceno dana"), False,
+                 tr("samo za isporučene; prazno = ne zna se")),
 ]
 
 ACTION_NEW = tr("Novo")
@@ -165,7 +168,7 @@ def _amount(value) -> str:
     return str(value).strip()
 
 
-def _date(value, errors: list[str]) -> date | None:
+def _date(value, errors: list[str], label: str = tr("Datum slanja")) -> date | None:
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
@@ -176,7 +179,7 @@ def _date(value, errors: list[str]) -> date | None:
     try:
         return parse_date(text)
     except DateError as err:
-        errors.append(tr("Datum slanja: {0}", err))
+        errors.append(f"{label}: {err}")
         return None
 
 
@@ -301,6 +304,7 @@ def _check_row(session, r_idx, get, columns, companies, couriers, default_compan
         note=_text(get("note")),
         picked_up=_picked(get("picked_up")),
         delivery_status=_delivery(get("delivery_status"), errors),
+        delivered_date=_date(get("delivered_date"), errors, tr("Datum isporuke")),
     )
     if errors:
         row.messages = errors
@@ -387,7 +391,7 @@ def run_import(session: Session, preview: ImportPreview) -> ImportResult:
                     create_shipment(session, row.data, commit=False)
                     created += 1
                 else:
-                    update_shipment(session, row.existing_id, row.data, commit=False, source="uvoz")
+                    update_shipment(session, row.existing_id, row.data, commit=False, source=SOURCE_IMPORT)
                     updated += 1
             except ValidationError as err:
                 raise ValidationError([tr("Red {0}: ", row.row_number) + " ".join(err.errors),

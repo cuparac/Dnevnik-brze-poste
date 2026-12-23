@@ -435,8 +435,6 @@ EN = {
         "In transit, Delivered, Returned or Delivery problem (empty = in transit)",
     "Duplikat":
         "Duplicate",
-    "Datum slanja: {0}":
-        "Ship date: {0}",
     "Isporuka: nepoznat status „{0}“.":
         "Delivery: unknown status “{0}”.",
     "U prvih 30 redova nije pronađen red sa nazivima kolona ({0}).":
@@ -2144,4 +2142,21 @@ EN = {
         "Claim to the courier…",
     "Grafikoni…":
         "Charts…",
+    # 1.2.10: datum isporuke
+    "Datum isporuke":
+        "Delivery date",
+    "Datum isporuke ne može biti u budućnosti.":
+        "The delivery date cannot be in the future.",
+    "Datum isporuke ({0}) je pre datuma slanja ({1}).":
+        "The delivery date ({0}) is before the ship date ({1}).",
+    "… i još {0}.":
+        "… and {0} more.",
+    "samo za isporučene; prazno = ne zna se":
+        "only for delivered shipments; empty = not known",
+    "danas":
+        "today",
+    "Prazno = današnji datum":
+        "Empty = today's date",
+    "Ako datum ne izaberete, upisuje se današnji. Pošiljkama koje su već isporučene datum se menja samo ako ga izaberete.":
+        "If you do not choose a date, today's date is saved. For shipments already delivered, the date changes only if you choose one.",
 }
