@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from datetime import date
@@ -34,6 +35,7 @@ from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.status_check import check_items
 from dnevnik.services.shipments import (
     COD_LATE,
+    DELIVERED_LATE,
     LATE,
     NOT_DELIVERED,
     NOT_INVOICED_ANY,
@@ -48,6 +50,7 @@ from dnevnik.services.shipments import (
     list_rows,
     set_delivery_status,
     set_picked_up,
+    set_courier_pays,
     set_return_cost,
     totals,
     years_with_data,
@@ -63,6 +66,7 @@ from dnevnik.ui import appearance as appearance_ui
 from dnevnik.ui import updates as updates_ui
 from dnevnik.ui.about import AboutDialog, ChangelogDialog, open_manual
 from dnevnik.services import updates as updates_service
+from dnevnik.ui.preview import preview_and_save
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, SELECT_COL, create_shipment_grid
@@ -83,9 +87,11 @@ MIN_COL_WIDTH = 20  # Prikaz → Kućice za označavanje ("1" = uključeno)
 
 PICKUP_CHOICES = [(tr("Svi"), None), (PickupStatus.WAITING.label, False), (PickupStatus.PICKED_UP.label, True)]
 DELIVERY_CHOICES = [(tr("Sve"), None), (tr("Nisu isporučene"), NOT_DELIVERED),
-                    (tr("Kasne sa isporukom"), LATE), (tr("Vraćene bez troška"), RETURNED_NO_COST)] + [(s.label, s.value) for s in DeliveryStatus]
+                    (tr("Kasne sa isporukom"), LATE), (tr("Isporučene sa zakašnjenjem"), DELIVERED_LATE),
+                    (tr("Vraćene bez troška"), RETURNED_NO_COST)] + [(s.label, s.value) for s in DeliveryStatus]
 PAYER_CHOICES = [(tr("Svi"), None), (PostagePayer.SENDER.label, PostagePayer.SENDER.value),
-                 (PostagePayer.RECIPIENT.label, PostagePayer.RECIPIENT.value)]
+                 (PostagePayer.RECIPIENT.label, PostagePayer.RECIPIENT.value),
+                 (PostagePayer.COURIER.label, PostagePayer.COURIER.value)]
 COD_CHOICES = [(tr("Sve"), None), (tr("Sa otkupom"), True), (tr("Bez otkupa"), False)]
 INVOICE_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično fakturisano"), NOT_INVOICED_ANY)] + [(s.label, s.value) for s in InvoiceStatus]
 COD_PAID_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično isplaćen"), NOT_PAID_ANY),
@@ -394,6 +400,7 @@ class MainFrame(wx.Frame):
         self._menu(m_ship, tr("Kurir preuzeo"), lambda e: self.set_pickup_selected(True))
         self._menu(m_ship, tr("Čeka kurira"), lambda e: self.set_pickup_selected(False))
         self._menu(m_ship, tr("Promeni status…"), self.on_status)
+        self._menu(m_ship, tr("Poštarinu snosi kurir…"), lambda e: self.on_courier_pays())
         self._menu(m_ship, tr("Istorija pošiljke"), self.on_history)
         m_ship.AppendSeparator()
         self._menu(m_ship, tr("Predaja kuriru…"), lambda e: self.on_handover())
@@ -412,6 +419,8 @@ class MainFrame(wx.Frame):
         m_fin = wx.Menu()
         self._menu(m_fin, tr("Fakturiši označene pošiljke…"), self.on_invoice)
         self._menu(m_fin, tr("Isplata otkupa za označene pošiljke…"), self.on_payout)
+        m_fin.AppendSeparator()
+        self._menu(m_fin, tr("Reklamacija kuriru…"), lambda e: self.on_claim())
         m_fin.AppendSeparator()
         self._menu(m_fin, tr("Fakture…"), lambda e: self.show_documents(True))
         self._menu(m_fin, tr("Isplate otkupa…"), lambda e: self.show_documents(False))
@@ -1044,6 +1053,52 @@ class MainFrame(wx.Frame):
                 set_return_cost(s, ids, return_cost)
         self.refresh(ids)
 
+    def on_courier_pays(self) -> int:
+        """Kurir kasni ili je pogrešio: poštarina označenih pošiljaka se ne fakturiše (1.2.9, zahtev vlasnika)."""
+        ids = self._need_selection()
+        if not ids or not confirm(self, tr(
+                "Poštarinu snosi kurir, jer kasni ili je pogrešio (broj pošiljaka: {0})?\n\nIznos ostaje upisan, ali se "
+                "ne fakturiše i ne računa u vaš trošak. Vraća se u izmeni pošiljke, polje „Poštarinu plaća“.", len(ids))):
+            return 0
+        try:
+            with self.db.session() as s:
+                count = set_courier_pays(s, ids)
+        except ValidationError as err:
+            show_errors(self, err.errors)
+            return 0
+        self.refresh(ids)
+        return count
+
+    def on_claim(self) -> Path | None:
+        """Finansije → Reklamacija kuriru: PDF spisak označenih pošiljaka čiju poštarinu snosi kurir."""
+        from dnevnik.services.claim import claim_detail
+        from dnevnik.services.exports import export_claim_pdf
+        from dnevnik.ui.preview import preview_and_save
+
+        ids = self._need_selection()
+        if not ids:
+            return None
+        try:
+            with self.db.session() as s:
+                detail = claim_detail(s, ids)
+        except ValidationError as err:
+            show_errors(self, err.errors)
+            return None
+
+        def make(path: Path, pages: list) -> bool:
+            try:
+                export_claim_pdf(detail, path, pages)
+            except (OSError, FontNotFoundError) as err:
+                wx.MessageBox(tr("PDF nije napravljen:\n{0}", err), detail.title, wx.OK | wx.ICON_ERROR, self)
+                return False
+            return True
+
+        name = re.sub(r"[^\w\-]+", "_", f"reklamacija_{detail.courier_name}_{detail.day:%Y%m%d}") + ".pdf"
+        path = preview_and_save(self, detail.title, make, name, lambda n: self._ask_save_path("PDF (*.pdf)|*.pdf", n))
+        if path is not None:
+            dialogs.offer_open(self, path, tr("PDF je sačuvan:"), detail.title)
+        return path
+
     def set_pickup_selected(self, picked_up: bool) -> None:
         ids = self._need_selection()
         if not ids:
@@ -1416,6 +1471,7 @@ class MainFrame(wx.Frame):
             (tr("Kurir preuzeo"), lambda e: self.set_pickup_selected(True)),
             (tr("Čeka kurira"), lambda e: self.set_pickup_selected(False)),
             (tr("Promeni status…"), self.on_status), (tr("Istorija pošiljke"), self.on_history), (None, None),
+            (tr("Poštarinu snosi kurir…"), lambda e: self.on_courier_pays()),
             (tr("Fakturiši…"), self.on_invoice), (tr("Isplata otkupa…"), self.on_payout), (None, None),
             (tr("Obriši…"), self.on_delete),
         ):
@@ -1494,28 +1550,29 @@ class MainFrame(wx.Frame):
             columns = dlg.chosen()
         stamp = date.today().strftime("%Y%m%d")
         if kind == "pdf":
-            path = self._ask_save_path("PDF (*.pdf)|*.pdf", f"posiljke_{stamp}.pdf")
-        else:
-            path = self._ask_save_path("Excel (*.xlsx)|*.xlsx", f"posiljke_{stamp}.xlsx")
-        if path is None:
+            path = preview_and_save(self, tr("Pregled pošiljaka"),
+                                    lambda draft, pages: self.make_report("pdf", draft, columns, pages),
+                                    f"posiljke_{stamp}.pdf", lambda name: self._ask_save_path("PDF (*.pdf)|*.pdf", name))
+            if path is not None:
+                dialogs.offer_open(self, path, tr("PDF izveštaj je sačuvan:"), APP_NAME)
             return
-        self.write_report(kind, path, columns)
+        path = self._ask_save_path("Excel (*.xlsx)|*.xlsx", f"posiljke_{stamp}.xlsx")
+        if path is not None and self.make_report(kind, path, columns):
+            dialogs.offer_open(self, path, tr("Excel izvoz je sačuvan:"), APP_NAME)
 
-    def write_report(self, kind: str, path: Path, columns: list[str] | None = None) -> bool:
+    def make_report(self, kind: str, path: Path, columns: list[str] | None = None, pages: list | None = None) -> bool:
         flt = self.current_filter()
         try:
             with wx.BusyInfo(tr("Pravim izveštaj...")):
                 with self.db.session() as s:
                     t = totals(s, flt)
                 if kind == "pdf":
-                    export_pdf(self.all_rows, t, self._report_info(), path, columns)
+                    export_pdf(self.all_rows, t, self._report_info(), path, columns, pages)
                 else:
                     export_xlsx(self.all_rows, t, self._report_info(), path, columns)
         except (OSError, FontNotFoundError) as err:
             wx.MessageBox(tr("Izvoz nije uspeo:\n{0}", err), APP_NAME, wx.OK | wx.ICON_ERROR, self)
             return False
-        dialogs.offer_open(self, path, tr("PDF izveštaj je sačuvan:") if kind == "pdf" else tr("Excel izvoz je sačuvan:"),
-                           APP_NAME)
         return True
 
     def on_export_recipients(self, _event) -> None:
@@ -1693,7 +1750,7 @@ class MainFrame(wx.Frame):
             folder = updates_service.installer_dir() if info.installed else updates_service.download_dir()
             path = updates_ui.download_with_progress(self, info.asset, folder)
             if path is not None:
-                self.offer_restart(path)
+                self.restart_into(path)
 
     program_path: Path | None = None  # zamenjivo u testovima; inače program koji radi (sys.executable)
 
@@ -1702,31 +1759,17 @@ class MainFrame(wx.Frame):
         exe = Path(self.program_path or sys.executable)
         return exe if updates_service.replaces_program(new, exe) else None
 
-    def offer_restart(self, path: Path) -> bool:
-        if updates_service.is_installer(path):
-            question = (tr("Instalacija nove verzije je preuzeta i proverena:\n{0}\n\nZatvoriti ovu verziju "
-                           "i instalirati novu? Pre zatvaranja se pravi automatska rezervna kopija (ako "
-                           "je uključena). Instalacija radi sama, a zatim se nova verzija pokreće.", path))
-            if not confirm(self, question, tr("Nova verzija")):
-                wx.MessageBox(tr("Novu verziju možete instalirati kasnije pokretanjem fajla:\n{0}", path), tr("Nova verzija"),
-                              wx.OK | wx.ICON_INFORMATION, self)
-                return False
-            self.launch_after_close = path
-            self.Close()
-            return True
-        old = self._old_program(path)
-        after = (tr("Stara verzija se briše sa diska čim se zatvori.") if old else
-                 tr("Stari program ostaje gde je (nova je preuzeta u drugi folder) i možete ga obrisati."))
-        if not confirm(self, tr("Nova verzija je preuzeta i proverena:\n{0}\n\nZatvoriti ovu verziju i pokrenuti "
-                                "novu? Pre zatvaranja se pravi automatska rezervna kopija (ako je uključena). "
-                                "{1}", path, after),
-                       tr("Nova verzija")):
-            wx.MessageBox(tr("Novu verziju možete pokrenuti kasnije:\n{0}", path), tr("Nova verzija"),
-                          wx.OK | wx.ICON_INFORMATION, self)
-            return False
+    def restart_into(self, path: Path) -> bool:
+        """Nova verzija je preuzeta i proverena: program se sam zatvara (uz automatsku kopiju) i pokreće novu, bez
+        dodatnog pitanja (1.2.9, zahtev vlasnika) — korisnik je već izabrao „Preuzmi i …“ i tu piše šta sledi."""
         self.launch_after_close = path
-        self.Close()
-        return True
+        if self.Close():
+            return True
+        # Kopija nije uspela, a korisnik nije hteo da zatvori program bez nje.
+        what = (tr("Novu verziju možete instalirati kasnije pokretanjem fajla:\n{0}", path)
+                if updates_service.is_installer(path) else tr("Novu verziju možete pokrenuti kasnije:\n{0}", path))
+        wx.MessageBox(what, tr("Nova verzija"), wx.OK | wx.ICON_INFORMATION, self)
+        return False
 
     def _launch_new_version(self, path: Path) -> bool:
         """Posle zatvaranja baze — dve verzije programa nikad ne rade nad bazom u isto vreme."""

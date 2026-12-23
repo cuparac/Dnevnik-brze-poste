@@ -421,8 +421,6 @@ EN = {
         "full name or company name",
     "Fizičko lice ili Pravno lice (prazno = fizičko)":
         "Individual or Legal entity (empty = individual)",
-    "Pošiljalac ili Primalac (prazno = pošiljalac)":
-        "Sender or Recipient (empty = sender)",
     "obavezna kada plaća pošiljalac; npr. 350,00":
         "required when the sender pays; e.g. 350,00",
     "prazno ili 0 = bez otkupa":
@@ -439,8 +437,6 @@ EN = {
         "Duplicate",
     "Datum slanja: {0}":
         "Ship date: {0}",
-    "Plaća poštarinu: nepoznata vrednost „{0}“ (Pošiljalac ili Primalac).":
-        "Postage paid by: unknown value “{0}” (Sender or Recipient).",
     "Isporuka: nepoznat status „{0}“.":
         "Delivery: unknown status “{0}”.",
     "U prvih 30 redova nije pronađen red sa nazivima kolona ({0}).":
@@ -1411,16 +1407,8 @@ EN = {
         "The program will remind you about version {0} again from {1} (at startup). You can download it earlier from Help → Check for updates…",
     "Nova verzija":
         "The new version",
-    "Instalacija nove verzije je preuzeta i proverena:\n{0}\n\nZatvoriti ovu verziju i instalirati novu? Pre zatvaranja se pravi automatska rezervna kopija (ako je uključena). Instalacija radi sama, a zatim se nova verzija pokreće.":
-        "The new version's installer was downloaded and checked:\n{0}\n\nClose this version and install the new one? An automatic backup is made before closing (if enabled). The installation runs by itself and then the new version starts.",
     "Novu verziju možete instalirati kasnije pokretanjem fajla:\n{0}":
         "You can install the new version later by running the file:\n{0}",
-    "Stara verzija se briše sa diska čim se zatvori.":
-        "The old version is deleted from the disk as soon as it closes.",
-    "Stari program ostaje gde je (nova je preuzeta u drugi folder) i možete ga obrisati.":
-        "The old program stays where it is (the new one was downloaded to another folder) and you can delete it.",
-    "Nova verzija je preuzeta i proverena:\n{0}\n\nZatvoriti ovu verziju i pokrenuti novu? Pre zatvaranja se pravi automatska rezervna kopija (ako je uključena). {1}":
-        "The new version was downloaded and checked:\n{0}\n\nClose this version and start the new one? An automatic backup is made before closing (if enabled). {1}",
     "Novu verziju možete pokrenuti kasnije:\n{0}":
         "You can start the new version later:\n{0}",
     "Instalacija nove verzije":
@@ -1891,6 +1879,55 @@ EN = {
         "Returned before: {0} of {1} shipments",
     "Vraćene bez troška":
         "Returned without cost",
+    # 1.2.9: pregled PDF-a pre čuvanja, poštarinu snosi kurir
+    "Štampaj…":
+        "Print…",
+    "Poslato na štampač.":
+        "Sent to the printer.",
+    "Dokument nije odštampan. Proverite da li je štampač uključen i podešen na ovom računaru.":
+        "The document was not printed. Check that a printer is turned on and set up on this computer.",
+    "Pregled — {0}":
+        "Preview — {0}",
+    "Širina prozora":
+        "Window width",
+    "Cela strana":
+        "Whole page",
+    "← Prethodna":
+        "← Previous",
+    "Sledeća →":
+        "Next →",
+    "Strana {0} od {1}":
+        "Page {0} of {1}",
+    "Prikaz:":
+        "View:",
+    "Dokument još nije sačuvan.":
+        "The document has not been saved yet.",
+    "PDF nije sačuvan:\n{0}":
+        "The PDF was not saved:\n{0}",
+    "Pregled i PDF…":
+        "Preview and PDF…",
+    "Poštarina koju snosi kurir":
+        "Postage covered by the courier",
+    "ne fakturiše se":
+        "not invoiced",
+    "poštarinu snosi kurir":
+        "the postage is covered by the courier",
+    "Pošiljalac, Primalac ili Kurir (prazno = pošiljalac; Kurir = kasni ili greška, ne fakturiše se)":
+        "Sender, Recipient or Courier (empty = sender; Courier = late or a mistake, not invoiced)",
+    "Plaća poštarinu: nepoznata vrednost „{0}“ (Pošiljalac, Primalac ili Kurir).":
+        "Postage paid by: unknown value “{0}” (Sender, Recipient or Courier).",
+    "Poštarina ovih pošiljaka je već na fakturi: ":
+        "The postage of these shipments is already on an invoice: ",
+    "Prvo ih uklonite sa fakture (Finansije). Nijedna pošiljka nije promenjena.":
+        "First remove them from the invoice (Finance). No shipment was changed.",
+    "Poštarina (ne fakturiše se)":
+        "Postage (not invoiced)",
+    "Kurir (kasni ili greška)":
+        "Courier (late or mistake)",
+    "Poštarinu snosi kurir…":
+        "Courier covers the postage…",
+    "Poštarinu snosi kurir, jer kasni ili je pogrešio (broj pošiljaka: {0})?\n\nIznos ostaje upisan, ali se ne fakturiše i ne računa u vaš trošak. Vraća se u izmeni pošiljke, polje „Poštarinu plaća“.":
+        "Does the courier cover the postage because of a delay or a mistake (number of shipments: {0})?\n\nThe amount stays entered, but it is not invoiced and not counted in your costs. To undo this, edit the shipment, field “Postage paid by”.",
     # 1.2.8: izbor verzije pri ažuriranju
     "{0} (najnovija, preporučeno)":
         "{0} (latest, recommended)",
@@ -2064,4 +2101,47 @@ EN = {
         "GitHub did not send a SHA-256 checksum for this file, so for security reasons the program will not continue. Try again later or download the new version from the releases page:\n{0}",
     "Provera je prekinuta.":
         "The check was stopped.",
+    # 1.2.9: kasno isporučene, reklamacija, grafikoni
+    "Reklamacija poštarine":
+        "Postage claim",
+    "Reklamacija je samo za pošiljke čiju poštarinu snosi kurir. Prvo izaberite Pošiljke → Poštarinu snosi kurir… za: {0}":
+        "A claim is only for shipments whose postage the courier covers. First choose Shipments → Courier covers the postage… for: {0}",
+    "Za navedene pošiljke isporuka je kasnila ili je došlo do greške. Molimo da nam poštarinu za njih ne fakturišete, a ako je već fakturisana, da je odobrite (umanjite).":
+        "The shipments listed were delivered late or handled incorrectly. Please do not invoice us for their postage or, if it has already been invoiced, issue a credit for it.",
+    "Ukupna poštarina: {0} RSD":
+        "Total postage: {0} RSD",
+    "Za firmu (ime i potpis):":
+        "For the company (name and signature):",
+    "Dana":
+        "Days",
+    "Datum:":
+        "Date:",
+    "Isporučene sa zakašnjenjem":
+        "Delivered late",
+    "Tačan iznos se vidi kada mišem pređete preko grafikona. Kašnjenje se računa samo za pošiljke za koje je zapisan dan isporuke i za one koje još kasne.":
+        "Move the mouse over a chart to see the exact amount. Lateness is calculated only for shipments with a recorded delivery day and for those that are still late.",
+    "Nema podataka za prikaz.":
+        "No data to show.",
+    "Grafikoni — {0}":
+        "Charts — {0}",
+    "Poštarina po mesecima (RSD, plaća pošiljalac)":
+        "Postage by month (RSD, paid by sender)",
+    "Otkup po mesecima (RSD)":
+        "COD by month (RSD)",
+    "Prosečna poštarina po pošiljci":
+        "Average postage per shipment",
+    "Kasni sa isporukom (duže od {0} dana)":
+        "Late delivery (more than {0} days)",
+    "Prikazano je poslednjih {0} meseci.":
+        "The last {0} months are shown.",
+    "Prikazano je {0} kurira sa najviše pošiljaka.":
+        "The {0} couriers with the most shipments are shown.",
+    "Pošiljaka sa poštarinom: {0}":
+        "Shipments with postage: {0}",
+    "kasnilo {0} od {1}":
+        "{0} of {1} late",
+    "Reklamacija kuriru…":
+        "Claim to the courier…",
+    "Grafikoni…":
+        "Charts…",
 }

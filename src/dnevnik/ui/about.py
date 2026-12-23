@@ -15,6 +15,7 @@ from dnevnik.db.session import Database
 from dnevnik.i18n import tr
 from dnevnik.paths import changelog_path, manual_path, resource_dir
 from dnevnik.services.backup import auto_settings
+from dnevnik.ui.widgets import shrink_to_screen
 
 AUTHOR = "Milan Janković"
 CONTACT_EMAIL = "crazy.cuparac@gmail.com"  # kontakt autora (zahtev vlasnika 2026-12-06)
@@ -173,4 +174,5 @@ class ChangelogDialog(wx.Dialog):
         sizer.Add(self.view, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
         sizer.Add(close, 0, wx.ALIGN_RIGHT | wx.ALL, 12)
         self.SetSizerAndFit(sizer)
+        shrink_to_screen(self, self.view)
         self.CentreOnParent()

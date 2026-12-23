@@ -292,7 +292,8 @@
         The type and weight are shown in the <em>Edit</em> window (double-click the shipment) and in the Excel export (the
         columns <em>Shipment type</em> and <em>Weight (kg)</em>), but not in the table.</li>
     <li><strong>Postage paid by</strong> the sender or the recipient. When the sender pays, the postage amount is
-        required; when the recipient pays, it is entered only if it is known.</li>
+        required; when the recipient pays, it is entered only if it is known. The third choice, <em>Courier (late or
+        mistake)</em>, is for shipments whose postage the courier covers (<a href="#snosi-kurir">chapter 11</a>).</li>
     <li><strong>COD</strong> — the amount the courier collects from the recipient (empty or 0 = no COD). Amounts are typed
         with a comma for decimals (e.g. <code>1.250,50</code> is one thousand two hundred and fifty dinars and 50
         paras).</li>
@@ -472,7 +473,7 @@
         invoiced” shows both kinds at once, while “Not invoiced” shows only those that are not on any invoice; the same goes
         for “Not or partly paid out” under COD payout.</li>
     <li><strong>View</strong> — ready-made choices: All shipments, Waiting for pickup, In transit, Not delivered, Not
-        invoiced, COD not paid out, Late delivery, COD payout late, Returned without cost
+        invoiced, COD not paid out, Late delivery, Delivered late, COD payout late, Returned without cost
         (the return cost has not been entered). When you change the status filters yourself, the view becomes “Custom view”.</li>
     <li><em>Clear filters</em> resets all filters except the selected company.</li>
   </ul>
@@ -480,6 +481,10 @@
   <ul>
     <li><strong>Late delivery:</strong> the courier has picked up the shipment, and more than 5 days after the ship date it is
         still not delivered (it is in transit or has a delivery problem). A returned shipment does not count.</li>
+    <li><strong>Delivered late:</strong> the shipment was delivered, but more than 5 days after the ship date. The delivery day
+        is the day the “Delivered” status was entered in the program, so enter it on time: if you enter it later, a shipment
+        can show up as late even though it was not. Shipments without a recorded delivery day (e.g. imported from Excel as
+        delivered) are not shown.</li>
     <li><strong>COD payout late:</strong> the shipment is delivered, and after more than 14 days the COD is not fully paid out.
         The days are counted from the day you marked it as delivered; if that day is not recorded (e.g. the shipment was
         imported from Excel as delivered), from the ship date.</li>
@@ -546,6 +551,24 @@
         amount means partly invoiced.</li>
   </ol>
   <p>Only shipments whose postage is paid by the sender, and which have a postage amount, can be on an invoice.</p>
+  <h3 id="snosi-kurir">When the courier covers the postage</h3>
+  <p>If the courier delivers late or makes a mistake and does not charge the postage, select those shipments and choose
+     <span class="meni">Shipments → Courier covers the postage…</span> (also on right-click). You do not have to delete the
+     amount:</p>
+  <ul>
+    <li>the postage stays entered, and the <em>Postage paid by</em> column says “Courier”;</li>
+    <li>the shipment is not offered for an invoice, is not among the not invoiced ones and is not counted in your postage in
+        the totals, statistics and monthly report; in the report summary the amount is shown separately, as “Postage covered by
+        the courier”;</li>
+    <li>to see all such shipments, use the filter <em>Postage paid by: Courier</em>.</li>
+  </ul>
+  <p>The program never marks this by itself, even when a shipment is late: you decide. If a shipment is already on an invoice,
+     remove it from the invoice first. To undo this, use <em>Edit</em>, field <em>Postage paid by</em>.</p>
+  <p id="reklamacija"><strong>Claim to the courier:</strong> show these shipments with the filter <em>Postage paid by: Courier</em>,
+     select them (one company and one courier) and choose <span class="meni">Finance → Claim to the courier…</span>. The program
+     makes a PDF with the tracking number, recipient, ship date, delivery, number of days and postage, asking the courier not to
+     invoice the postage or to credit it. Print it, or save it and send it to the courier yourself. Shipments delivered after the
+     deadline are in the view <a href="#kasni">Delivered late</a>.</p>
   <h3>COD payout</h3>
   <p>The same, with the <em>COD payout…</em> button: enter the payout date and (optionally) the statement or order number.
      The amount is the part of the COD paid out with that payment; a lower amount means a partial payout. Only shipments with
@@ -569,6 +592,18 @@
      status.</p>
   <p><strong>Clicking a total</strong> or <strong>double-clicking a row</strong> (or <em>Show shipments</em>) closes the
      statistics and shows exactly those shipments in the main table.</p>
+  <h3 id="grafikoni">Charts</h3>
+  <figure><img src="slike/grafikoni-en.png" alt="Charts window">
+    <figcaption>The “Charts” window.</figcaption></figure>
+  <p><em>Charts…</em> shows, for the chosen company and year:</p>
+  <ul>
+    <li><strong>postage</strong> (paid by sender) and <strong>COD by month</strong>, for up to the last 12 months;</li>
+    <li><strong>average postage per shipment</strong> for each courier. All shipments with a postage amount count, whatever their
+        weight, so a higher average does not always mean a more expensive courier;</li>
+    <li><strong>how many shipments are late</strong> with each courier: those delivered after the deadline and those still late, out
+        of all shipments for which this is known.</li>
+  </ul>
+  <p>Move the mouse over a bar to see the exact value. Up to 8 couriers are shown, the ones with the most shipments.</p>
 </section>
 
 <section id="izvestaji">
@@ -588,6 +623,11 @@
     <li><strong>Excel</strong>: column widths follow the content; dates, amounts and weights are numbers, so you can add them
         up and filter them in Excel.</li>
   </ul>
+  <p id="pregled"><strong>Preview, print and save:</strong> every PDF (report, monthly report, invoice, COD payout, courier
+     list and claim) is first shown in the program. Change pages with <em>← Previous</em> and <em>Next →</em>, and the size in the
+     <em>View</em> field. <em>Print…</em> lets you choose the printer, pages and number of copies; you do not
+     have to save the document first. <em>Save PDF…</em> saves the file and <em>Close</em> saves nothing. Excel files are saved
+     right away, without a preview.</p>
   <p>When the report is saved, the program asks whether you want to open it (<em>Yes</em> opens it in your PDF program or in
      Excel). The same question appears after exporting recipients, saving an import template and making an invoice PDF.</p>
   <p>Reports are made in the language the program is using. An invoice or COD payout can be printed as a PDF from the list of
@@ -705,15 +745,15 @@
         later fixes. Versions older than yours are not offered. If you choose one in between, the program will still offer the
         newer one.</li>
     <li><strong>Installed version</strong> (Windows): <em>Download and install</em> downloads the installer of the new version
-        (with a progress window) and checks that the file is correct (size and SHA-256 checksum); after you confirm, it closes the
-        old version — with an automatic backup — and the new version installs itself without questions and starts. The shortcuts stay the same; the
+        (with a progress window) and checks that the file is correct (size and SHA-256 checksum); then the program closes by
+        itself — with an automatic backup — and the new version is installed and started, without further questions. The shortcuts stay the same; the
         downloaded installer is deleted afterwards.</li>
     <li><strong>Portable</strong> program (Windows): <em>Download and run</em>:
       <ol>
         <li>downloads the program for your computer (with a progress window you can cancel) and checks that the file is correct
             (size and SHA-256 checksum);</li>
         <li>saves it next to the existing program (or in the Downloads folder);</li>
-        <li>after you confirm, it closes the old version — with an automatic backup — and starts the new one, which deletes the
+        <li>without another question, it closes the old version — with an automatic backup — and starts the new one, which deletes the
             old program file as soon as the old version has closed.</li>
       </ol>
     </li>

@@ -22,7 +22,8 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.8. Novo u poslednjim verzijama: provera svih označenih pošiljaka kod kurira odjednom i pristup
+> **Stanje:** verzija 1.2.9. Novo u poslednjim verzijama: pregled i štampa svakog PDF-a u programu i poštarina
+> koju snosi kurir kada kasni ili pogreši, sa reklamacijom, i grafikoni (1.2.9), provera svih označenih pošiljaka kod kurira odjednom i pristup
 > kuriru po firmi (1.2.8), provera statusa i preko Post Express-a, uz pristup od
 > Pošte Srbije (1.2.7; još nije isprobana sa pravim nalogom), bolje čuvanje rezervnih kopija i kopija pre nadogradnje
 > baze (1.2.6), provera statusa preko City Express-a sa vašim API ključem (1.2.5), obaveštenje o ranijim povratima
@@ -88,6 +89,8 @@ tried with a real account yet).
 **Finansije**
 - Fakture kurira za poštarinu i isplate otkupa (i delimične), sa statusima i istorijom.
 - Faktura i isplata otkupa kao PDF za štampu.
+- Kada kurir kasni ili pogreši, poštarinu snosi on: iznos ostaje upisan, ali se ne fakturiše.
+  Spisak takvih pošiljaka (reklamacija kuriru) je PDF za štampu ili slanje.
 - Trošak povrata vraćenih pošiljaka i obaveštenje kada je primalac ranije vraćao pošiljke.
 - Zbir poštarine i otkupa za trenutni prikaz, uvek vidljiv na dnu prozora.
 
@@ -95,7 +98,9 @@ tried with a real account yet).
 - Pretraga i filteri (firma, godina, kurir, statusi, otkup, datumi) i gotovi pregledi, npr. „Nisu isporučene“.
 - Mesečni izveštaj po kuriru (PDF) za izabranu firmu i mesec.
 - Statistika — klik na podatak otvara filtriranu listu pošiljaka.
-- PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom.
+- Grafikoni: poštarina i otkup po mesecima, prosečna poštarina i kašnjenje po kuriru.
+- PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom. Svaki PDF se prvo vidi u programu, pa se
+  iz istog prozora štampa ili čuva.
 - Uvoz pošiljaka iz Excel-a sa pregledom pre upisa; izvoz primalaca u Excel.
 - Uvoz primalaca (partnera) i artikala iz bilo kog Excel (.xlsx, .xls) ili CSV fajla, uz izbor kolona.
 
@@ -109,7 +114,7 @@ tried with a real account yet).
 - Kopija pre nadogradnje baze na novu verziju; ako nadogradnja ne uspe, baza se vraća iz nje.
 - Svetli i tamni izgled; sva podešavanja na jednom mestu (*Datoteka → Podešavanja…*), uz vraćanje
   podrazumevanih.
-- Pregledi pošiljaka koje kasne i otkupa koji nisu isplaćeni na vreme (rokovi se podešavaju).
+- Pregledi pošiljaka koje kasne, isporučenih sa zakašnjenjem i otkupa koji nisu isplaćeni na vreme (rokovi se podešavaju).
 - Predaja kuriru: sve pošiljke odjednom „Kurir preuzeo“, uz PDF spisak sa mestom za potpis kurira.
 - Program na srpskom ili engleskom jeziku (*Datoteka → Podešavanja… → Jezik / Language*); i korisničko
   uputstvo je na oba jezika.

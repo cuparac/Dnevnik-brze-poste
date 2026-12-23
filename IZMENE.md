@@ -5,6 +5,19 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.9 — 23.12.2026.
+
+- Pregled pre čuvanja: svaki PDF (izveštaj, mesečni izveštaj, faktura, isplata otkupa, spisak za kurira, reklamacija) se prvo
+  prikaže u programu, a u istom prozoru birate *Štampaj…* ili *Sačuvaj PDF…*.
+- Kada kurir kasni ili pogreši: označite pošiljke, pa *Pošiljke → Poštarinu snosi kurir…*. Iznos ne morate da brišete:
+  ostaje upisan, ali se ne fakturiše i ne ulazi u vaš trošak.
+- Novi pregled „Isporučene sa zakašnjenjem“: pošiljke koje su stigle posle roka, da biste i za njih označili da
+  poštarinu snosi kurir.
+- *Finansije → Reklamacija kuriru…*: PDF spisak označenih pošiljaka čiju poštarinu snosi kurir, za štampu ili slanje.
+- *Statistika → Grafikoni…*: poštarina i otkup po mesecima, prosečna poštarina i kašnjenje po kuriru.
+- Prozori staju i na male ekrane; „Statistika“ i „Rezervne kopije“ su na njima zbijenije.
+- Ažuriranje: posle preuzimanja nove verzije program se sam zatvori i pokrene novu, bez dodatnog pitanja.
+
 ## 1.2.8 — 23.12.2026.
 
 - *Pošiljke → Proveri označene kod kurira…*: program pita City Express ili Post Express za sve označene pošiljke

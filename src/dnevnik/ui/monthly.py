@@ -16,6 +16,7 @@ from dnevnik.services.monthly import MonthlyReport, month_filter, monthly_report
 from dnevnik.services.shipments import years_with_data
 from dnevnik.services.stats import MONTHS, summary
 from dnevnik.ui import dialogs
+from dnevnik.ui.preview import preview_and_save
 
 
 class MonthlyReportDialog(wx.Dialog):
@@ -39,7 +40,7 @@ class MonthlyReportDialog(wx.Dialog):
         self.year.SetSelection(self.years.index(year))
         self.year.SetMinSize(self.FromDIP(wx.Size(90, -1)))  # cela godina (kao u Statistici)
         self.info = wx.StaticText(self)
-        self.pdf_btn = wx.Button(self, label=tr("Sačuvaj PDF…"))
+        self.pdf_btn = wx.Button(self, label=tr("Pregled i PDF…"))
         self.pdf_btn.SetDefault()
         close = wx.Button(self, wx.ID_CANCEL, tr("Zatvori"))
         self.SetEscapeId(wx.ID_CANCEL)
@@ -91,10 +92,10 @@ class MonthlyReportDialog(wx.Dialog):
         with self.db.session() as s:
             return monthly_report(s, *self.chosen())
 
-    def write_pdf(self, path: Path) -> bool:
+    def write_pdf(self, path: Path, pages: list | None = None) -> bool:
         try:
             with wx.BusyCursor():
-                export_monthly_pdf(self.report(), path)
+                export_monthly_pdf(self.report(), path, pages)
         except (OSError, FontNotFoundError) as err:
             wx.MessageBox(tr("PDF nije napravljen:\n{0}", err), self.GetTitle(), wx.OK | wx.ICON_ERROR, self)
             return False
@@ -106,8 +107,8 @@ class MonthlyReportDialog(wx.Dialog):
             return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
 
     def on_pdf(self) -> bool:
-        path = self.ask_path(self.default_pdf_name())
-        if path is None or not self.write_pdf(path):
+        path = preview_and_save(self, self.GetTitle(), self.write_pdf, self.default_pdf_name(), self.ask_path)
+        if path is None:
             return False
         dialogs.offer_open(self, path, tr("PDF je sačuvan:"), self.GetTitle())
         return True

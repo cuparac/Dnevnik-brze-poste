@@ -168,6 +168,7 @@ def weight_note(totals: Totals) -> str:
 def finance_summary(totals: Totals) -> list[tuple[str, str, str]]:
     """Zbirni pregled na kraju izveštaja (oznaka, vrednost, napomena): broj, ukupna težina (program sabira težine
     pošiljaka iz izveštaja), poštarina i otkup (odvojeni), a ako ima vraćenih pošiljaka i trošak povrata."""
+    courier = [(tr("Poštarina koju snosi kurir"), f"{format_amount(totals.postage_courier)} RSD", tr("ne fakturiše se"))]
     lines = [
         (tr("Broj pošiljaka"), str(totals.count), ""),
         (tr("Ukupna težina"), f"{_weight_text(totals.weight_g) or '0'} kg", weight_note(totals)),
@@ -175,6 +176,7 @@ def finance_summary(totals: Totals) -> list[tuple[str, str, str]]:
         (tr("— fakturisano"), f"{format_amount(totals.postage_invoiced)} RSD", ""),
         (tr("— nefakturisano"), f"{format_amount(totals.postage_not_invoiced)} RSD", ""),
         (tr("Poštarina koju plaća primalac (kada je poznata)"), f"{format_amount(totals.postage_recipient)} RSD", ""),
+        *(courier if totals.postage_courier else []),
         (tr("Ukupan otkup"), f"{format_amount(totals.cod_total)} RSD", ""),
         (tr("— isplaćeno"), f"{format_amount(totals.cod_paid)} RSD", ""),
         (tr("— neisplaćeno"), f"{format_amount(totals.cod_unpaid)} RSD", ""),
@@ -277,8 +279,18 @@ def pdf_layout(cols: list[ReportColumn], texts: list[list[str]], regular: str, b
     return size, [w * scale for w in minimum], True
 
 
+def _build(doc, story: list, on_page, pages: list | None) -> None:
+    """Pravi PDF; ako je data lista `pages`, u nju upisuje strane za pregled u programu (pdf_preview)."""
+    extra = {}
+    if pages is not None:
+        from dnevnik.services.pdf_preview import recorder
+
+        extra["canvasmaker"] = recorder(pages)
+    doc.build(story, onFirstPage=on_page, onLaterPages=on_page, **extra)
+
+
 def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: Path,
-               columns: list[str] | None = None) -> Path:
+               columns: list[str] | None = None, pages: list | None = None) -> Path:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle
@@ -366,11 +378,11 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
         Paragraph(SUMMARY_TITLE, ParagraphStyle("z", fontName=bold, fontSize=10, leading=13)),
         Spacer(1, 2 * mm), summary,
     ]))
-    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    _build(doc, story, on_page, pages)
     return path
 
 
-def export_document_pdf(detail: DocumentDetail, path: Path) -> Path:
+def export_document_pdf(detail: DocumentDetail, path: Path, pages: list | None = None) -> Path:
     """Faktura kurira ili isplata otkupa kao poseban dokument (A4 uspravno): zaglavlje, stavke, ukupno."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
@@ -444,11 +456,11 @@ def export_document_pdf(detail: DocumentDetail, path: Path) -> Path:
                   + (tr("na fakturi") if detail.invoice else tr("isplaćeno")) + f": <font name=\"{bold}\">{format_amount(detail.total)} RSD</font>",
                   meta_style),
     ]
-    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    _build(doc, story, on_page, pages)
     return path
 
 
-def export_handover_pdf(detail, path: Path) -> Path:
+def export_handover_pdf(detail, path: Path, pages: list | None = None) -> Path:
     """Spisak predatih pošiljaka (A4 uspravno) sa mestom za potpis kurira; `detail` je `handover.HandoverDetail`."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
@@ -520,11 +532,83 @@ def export_handover_pdf(detail, path: Path) -> Path:
         Spacer(1, 5 * mm),
         KeepTogether([*(Paragraph(_escape(t), meta_bold) for t in totals), Spacer(1, 10 * mm), signatures]),
     ]
-    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    _build(doc, story, on_page, pages)
     return path
 
 
-def export_monthly_pdf(report, path: Path) -> Path:
+def export_claim_pdf(detail, path: Path, pages: list | None = None) -> Path:
+    """Reklamacija poštarine kuriru (A4 uspravno); `detail` je `claim.ClaimDetail`."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    regular, bold = register_fonts()
+    path = Path(path)
+    generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
+
+    def on_page(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(regular, 8)
+        width, _height = doc.pagesize
+        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", detail.title, generated))
+        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
+                            topMargin=15 * mm, bottomMargin=15 * mm, title=detail.title)
+    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=19)
+    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
+    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
+    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8, leading=10)
+    head_style = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
+    head_right = ParagraphStyle("hr", parent=head_style, alignment=2)
+
+    head = [[Paragraph(_escape(a), meta_bold), Paragraph(_escape(b), meta_style)] for a, b in (
+        (tr("Firma:"), detail.company_name), *(("", line) for line in detail.company_details),
+        (tr("Kurirska služba:"), detail.courier_name), (tr("Datum:"), format_date(detail.day)))]
+    head_table = Table(head, colWidths=[38 * mm, 142 * mm], hAlign="LEFT")
+    head_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1)]))
+    labels = [(tr("Rb."), False), (tr("Broj pošiljke"), False), (tr("Primalac"), False), (tr("Datum slanja"), False),
+              (tr("Isporuka"), False), (tr("Dana"), True), (tr("Poštarina"), True)]
+    data = [[Paragraph(_escape(label), head_right if right else head_style) for label, right in labels]]
+    for i, line in enumerate(detail.lines, start=1):
+        delivery = line.status + (f" {format_date(line.delivered)}" if line.delivered else "")
+        data.append([str(i), Paragraph(_escape(line.tracking_number), cell_style),
+                     Paragraph(_escape(line.recipient_name), cell_style),
+                     format_date(line.sent_date) if line.sent_date else "", Paragraph(_escape(delivery), cell_style),
+                     "" if line.days is None else str(line.days),
+                     "" if line.postage is None else format_amount(line.postage)])
+    table = LongTable(data, colWidths=[w * mm for w in (10, 36, 46, 22, 32, 12, 22)], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), regular),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#B0B7C3")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F2F4F7")]),
+        ("ALIGN", (5, 0), (6, -1), "RIGHT"),
+        ("ALIGN", (0, 1), (0, -1), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("VALIGN", (0, 0), (-1, 0), "BOTTOM"),
+    ]))
+    totals = [tr("Broj pošiljaka: {0}", len(detail.lines)),
+              tr("Ukupna poštarina: {0} RSD", format_amount(detail.total))]
+    text = tr("Za navedene pošiljke isporuka je kasnila ili je došlo do greške. Molimo da nam poštarinu za njih ne "
+              "fakturišete, a ako je već fakturisana, da je odobrite (umanjite).")
+    signature = [tr("Za firmu (ime i potpis):"), "_" * 34]
+    story = [
+        Paragraph(_escape(detail.title), title_style), Spacer(1, 4 * mm), head_table, Spacer(1, 5 * mm),
+        Paragraph(_escape(text), meta_style), Spacer(1, 5 * mm), table,
+        Spacer(1, 5 * mm),
+        KeepTogether([*(Paragraph(_escape(t), meta_bold) for t in totals), Spacer(1, 10 * mm),
+                      Paragraph(_escape(signature[0]), meta_style), Spacer(1, 9 * mm), Paragraph(signature[1], meta_style)]),
+    ]
+    _build(doc, story, on_page, pages)
+    return path
+
+
+def export_monthly_pdf(report, path: Path, pages: list | None = None) -> Path:
     """Mesečni izveštaj po kuriru (A4 položeno); `report` je `monthly.MonthlyReport`."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
@@ -589,7 +673,7 @@ def export_monthly_pdf(report, path: Path) -> Path:
         *(Paragraph(_escape(x), meta_style) for x in report.company_details),
         Spacer(1, 5 * mm), table, Spacer(1, 5 * mm), *(Paragraph(_escape(n), meta_style) for n in notes),
     ]
-    doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
+    _build(doc, story, on_page, pages)
     return path
 
 
@@ -691,7 +775,8 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
         value_col += 1
     gap = value_col - 1  # prazne ćelije između naziva i vrednosti
     numbers = [totals.count, weight, totals.postage_sender, totals.postage_invoiced, totals.postage_not_invoiced,
-               totals.postage_recipient, totals.cod_total, totals.cod_paid, totals.cod_unpaid, totals.return_cost]
+               totals.postage_recipient, *([totals.postage_courier] if totals.postage_courier else []), totals.cod_total,
+               totals.cod_paid, totals.cod_unpaid, totals.return_cost]
     for (label, _text, note), value in zip(finance_summary(totals), numbers):
         if isinstance(value, Decimal):
             value = cell(value, fmt=MONEY_FORMAT)

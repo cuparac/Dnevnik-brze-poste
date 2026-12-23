@@ -164,7 +164,7 @@ def test_manual_is_packaged():
 def test_check_manual(monkeypatch, tmp_path):
     from dnevnik import paths
 
-    assert diagnostics.check_manual().startswith("uputstvo (srpski i engleski) i 9 slika")
+    assert diagnostics.check_manual().startswith("uputstvo (srpski i engleski) i 11 slika")
     fake = tmp_path / "index.html"
     fake.write_text('<img src="slike/nema.png">', encoding="utf-8")
     monkeypatch.setattr(paths, "manual_path", lambda *a: fake)

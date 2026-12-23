@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import wx
@@ -124,6 +124,31 @@ def capture(window: wx.TopLevelWindow, name: str, folder: Path | None = None) ->
     print("snimljeno:", name, width, "x", height, flush=True)
 
 
+def seed_months(db, company_id: int) -> None:
+    """Izmišljene pošiljke za poslednjih 8 meseci, samo za sliku prozora „Grafikoni“."""
+    from dnevnik.db.models import DeliveryStatus, StatusChange
+    from dnevnik.services import shipments as sh
+    from dnevnik.services.couriers import list_couriers
+
+    prices = {"City Express": 430, "BEX": 465, "Post Express": 410, "D Express": 480}
+    counts = [5, 7, 6, 9, 8, 11, 10, 12]
+    with db.session() as s:
+        couriers = {c.name: c.id for c in list_couriers(s)}
+        for month, count in enumerate(counts):
+            sent = date.today() - timedelta(days=30 * (len(counts) - month))
+            for i in range(count):
+                name = list(prices)[(i + month) % 4 if i % 3 else 0]
+                row = sh.create_shipment(s, sh.ShipmentInput(
+                    company_id=company_id, courier_id=couriers[name], sent_date=sent, picked_up=True,
+                    recipient_name=TEST_PRIMAOCI[i % 8][0], postage=f"{prices[name] + 40 * (i % 3)},00",
+                    cod_amount=f"{1200 + 350 * (i % 5)},00" if i % 2 else ""))
+                sh.set_delivery_status(s, [row.id], DeliveryStatus.DELIVERED)
+                change = s.query(StatusChange).filter_by(shipment_id=row.id, new_value="isporucena").one()
+                change.changed_at = datetime.combine(sent, datetime.min.time()) + timedelta(
+                    days=8 if (i * 7 + month) % 9 == 0 else 2)
+        s.commit()
+
+
 def main() -> int:
     if sys.platform != "darwin":
         print("Skripta radi samo na macOS-u.")
@@ -138,6 +163,7 @@ def main() -> int:
     suffix = "-en" if english else ""
     from dnevnik.db.session import open_database
     from dnevnik.paths import database_path
+    from dnevnik.ui.charts import ChartsDialog
     from dnevnik.ui.dialogs import ShipmentDialog
     from dnevnik.ui.main_window import MainFrame
     from dnevnik.ui.stats import StatisticsDialog
@@ -189,6 +215,10 @@ def main() -> int:
 
     dlg = StatisticsDialog(frame, db, data["company"], None)
     capture(dlg, f"statistika{suffix}.png")
+    seed_months(db, data["company"])
+    charts = ChartsDialog(dlg, db, dlg.scope(), f"{dlg.company.GetStringSelection()}, {dlg.year.GetStringSelection()}")
+    capture(charts, f"grafikoni{suffix}.png")
+    charts.Destroy()
     dlg.Destroy()
 
     os._exit(0)

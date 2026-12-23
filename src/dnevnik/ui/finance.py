@@ -18,6 +18,7 @@ from dnevnik.services import ValidationError
 from dnevnik.services import finance as fin
 from dnevnik.services.exports import FontNotFoundError, export_document_pdf
 from dnevnik.ui import dialogs
+from dnevnik.ui.preview import preview_and_save
 from dnevnik.ui.widgets import DateField, date_row, fit_to_screen
 
 ITEM_COLUMNS = [(tr("Datum slanja"), 95), (tr("Primalac"), 190), (tr("Broj pošiljke"), 140), (tr("Ukupno"), 95),
@@ -306,25 +307,27 @@ class DocumentsDialog(wx.Dialog):
                 else f"isplata_otkupa_{d.doc_date.strftime('%Y%m%d')}_{d.courier_name}")
         return re.sub(r"[^\w\-]+", "_", base).strip("_") + ".pdf"
 
-    def write_pdf(self, doc_id: int, path: Path) -> bool:
+    def write_pdf(self, doc_id: int, path: Path, pages: list | None = None) -> bool:
         try:
             with wx.BusyCursor(), self.db.session() as s:
-                export_document_pdf(fin.document_detail(s, self.invoice, doc_id), path)
+                export_document_pdf(fin.document_detail(s, self.invoice, doc_id), path, pages)
         except (OSError, FontNotFoundError) as err:
             wx.MessageBox(tr("PDF nije napravljen:\n{0}", err), self.GetTitle(), wx.OK | wx.ICON_ERROR, self)
             return False
         return True
 
+    def ask_path(self, name: str) -> Path | None:
+        with wx.FileDialog(self, tr("Sačuvaj PDF"), defaultFile=name, wildcard="PDF (*.pdf)|*.pdf",
+                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
+            return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
+
     def on_pdf(self) -> None:
         doc_id = self.selected_id()
         if doc_id is None:
             return
-        with wx.FileDialog(self, tr("Sačuvaj PDF"), defaultFile=self.default_pdf_name(doc_id), wildcard="PDF (*.pdf)|*.pdf",
-                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
-            if dlg.ShowModal() != wx.ID_OK:
-                return
-            path = Path(dlg.GetPath())
-        if self.write_pdf(doc_id, path):
+        path = preview_and_save(self, self.GetTitle(), lambda draft, pages: self.write_pdf(doc_id, draft, pages),
+                                self.default_pdf_name(doc_id), self.ask_path)
+        if path is not None:
             dialogs.offer_open(self, path, tr("PDF je sačuvan:"), self.GetTitle())
 
     def on_edit(self) -> None:

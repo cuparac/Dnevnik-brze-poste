@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import Integer, case, func, select
+from sqlalchemy import Integer, and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import (
@@ -28,7 +28,7 @@ from dnevnik.db.models import (
 from dnevnik.i18n import tr
 from dnevnik.money import ZERO, from_para
 from dnevnik.services.shipments import (NOT_DELIVERED, NOT_INVOICED_ANY, NOT_PAID_ANY, SENT_OR_CREATED, ShipmentFilter,
-                                        _apply_filter)
+                                        _apply_filter, _delivered_late, _late, delivered_day)
 
 MONTHS = [tr("januar"), tr("februar"), tr("mart"), tr("april"), tr("maj"), tr("jun"), tr("jul"), tr("avgust"), tr("septembar"), tr("oktobar"),
           tr("novembar"), tr("decembar")]
@@ -209,6 +209,64 @@ def breakdown(session: Session, flt: ShipmentFilter, grouping: str) -> list[Stat
                 label = tr("Ne odnosi se (plaća primalac / bez iznosa)") if grouping == "invoice" else tr("Bez otkupa")
                 rows.append(StatRow(label, found[None], None))
     return rows
+
+
+MAX_CHART_MONTHS = 12
+
+
+@dataclass(frozen=True)
+class MonthFigures:
+    year: int
+    month: int
+    figures: Figures
+
+    @property
+    def label(self) -> str:
+        return f"{MONTHS[self.month - 1]} {self.year}."
+
+
+def monthly_series(session: Session, flt: ShipmentFilter) -> list[MonthFigures]:
+    """Meseci redom, i oni bez pošiljaka, do poslednjeg sa pošiljkama (najviše `MAX_CHART_MONTHS`)."""
+    found = {(r.filter["date_from"].year, r.filter["date_from"].month): r.figures
+             for r in breakdown(session, flt, "month")}
+    if not found:
+        return []
+    first, last = (y * 12 + m - 1 for y, m in (min(found), max(found)))
+    keys = [(n // 12, n % 12 + 1) for n in range(max(first, last - MAX_CHART_MONTHS + 1), last + 1)]
+    return [MonthFigures(y, m, found.get((y, m)) or Figures()) for y, m in keys]
+
+
+@dataclass(frozen=True)
+class CourierFigures:
+    name: str
+    count: int
+    priced: int  # pošiljke sa upisanom poštarinom, bez obzira na to ko je plaća
+    postage: Decimal
+    measured: int  # pošiljke za koje se zna da li su kasnile
+    late: int
+
+    @property
+    def average_postage(self) -> Decimal:
+        return (self.postage / self.priced).quantize(Decimal("0.01")) if self.priced else ZERO
+
+    @property
+    def late_share(self) -> float:
+        return self.late / self.measured if self.measured else 0.0
+
+
+def courier_comparison(session: Session, flt: ShipmentFilter, late_days: int) -> list[CourierFigures]:
+    """Kuriri po broju pošiljaka. Kašnjenje: isporučene sa zapisanim danom isporuke i one koje još kasne (pošiljke u
+    transportu kojima rok nije istekao se ne računaju, jer se ishod ne zna)."""
+    late, delivered_late = _late(late_days), _delivered_late(late_days)
+    known = and_(Shipment.picked_up.is_(True), Shipment.sent_date.is_not(None),
+                 Shipment.delivery_status == DeliveryStatus.DELIVERED.value, delivered_day().is_not(None))
+    count = func.count(Shipment.id)
+    stmt = (select(Courier.name, count, _sum(case((Shipment.postage > ZERO, 1), else_=0)),
+                   _sum(func.coalesce(Shipment.postage, 0)), _sum(case((or_(late, known), 1), else_=0)),
+                   _sum(case((or_(late, delivered_late), 1), else_=0)))
+            .join(Courier, Shipment.courier_id == Courier.id).group_by(Courier.id).order_by(count.desc(), Courier.name))
+    return [CourierFigures(r[0], r[1], r[2], from_para(r[3]), r[4], r[5])
+            for r in session.execute(_apply_filter(stmt, flt))]
 
 
 def apply(flt: ShipmentFilter, changes: dict | None) -> ShipmentFilter:

@@ -695,11 +695,11 @@ def test_columns_dialog_and_report(frame, db, no_dialogs, tmp_path):
     dlg.list.Check(labels.index("Fakturisanje"))
     assert dlg.chosen() == ["rb", "recipient_name", "invoice_status"]
     dlg.Destroy()
-    assert frame.write_report("xlsx", tmp_path / "r.xlsx", ["rb", "recipient_name", "invoice_status"])
+    assert frame.make_report("xlsx", tmp_path / "r.xlsx", ["rb", "recipient_name", "invoice_status"])
     ws = load_workbook(tmp_path / "r.xlsx").active
     assert [c.value for c in ws[5] if c.value] == ["Rb.", "Primalac", "Fakturisanje"]
     assert ws.cell(row=6, column=3).value == "Nije fakturisano"
-    assert frame.write_report("pdf", tmp_path / "r.pdf", keys)
+    assert frame.make_report("pdf", tmp_path / "r.pdf", keys)
     assert (tmp_path / "r.pdf").read_bytes().startswith(b"%PDF")
 
 
@@ -1340,6 +1340,7 @@ def test_update_choose_skipped_version(frame, monkeypatch):
 
 def test_update_download_then_restart_after_close(app, db, tmp_path, monkeypatch, no_dialogs):
     from dnevnik.services import updates as u
+    from dnevnik.ui import main_window
     from dnevnik.ui import updates as updates_ui
 
     info = _update_info()
@@ -1365,6 +1366,7 @@ def test_update_download_then_restart_after_close(app, db, tmp_path, monkeypatch
     original_close = db.close
     monkeypatch.setattr(db, "close", lambda: db_closed.append(True) or original_close())
     f.Show()
+    monkeypatch.setattr(main_window, "confirm", lambda *a, **k: pytest.fail("ažuriranje ne pita ništa posle preuzimanja"))
     f.on_check_updates()
     # nova verzija se pokreće tek posle zatvaranja baze i dobija staru da je obriše
     assert calls == [([str(downloaded), "--obrisi-staru", str(old)], True)]
@@ -1506,7 +1508,7 @@ def test_update_restart_cancelled_when_close_vetoed(frame, tmp_path, monkeypatch
     calls = []
     frame.popen = lambda command, **kw: calls.append(command)
     monkeypatch.setattr(frame, "close_with_backup", lambda: False)  # korisnik odustao od zatvaranja
-    frame.offer_restart(tmp_path / "novi.exe")
+    assert not frame.restart_into(tmp_path / "novi.exe")
     assert calls == [] and frame.launch_after_close is None and frame.IsShown()
 
 
@@ -1776,7 +1778,7 @@ def test_paged_view_opens_page_of_changed_shipment_and_exports_all(frame, db, mo
     assert frame.selected_ids() == []  # oznake važe za prikazanu stranu
     frame.toggle_all_marks()  # „Sve“ označava pošiljke na strani
     assert len(frame.selected_ids()) == 10
-    assert frame.write_report("xlsx", tmp_path / "sve.xlsx")
+    assert frame.make_report("xlsx", tmp_path / "sve.xlsx")
     from openpyxl import load_workbook
 
     sheet = load_workbook(tmp_path / "sve.xlsx").active
@@ -2013,8 +2015,8 @@ def test_column_resize_with_mouse_is_saved(frame, db):
 
 
 # --- pitanje za otvaranje izveštaja ----------------------------------------------------
-def test_report_offers_to_open_file(frame, db, monkeypatch, tmp_path, opened_files):
-    from dnevnik.ui import dialogs
+def test_report_offers_to_open_file(frame, db, monkeypatch, tmp_path, opened_files, previews):
+    from dnevnik.ui import dialogs, main_window
 
     _add_company(frame, db, "Firma Iz")
     monkeypatch.setattr(wx, "MessageBox", lambda *a, **k: wx.OK)
@@ -2027,11 +2029,16 @@ def test_report_offers_to_open_file(frame, db, monkeypatch, tmp_path, opened_fil
         return answer["value"]
 
     monkeypatch.setattr(dialogs, "confirm", fake_confirm)
-    assert frame.write_report("pdf", tmp_path / "r.pdf")
+    monkeypatch.setattr(main_window.ColumnsDialog, "ShowModal", lambda self: wx.ID_OK)
+    saved = {"PDF": tmp_path / "r.pdf", "Excel": tmp_path / "r.xlsx"}
+    monkeypatch.setattr(frame, "_ask_save_path", lambda wildcard, name: saved[wildcard.split()[0]])
+    frame._export("pdf")
+    assert previews == [1] and saved["PDF"].read_bytes().startswith(b"%PDF")  # prvo pregled, pa čuvanje
     assert "Da li želite da ga otvorite?" in questions[-1] and str(tmp_path / "r.pdf") in questions[-1]
     assert opened_files == []  # „Ne“: fajl se ne otvara
     answer["value"] = True
-    assert frame.write_report("xlsx", tmp_path / "r.xlsx")
+    frame._export("xlsx")
+    assert previews == [1]  # Excel nema pregled
     assert opened_files == [str(tmp_path / "r.xlsx")]
     warnings = []
     monkeypatch.setattr(dialogs, "open_file", lambda path: False)
@@ -2287,7 +2294,7 @@ def test_excel_export_has_package_type_and_weight(frame, db, tmp_path, no_dialog
     pdf_selected, _ = frame.report_columns("pdf")
     assert not set(EXPORT_ONLY_COLUMNS) & set(pdf_selected)  # PDF: nude se, ali nisu uključene
     path = tmp_path / "izvoz.xlsx"
-    assert frame.write_report("xlsx", path, columns)
+    assert frame.make_report("xlsx", path, columns)
     ws = load_workbook(path).active
     header = [c.value for c in ws[5]]
     vals = {ws.cell(row=r, column=header.index("Primalac") + 1).value:

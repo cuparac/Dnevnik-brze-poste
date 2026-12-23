@@ -280,7 +280,8 @@
         <em>Izmeni</em> (dvoklik na pošiljku) i u Excel izvozu (kolone <em>Vrsta pošiljke</em> i
         <em>Težina (kg)</em>), a ne u tabeli.</li>
     <li><strong>Poštarinu plaća</strong> pošiljalac ili primalac. Kada plaća pošiljalac, iznos poštarine je obavezan;
-        kada plaća primalac, upisuje se samo ako je poznat.</li>
+        kada plaća primalac, upisuje se samo ako je poznat. Treći izbor, <em>Kurir (kasni ili greška)</em>, je za
+        pošiljke čiju poštarinu snosi kurir (<a href="#snosi-kurir">poglavlje 11</a>).</li>
     <li><strong>Otkup</strong> — iznos koji kurir naplaćuje od primaoca (prazno ili 0 = bez otkupa). Iznosi se
         kucaju sa zarezom za decimale (npr. <code>1.250,50</code>).</li>
     <li><strong>Broj pošiljke.</strong> Za kurire sa zadatim početkom (npr. City Express) početak se bira levo, a
@@ -453,7 +454,7 @@
         Fakturisanja „Nije ili delimično fakturisano“ prikazuje obe vrste odjednom, a „Nije fakturisano“ samo one
         koje uopšte nisu na fakturi; isto važi za „Nije ili delimično isplaćen“ kod isplate otkupa.</li>
     <li><strong>Pregled</strong> — gotovi izbori: Sve pošiljke, Čekaju preuzimanje, U transportu, Nisu isporučene,
-        Nisu fakturisane, Otkupi nisu isplaćeni, Kasne sa isporukom, Otkup kasni,
+        Nisu fakturisane, Otkupi nisu isplaćeni, Kasne sa isporukom, Isporučene sa zakašnjenjem, Otkup kasni,
         Vraćene bez troška (trošak povrata nije upisan). Kada sami promenite filtere statusa, pregled postaje
         „Prilagođen pregled“.</li>
     <li><em>Poništi filtere</em> vraća sve filtere osim izabrane firme.</li>
@@ -462,6 +463,10 @@
   <ul>
     <li><strong>Kasne sa isporukom:</strong> kurir je preuzeo pošiljku, a ona ni posle 5 dana od slanja nije isporučena
         (u transportu je ili ima problem sa isporukom). Vraćena pošiljka se ne računa.</li>
+    <li><strong>Isporučene sa zakašnjenjem:</strong> pošiljka je isporučena, ali više od 5 dana posle slanja. Dan isporuke
+        je dan kada je status „Isporučena“ upisan u program, pa status upisujte na vreme: ako ga upišete kasnije, pošiljka
+        može da se prikaže kao zakasnela iako nije. Pošiljke bez zapisanog dana isporuke (npr. uvezene iz Excel-a kao
+        isporučene) se ne prikazuju.</li>
     <li><strong>Otkup kasni:</strong> pošiljka je isporučena, a otkup ni posle 14 dana nije isplaćen u celosti. Dani se
         broje od dana kada ste upisali da je isporučena; ako taj dan nije zapisan (npr. pošiljka je uvezena iz
         Excel-a kao isporučena), od datuma slanja.</li>
@@ -527,6 +532,22 @@
         delimično fakturisano.</li>
   </ol>
   <p>Na fakturu mogu samo pošiljke kod kojih poštarinu plaća pošiljalac i koje imaju poštarinu.</p>
+  <h3 id="snosi-kurir">Kada poštarinu snosi kurir</h3>
+  <p>Ako kurir kasni sa isporukom ili pogreši, pa poštarinu ne naplaćuje, označite te pošiljke i izaberite
+     <span class="meni">Pošiljke → Poštarinu snosi kurir…</span> (ima i na desni klik). Iznos ne morate da brišete:</p>
+  <ul>
+    <li>poštarina ostaje upisana, a u koloni <em>Plaća poštarinu</em> piše „Kurir“;</li>
+    <li>pošiljka se ne nudi za fakturu, nije među nefakturisanim i ne ulazi u vašu poštarinu u zbirovima, statistici i
+        mesečnom izveštaju; u zbirnom pregledu izveštaja iznos stoji posebno, kao „Poštarina koju snosi kurir“;</li>
+    <li>sve takve pošiljke vidite filterom <em>Plaća poštarinu: Kurir</em>.</li>
+  </ul>
+  <p>Program ovo ne označava sam, ni kada pošiljka kasni: odlučujete vi. Pošiljku koja je već na fakturi prvo uklonite sa
+     fakture. Vraća se u <em>Izmeni</em>, u polju <em>Poštarinu plaća</em>.</p>
+  <p id="reklamacija"><strong>Reklamacija kuriru:</strong> filterom <em>Plaća poštarinu: Kurir</em> prikažite takve pošiljke, označite
+     ih (jedna firma i jedan kurir) i izaberite <span class="meni">Finansije → Reklamacija kuriru…</span>. Program napravi PDF
+     sa brojem pošiljke, primaocem, datumom slanja, isporukom, brojem dana i poštarinom, uz molbu da se poštarina ne
+     fakturiše ili da se odobri. Štampate ga ili ga sačuvate i sami pošaljete kuriru. Isporučene posle roka nalazite u
+     pregledu <a href="#kasni">Isporučene sa zakašnjenjem</a>.</p>
   <h3>Isplata otkupa</h3>
   <p>Isto, dugmetom <em>Isplata otkupa…</em>: upišite datum isplate i (po želji) broj izvoda ili naloga. Iznos je
      deo otkupa isplaćen tom uplatom; manji iznos znači delimična isplata. Mogu samo pošiljke sa otkupom.</p>
@@ -549,6 +570,18 @@
      isplate otkupa.</p>
   <p><strong>Klik na zbirnu vrednost</strong> ili <strong>dvoklik na red</strong> (ili <em>Prikaži pošiljke</em>)
      zatvara statistiku i prikazuje baš te pošiljke u glavnoj tabeli.</p>
+  <h3 id="grafikoni">Grafikoni</h3>
+  <figure><img src="slike/grafikoni.png" alt="Prozor Grafikoni">
+    <figcaption>Prozor „Grafikoni“.</figcaption></figure>
+  <p><em>Grafikoni…</em> prikazuje, za izabranu firmu i godinu:</p>
+  <ul>
+    <li><strong>poštarinu</strong> (koju plaća pošiljalac) i <strong>otkup po mesecima</strong>, za najviše poslednjih 12 meseci;</li>
+    <li><strong>prosečnu poštarinu po pošiljci</strong> za svakog kurira. Računaju se sve pošiljke sa upisanom poštarinom,
+        bez obzira na težinu, pa veći prosek ne znači uvek i skupljeg kurira;</li>
+    <li><strong>koliko pošiljaka kasni</strong> kod svakog kurira: isporučene posle roka i one koje još kasne, od svih za koje
+        se to zna.</li>
+  </ul>
+  <p>Tačna vrednost se vidi kada mišem pređete preko stubića. Prikazuje se do 8 kurira, onih sa najviše pošiljaka.</p>
 </section>
 
 <section id="izvestaji">
@@ -568,6 +601,11 @@
     <li><strong>Excel</strong>: širina kolona prema sadržaju; datumi, iznosi i težina su brojevi, pa se mogu
         sabirati i filtrirati u Excel-u.</li>
   </ul>
+  <p id="pregled"><strong>Pregled, štampa i čuvanje:</strong> svaki PDF (izveštaj, mesečni izveštaj, faktura, isplata otkupa, spisak
+     za kurira i reklamacija) prvo se prikaže u programu. Strane menjate dugmadima <em>← Prethodna</em> i <em>Sledeća →</em>, a veličinu
+     u polju <em>Prikaz</em>. <em>Štampaj…</em> otvara izbor štampača, strana i broja primeraka; dokument ne mora prvo da
+     se sačuva. <em>Sačuvaj PDF…</em> čuva fajl, a <em>Zatvori</em> ne čuva ništa.
+     Excel se čuva odmah, bez pregleda.</p>
   <p>Kada je izveštaj sačuvan, program pita da li
      želite da ga otvorite (<em>Da</em> ga otvara u programu za PDF, odnosno Excel-u). Isto pitanje dolazi posle
      izvoza primalaca, šablona za uvoz i PDF-a fakture.</p>
@@ -686,14 +724,14 @@
         od vaše se ne nude. Ako izaberete neku između, program će i dalje nuditi noviju.</li>
     <li><strong>Instalirana verzija</strong> (Windows):
         <em>Preuzmi i instaliraj</em> preuzima instalaciju nove verzije (sa prozorom napretka) i proverava da je fajl
-        ispravan (veličina i SHA-256 otisak); posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — a nova verzija se instalira
-        sama, bez pitanja, i pokreće. Prečice ostaju iste; preuzeta instalacija se posle briše.</li>
+        ispravan (veličina i SHA-256 otisak); zatim se program sam zatvori — uz automatsku rezervnu kopiju — a nova verzija se
+        instalira i pokrene, bez dodatnih pitanja. Prečice ostaju iste; preuzeta instalacija se posle briše.</li>
     <li><strong>Portable</strong> program (Windows): <em>Preuzmi i pokreni</em>:
       <ol>
         <li>preuzima program za vaš računar (sa prozorom napretka koji se može prekinuti) i proverava da je fajl
             ispravan (veličina i SHA-256 otisak);</li>
         <li>čuva ga pored postojećeg programa (ili u folder Preuzimanja);</li>
-        <li>posle potvrde zatvara staru verziju — uz automatsku rezervnu kopiju — i pokreće novu, a nova obriše stari
+        <li>bez dodatnog pitanja zatvara staru verziju — uz automatsku rezervnu kopiju — i pokreće novu, a nova obriše stari
             fajl programa čim se stara verzija zatvori.</li>
       </ol>
     </li>

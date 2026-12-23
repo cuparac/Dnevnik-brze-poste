@@ -236,6 +236,7 @@ def run_diagnostics(folder: Path, n_shipments: int = N_SHIPMENTS) -> int:
     from dnevnik.services.companies import CompanyInput, create_company
     from dnevnik.services.couriers import list_couriers
     from dnevnik.services.exports import ReportInfo, export_pdf, export_xlsx
+    from dnevnik.services.pdf_preview import render
     from dnevnik.services.shipments import ShipmentFilter, list_rows, totals
 
     db_path = folder / "dijagnostika.sqlite3"
@@ -285,7 +286,11 @@ def run_diagnostics(folder: Path, n_shipments: int = N_SHIPMENTS) -> int:
     info = ReportInfo(title="Pregled pošiljaka — dijagnostika", company_label="Sve firme", period_label="Sve godine")
 
     def pdf():
-        path = export_pdf(state["rows"][:PDF_ROWS], state["totals"], info, folder / "dijagnostika.pdf")
+        pages: list = []
+        path = export_pdf(state["rows"][:PDF_ROWS], state["totals"], info, folder / "dijagnostika.pdf", pages=pages)
+        image = render(pages[0], 1.5)  # pregled pre čuvanja (1.2.9): crtanje strane u zapakovanom programu
+        if len(image.getcolors(image.width * image.height)) < 10:
+            raise RuntimeError("Pregled PDF-a je prazan.")
         return f"{PDF_ROWS} redova, {path.stat().st_size // 1024} KB -> {path.name}"
 
     def xlsx():

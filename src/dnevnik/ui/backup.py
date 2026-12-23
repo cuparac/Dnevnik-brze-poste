@@ -22,7 +22,7 @@ from dnevnik.services.backup import (
     save_auto_settings,
 )
 from dnevnik.ui import dialogs
-from dnevnik.ui.widgets import fit_to_screen
+from dnevnik.ui.widgets import fit_to_screen, small_screen
 
 
 def _size(n: int | None) -> str:
@@ -97,12 +97,16 @@ class BackupDialog(wx.Dialog):
         krow = wx.BoxSizer(wx.HORIZONTAL)
         krow.Add(self.keep, 0, wx.RIGHT, 6)
         krow.Add(wx.StaticText(sb, label=tr("automatskih kopija, i po jednu za 7 dana i 4 nedelje")), 0, wx.ALIGN_CENTER_VERTICAL)
+        krow.Add(save, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, 16)
         grid.Add(krow)
         box.Add(grid, 0, wx.EXPAND | wx.ALL, 8)
-        box.Add(wx.StaticText(sb, label=tr("Savet: izaberite folder na drugom disku ili USB-u — kopija na istom disku "
+        advice = (tr("Savet: izaberite folder na drugom disku ili USB-u — kopija na istom disku "
                                         "ne štiti od kvara diska.\nDruga kopija na još jednom mestu uključuje se u Datoteka → "
-                                        "Podešavanja…")), 0, wx.LEFT | wx.RIGHT, 8)
-        box.Add(save, 0, wx.ALL, 8)
+                                        "Podešavanja…"))
+        if small_screen(self):  # na niskom ekranu savet je u oblačiću, da za evidenciju ostane mesta
+            self.folder.text.SetToolTip(advice)
+        else:
+            box.Add(wx.StaticText(sb, label=advice), 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
 
         self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
         for i, (label, width) in enumerate([(tr("Datum i vreme"), 140), (tr("Vrsta"), 130), (tr("Rezultat"), 80),

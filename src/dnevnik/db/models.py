@@ -20,10 +20,11 @@ class Base(DeclarativeBase):
 class PostagePayer(str, enum.Enum):
     SENDER = "posiljalac"
     RECIPIENT = "primalac"
+    COURIER = "kurir"  # kurir kasni ili je pogrešio: poštarina se ne fakturiše (1.2.9, zahtev vlasnika)
 
     @property
     def label(self) -> str:
-        return {"posiljalac": tr("Pošiljalac"), "primalac": tr("Primalac")}[self.value]
+        return {"posiljalac": tr("Pošiljalac"), "primalac": tr("Primalac"), "kurir": tr("Kurir")}[self.value]
 
 
 class DeliveryStatus(str, enum.Enum):

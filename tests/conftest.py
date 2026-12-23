@@ -63,3 +63,13 @@ def opened_files(monkeypatch):
     opened = []
     monkeypatch.setattr(dialogs, "open_file", lambda path: opened.append(path) or True)
     return opened
+
+
+@pytest.fixture(autouse=True)
+def previews(monkeypatch):
+    """Pregled PDF-a (modalan prozor) u testovima: pamti se, a „korisnik“ odmah klikne „Sačuvaj PDF…“."""
+    from dnevnik.ui import preview
+
+    shown = []
+    monkeypatch.setattr(preview, "show_modal", lambda dlg: shown.append(len(dlg.pages)) or dlg.save(dlg))
+    return shown

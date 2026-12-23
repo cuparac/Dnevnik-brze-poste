@@ -61,7 +61,7 @@ def paid_amount(session: Session, shipment_id: int) -> Decimal:
 
 
 def invoice_status_for(payer: str, postage: Decimal | None, invoiced: Decimal) -> str | None:
-    """None = ne odnosi se (poštarinu plaća primalac ili nema iznosa)."""
+    """None = ne odnosi se (poštarinu plaća primalac ili je snosi kurir, ili nema iznosa)."""
     if payer != PostagePayer.SENDER.value or not postage or postage <= ZERO:
         return None
     if invoiced <= ZERO:
@@ -211,7 +211,8 @@ class _Kind:
         if s.is_deleted:
             return tr("obrisana je")
         if self.invoice and s.postage_payer != PostagePayer.SENDER.value:
-            return tr("poštarinu plaća primalac")
+            return (tr("poštarinu snosi kurir") if s.postage_payer == PostagePayer.COURIER.value
+                    else tr("poštarinu plaća primalac"))
         if self.total(s) <= ZERO:
             return tr("nema poštarine") if self.invoice else tr("nema otkupa")
         return None

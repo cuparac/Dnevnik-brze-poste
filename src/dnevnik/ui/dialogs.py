@@ -347,7 +347,8 @@ class ShipmentDialog(_FormDialog):
         self.add_field(tr("Paketi (težina)"), box)
         self.packages_g: list[int] = []
         self.payer = self.add_field(
-            tr("Poštarinu plaća"), wx.RadioBox(p, choices=[PostagePayer.SENDER.label, PostagePayer.RECIPIENT.label])
+            tr("Poštarinu plaća"), wx.RadioBox(p, choices=[
+                PostagePayer.SENDER.label, PostagePayer.RECIPIENT.label, tr("Kurir (kasni ili greška)")])
         )
         self.postage = wx.TextCtrl(p)
         self.restore_price_btn = wx.Button(p, label=tr("Vrati"), style=wx.BU_EXACTFIT)
@@ -663,7 +664,7 @@ class ShipmentDialog(_FormDialog):
         self.phone.SetValue(d.recipient_phone)
         self.city.SetValue(d.city)
         self.article.SetValue(d.article)
-        self.payer.SetSelection(0 if d.postage_payer == PostagePayer.SENDER else 1)
+        self.payer.SetSelection(list(PostagePayer).index(d.postage_payer))
         self.postage.SetValue(d.postage)
         if d.package_type == pricing.PACKAGE:
             try:
@@ -686,11 +687,12 @@ class ShipmentDialog(_FormDialog):
         self.address.SetValue(d.address)
 
     def _payer(self) -> PostagePayer:
-        return PostagePayer.SENDER if self.payer.GetSelection() == 0 else PostagePayer.RECIPIENT
+        return list(PostagePayer)[self.payer.GetSelection()]
 
     def _on_payer(self, _event) -> None:
-        label = tr("Poštarina (RSD) *") if self._payer() == PostagePayer.SENDER else tr("Poštarina (ako je poznata)")
-        self.postage.label_ctrl.SetLabel(label)
+        self.postage.label_ctrl.SetLabel({
+            PostagePayer.SENDER: tr("Poštarina (RSD) *"), PostagePayer.RECIPIENT: tr("Poštarina (ako je poznata)"),
+            PostagePayer.COURIER: tr("Poštarina (ne fakturiše se)")}[self._payer()])
         self.panel.Layout()
 
     # --- broj pošiljke ---------------------------------------------------------

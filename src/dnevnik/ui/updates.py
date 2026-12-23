@@ -14,6 +14,7 @@ from dnevnik.i18n import ENGLISH, language, tr
 from dnevnik.services import updates
 from dnevnik.services.changes import whats_new
 from dnevnik.services.updates import Asset, UpdateError, UpdateInfo
+from dnevnik.ui.widgets import screen_area, shrink_to_screen
 
 # Zamenjivo u testovima (bez mreže i bez otvaranja pregledača).
 check_for_update = updates.check_for_update
@@ -118,6 +119,7 @@ class UpdateDialog(wx.Dialog):
             sizer.Add(self.auto_check, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
         self._show_version()
         self.SetSizerAndFit(sizer)
+        shrink_to_screen(self, self.notes)
         self.CentreOnParent()
 
     def chosen_info(self) -> UpdateInfo:
@@ -130,6 +132,7 @@ class UpdateDialog(wx.Dialog):
         self.changes_text = whats_new(info.latest.notes, info.current) or tr("(bez opisa izmena)")
         self.notes.SetValue(self.changes_text)
         self.hint.SetLabel(self._hint_text(info))
+        self.hint.Wrap(screen_area(self.GetParent() or self).width - self.FromDIP(80))  # na malom ekranu u više redova
         if self.older_note:
             newest = info.latest is self.choices[0]
             self.older_note.SetLabel("" if newest else tr("Nema ispravke iz kasnijih verzija."))

@@ -19,6 +19,7 @@ from dnevnik.services.exports import FontNotFoundError, export_handover_pdf
 from dnevnik.services.handover import HandoverLine, hand_over, handover_detail, waiting_counts, waiting_lines
 from dnevnik.services.pricing import format_weight
 from dnevnik.ui import dialogs
+from dnevnik.ui.preview import preview_and_save
 from dnevnik.ui.widgets import fit_to_screen
 
 COLUMNS = [(tr("Primalac"), 210), (tr("Mesto"), 150), (tr("Broj pošiljke"), 160), (tr("Težina (kg)"), 90),
@@ -179,17 +180,16 @@ class HandoverDialog(wx.Dialog):
             courier = handover_detail(s, ids).courier_name
         return re.sub(r"[^\w\-]+", "_", f"predaja_{date.today():%Y%m%d}_{courier}").strip("_") + ".pdf"
 
-    def write_pdf(self, ids: list[int], path: Path) -> bool:
+    def write_pdf(self, ids: list[int], path: Path, pages: list | None = None) -> bool:
         try:
             with wx.BusyCursor(), self.db.session() as s:
-                export_handover_pdf(handover_detail(s, ids), path)
+                export_handover_pdf(handover_detail(s, ids), path, pages)
         except ValidationError as err:
             dialogs.show_errors(self, err.errors)
             return False
         except (OSError, FontNotFoundError) as err:
             wx.MessageBox(tr("PDF nije napravljen:\n{0}", err), self.GetTitle(), wx.OK | wx.ICON_ERROR, self)
             return False
-        self._pdf_for = ids
         return True
 
     def ask_path(self, name: str) -> Path | None:
@@ -198,8 +198,12 @@ class HandoverDialog(wx.Dialog):
             return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
 
     def on_pdf(self, ids: list[int]) -> bool:
-        path = self.ask_path(self.default_pdf_name(ids)) if ids else None
-        if path is None or not self.write_pdf(ids, path):
+        if not ids:
             return False
+        path = preview_and_save(self, self.GetTitle(), lambda draft, pages: self.write_pdf(ids, draft, pages),
+                                self.default_pdf_name(ids), self.ask_path, on_print=lambda: setattr(self, "_pdf_for", ids))
+        if path is None:
+            return False
+        self._pdf_for = ids
         dialogs.offer_open(self, path, tr("PDF je sačuvan:"), self.GetTitle())
         return True

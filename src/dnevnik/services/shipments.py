@@ -70,6 +70,7 @@ NOT_DELIVERED = "neisporucene"
 NOT_INVOICED_ANY = "nefakturisane"  # nije fakturisano ili delimično
 NOT_PAID_ANY = "neisplaceni"  # otkup nije isplaćen ili je delimično
 LATE = "kasne"  # kurir je preuzeo, a nije isporučeno više od `late_days` dana
+DELIVERED_LATE = "isporucene_kasno"  # isporučeno više od `late_days` dana posle slanja
 RETURNED_NO_COST = "vracene_bez_troska"  # vraćena, a trošak povrata nije upisan
 COD_LATE = "otkup_kasni"  # isporučeno pre više od `cod_late_days` dana, a otkup nije (ceo) isplaćen
 
@@ -91,7 +92,7 @@ class ShipmentFilter:
     date_to: date | None = None
     courier_id: int | None = None
     picked_up: bool | None = None
-    delivery: str | None = None  # vrednost DeliveryStatus, NOT_DELIVERED, LATE ili RETURNED_NO_COST
+    delivery: str | None = None  # vrednost DeliveryStatus, NOT_DELIVERED, LATE, DELIVERED_LATE ili RETURNED_NO_COST
     postage_payer: str | None = None
     with_cod: bool | None = None
     recipient_id: int | None = None
@@ -110,6 +111,7 @@ PRESET_VIEWS: list[tuple[str, dict]] = [
     (tr("Nisu fakturisane"), {"invoice": NOT_INVOICED_ANY}),
     (tr("Otkupi nisu isplaćeni"), {"cod_paid": NOT_PAID_ANY}),
     (tr("Kasne sa isporukom"), {"delivery": LATE}),
+    (tr("Isporučene sa zakašnjenjem"), {"delivery": DELIVERED_LATE}),
     (tr("Otkup kasni"), {"cod_paid": COD_LATE}),
     (tr("Vraćene bez troška"), {"delivery": RETURNED_NO_COST}),
 ]
@@ -152,6 +154,7 @@ class Totals:
     postage_invoiced: Decimal = field(default_factory=lambda: ZERO)
     cod_paid: Decimal = field(default_factory=lambda: ZERO)
     postage_recipient: Decimal = field(default_factory=lambda: ZERO)  # kada je iznos poznat
+    postage_courier: Decimal = field(default_factory=lambda: ZERO)  # snosi kurir: ne fakturiše se
     weight_g: int = 0  # ukupna težina pošiljaka sa upisanom težinom (grami)
     weight_count: int = 0  # koliko pošiljaka ima upisanu težinu
     returned: int = 0
@@ -378,6 +381,8 @@ def copy_input(session: Session, shipment_id: int) -> ShipmentInput:
     data.picked_up = False
     data.delivery_status = DeliveryStatus.IN_TRANSIT
     data.return_cost = ""
+    if data.postage_payer == PostagePayer.COURIER:  # važilo je samo za tu pošiljku
+        data.postage_payer = PostagePayer.SENDER
     return data
 
 
@@ -518,6 +523,29 @@ def set_return_cost(session: Session, shipment_ids: list[int], amount_text: str)
     return changed
 
 
+def set_courier_pays(session: Session, shipment_ids: list[int]) -> int:
+    """Poštarinu snosi kurir (kasni ili je pogrešio): iznos ostaje upisan, ali se ne fakturiše i ne ulazi u trošak.
+
+    Ako je neka od pošiljaka već na fakturi, ne menja se nijedna. Vraća broj promenjenih.
+    """
+    chosen = [s for s in (_get_active(session, sid) for sid in shipment_ids)
+              if s.postage_payer != PostagePayer.COURIER.value]
+    invoiced = [f"{s.recipient_name} ({format_date(s.sent_date or s.created_at.date())})" for s in chosen
+                if finance.invoiced_amount(session, s.id) > ZERO]
+    if invoiced:
+        raise ValidationError([
+            tr("Poštarina ovih pošiljaka je već na fakturi: ") + ", ".join(invoiced) + ".",
+            tr("Prvo ih uklonite sa fakture (Finansije). Nijedna pošiljka nije promenjena.")])
+    for s in chosen:
+        finance.log_change(session, s.id, "postage_payer", finance.payer_text(s.postage_payer),
+                           PostagePayer.COURIER.label)
+        s.postage_payer = PostagePayer.COURIER.value
+        s.updated_at = datetime.now()
+        finance.recompute_statuses(session, s, finance.SOURCE_SHIPMENT)
+    session.commit()
+    return len(chosen)
+
+
 SOURCE_LABELS = {
     "rucno": tr("Ručno"),
     "uvoz": tr("Uvoz iz Excel-a"),
@@ -579,16 +607,25 @@ def _late(days: int):
                 Shipment.delivery_status.in_([DeliveryStatus.IN_TRANSIT.value, DeliveryStatus.PROBLEM.value]))
 
 
-def _cod_late(days: int):
-    """Isporučeno pre više od `days` dana, a otkup nije isplaćen u celosti. Dan isporuke je dan kada je status
-    „Isporučena“ upisan (istorija); ako ga nema (npr. uvoz iz Excel-a) — datum slanja, odnosno unosa."""
-    delivered = (
+def delivered_day():
+    """Dan kada je status „Isporučena“ upisan (istorija); NULL ako nije zapisan (npr. uvoz iz Excel-a)."""
+    return type_coerce(
         select(func.date(func.max(StatusChange.changed_at)))
         .where(StatusChange.shipment_id == Shipment.id, StatusChange.kind == StatusKind.DELIVERY.value,
                StatusChange.new_value == DeliveryStatus.DELIVERED.value)
-        .correlate(Shipment).scalar_subquery()
-    )
-    day = type_coerce(func.coalesce(delivered, SENT_OR_CREATED), Date)
+        .correlate(Shipment).scalar_subquery(), Date)
+
+
+def _delivered_late(days: int):
+    """Isporučeno više od `days` dana posle slanja; bez zapisanog dana isporuke se ne zna, pa se ne prikazuje."""
+    return and_(Shipment.picked_up.is_(True), Shipment.delivery_status == DeliveryStatus.DELIVERED.value,
+                func.julianday(delivered_day()) - func.julianday(Shipment.sent_date) > days)
+
+
+def _cod_late(days: int):
+    """Isporučeno pre više od `days` dana, a otkup nije isplaćen u celosti. Dan isporuke je dan kada je status
+    „Isporučena“ upisan (istorija); ako ga nema (npr. uvoz iz Excel-a) — datum slanja, odnosno unosa."""
+    day = type_coerce(func.coalesce(delivered_day(), SENT_OR_CREATED), Date)
     return and_(Shipment.delivery_status == DeliveryStatus.DELIVERED.value,
                 Shipment.cod_status.in_([CodStatus.NOT_PAID.value, CodStatus.PARTIAL.value]),
                 day < date.today() - timedelta(days=days))
@@ -624,6 +661,8 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
         stmt = stmt.where(Shipment.delivery_status != DeliveryStatus.DELIVERED.value)
     elif flt.delivery == LATE:
         stmt = stmt.where(_late(flt.late_days))
+    elif flt.delivery == DELIVERED_LATE:
+        stmt = stmt.where(_delivered_late(flt.late_days))
     elif flt.delivery == RETURNED_NO_COST:
         stmt = stmt.where(Shipment.delivery_status == DeliveryStatus.RETURNED.value, Shipment.return_cost.is_(None))
     elif flt.delivery is not None:
@@ -719,6 +758,9 @@ def totals(session: Session, flt: ShipmentFilter) -> Totals:
     recipient_stmt = _apply_filter(
         select(_sum_para(Shipment.postage)), flt
     ).where(Shipment.postage_payer == PostagePayer.RECIPIENT.value)
+    courier_stmt = _apply_filter(
+        select(_sum_para(Shipment.postage)), flt
+    ).where(Shipment.postage_payer == PostagePayer.COURIER.value)
     invoiced_stmt = _apply_filter(
         select(_sum_para(InvoiceItem.amount)).join(Shipment, InvoiceItem.shipment_id == Shipment.id), flt)
     paid_stmt = _apply_filter(
@@ -736,6 +778,7 @@ def totals(session: Session, flt: ShipmentFilter) -> Totals:
         postage_invoiced=from_para(session.scalar(invoiced_stmt) or 0),
         cod_paid=from_para(session.scalar(paid_stmt) or 0),
         postage_recipient=from_para(session.scalar(recipient_stmt) or 0),
+        postage_courier=from_para(session.scalar(courier_stmt) or 0),
         weight_g=int(weight_g or 0),
         weight_count=int(weight_count or 0),
         returned=returned_count,

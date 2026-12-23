@@ -11,7 +11,7 @@ from dnevnik.money import format_amount
 from dnevnik.services.companies import list_companies
 from dnevnik.services.shipments import ShipmentFilter, years_with_data
 from dnevnik.services.stats import GROUPINGS, Figures, apply, breakdown, summary, tiles
-from dnevnik.ui.widgets import fit_to_screen
+from dnevnik.ui.widgets import fit_to_screen, small_screen
 
 COLUMNS = [("", 190), (tr("Pošiljaka"), 75), (tr("Isporučeno"), 80), (tr("Neisporučeno"), 90), (tr("Vraćeno"), 70), (tr("Čeka preuzimanje"), 110),
            (tr("Poštarina"), 105), (tr("Nefakturisano"), 105), (tr("Otkup"), 110), (tr("Neisplaćeno"), 110),
@@ -52,7 +52,9 @@ class StatisticsDialog(wx.Dialog):
             top.Add(ctrl, 0, wx.RIGHT, 16)
 
         # Zbirne vrednosti (klik otvara listu pošiljaka).
-        self.tile_grid = wx.GridSizer(cols=4, vgap=8, hgap=8)
+        compact = small_screen(self)  # niže kućice, da i za tabelu ostane mesta
+        gap, pad = (4, 3) if compact else (8, 8)
+        self.tile_grid = wx.GridSizer(cols=4, vgap=gap, hgap=8)
         self.tile_values: dict[str, wx.StaticText] = {}
         self.tile_filters: dict[str, dict] = {}
         for t in tiles(Figures()):
@@ -63,10 +65,10 @@ class StatisticsDialog(wx.Dialog):
             name.SetForegroundColour(tile_fg)
             value = wx.StaticText(panel, label="")
             value.SetForegroundColour(tile_fg)
-            value.SetFont(value.GetFont().Scaled(1.35).Bold())
+            value.SetFont(value.GetFont().Scaled(1.0 if compact else 1.35).Bold())
             ps = wx.BoxSizer(wx.VERTICAL)
-            ps.Add(name, 0, wx.LEFT | wx.TOP | wx.RIGHT, 8)
-            ps.Add(value, 0, wx.ALL, 8)
+            ps.Add(name, 0, wx.LEFT | wx.TOP | wx.RIGHT, pad)
+            ps.Add(value, 0, wx.ALL, pad)
             panel.SetSizer(ps)
             panel.SetToolTip(tr("Klik: prikaži ove pošiljke"))
             for w in (panel, name, value):
@@ -83,6 +85,10 @@ class StatisticsDialog(wx.Dialog):
             self.list.InsertColumn(i, label, width=self.FromDIP(width),
                                    format=wx.LIST_FORMAT_RIGHT if i else wx.LIST_FORMAT_LEFT)
         self.row_filters: list[dict | None] = []
+        charts = wx.Button(self, label=tr("Grafikoni…"))
+        charts.Bind(wx.EVT_BUTTON, lambda e: self.on_charts())
+        by.AddStretchSpacer()
+        by.Add(charts, 0, wx.ALIGN_CENTER_VERTICAL)
 
         hint = wx.StaticText(self, label=tr("Dvoklik na red ili klik na zbirnu vrednost prikazuje te pošiljke u glavnoj "
                                          "tabeli. Poštarina i otkup se vode odvojeno."))
@@ -99,7 +105,7 @@ class StatisticsDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(top, 0, wx.ALL, 12)
         sizer.Add(self.tile_grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
-        sizer.Add(by, 0, wx.ALL, 12)
+        sizer.Add(by, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP | wx.BOTTOM, pad + 4)
         sizer.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
         sizer.Add(bottom, 0, wx.EXPAND | wx.ALL, 12)
         self.SetSizer(sizer)
@@ -115,6 +121,13 @@ class StatisticsDialog(wx.Dialog):
     def scope(self) -> ShipmentFilter:
         return ShipmentFilter(company_id=self.company_ids[self.company.GetSelection()],
                               year=self.years[self.year.GetSelection()])
+
+    def on_charts(self) -> None:
+        from dnevnik.ui.charts import ChartsDialog
+
+        scope = f"{self.company.GetStringSelection()}, {self.year.GetStringSelection()}"
+        with ChartsDialog(self, self.db, self.scope(), scope) as dlg:
+            dlg.ShowModal()
 
     def reload(self) -> None:
         flt = self.scope()

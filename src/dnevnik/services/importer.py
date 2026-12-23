@@ -62,7 +62,7 @@ IMPORT_COLUMNS: list[ImportColumn] = [
     ImportColumn("city", tr("Mesto"), ("mesto", "grad"), False),
     ImportColumn("article", tr("Artikal"), ("artikal",), False),
     ImportColumn("postage_payer", tr("Plaća poštarinu"), ("placa postarinu", "placa", "nacin placanja postarine"), False,
-                 tr("Pošiljalac ili Primalac (prazno = pošiljalac)")),
+                 tr("Pošiljalac, Primalac ili Kurir (prazno = pošiljalac; Kurir = kasni ili greška, ne fakturiše se)")),
     ImportColumn("postage", tr("Poštarina"), ("postarina", "iznos postarine"), False,
                  tr("obavezna kada plaća pošiljalac; npr. 350,00")),
     ImportColumn("cod_amount", tr("Otkup"), ("otkup", "iznos otkupa"), False, tr("prazno ili 0 = bez otkupa")),
@@ -190,7 +190,9 @@ def _payer(value, errors: list[str]) -> PostagePayer:
         return PostagePayer.SENDER
     if v.startswith("primalac") or _is(value, "Primalac"):
         return PostagePayer.RECIPIENT
-    errors.append(tr("Plaća poštarinu: nepoznata vrednost „{0}“ (Pošiljalac ili Primalac).", value))
+    if v.startswith("kurir") or _is(value, "Kurir"):
+        return PostagePayer.COURIER
+    errors.append(tr("Plaća poštarinu: nepoznata vrednost „{0}“ (Pošiljalac, Primalac ili Kurir).", value))
     return PostagePayer.SENDER
 
 

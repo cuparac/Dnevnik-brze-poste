@@ -287,6 +287,23 @@ def fit_to_screen(win: wx.Window, width: int, height: int, margin: int = 40) -> 
     return wanted.width > area.width - margin or wanted.height > area.height - margin
 
 
+def small_screen(win: wx.Window) -> bool:
+    """Nizak ekran (npr. laptop 1366x768 sa uvećanjem 125% i više): prozori sa mnogo sadržaja idu u zbijen raspored."""
+    return screen_area(win).height < win.FromDIP(640)
+
+
+def shrink_to_screen(win: wx.TopLevelWindow, ctrl: wx.Window, margin: int = 40) -> None:
+    """Posle `SetSizerAndFit`: ako je prozor veći od ekrana, smanjuje `ctrl` (polje sa klizačem) da sve ostalo stane."""
+    area, size = screen_area(win.GetParent() or win), win.GetSize()
+    over_w, over_h = size.width - (area.width - margin), size.height - (area.height - margin)
+    if over_w <= 0 and over_h <= 0:
+        return
+    now = ctrl.GetSize()
+    ctrl.SetMinSize((max(now.width - max(over_w, 0), 100), max(now.height - max(over_h, 0), 60)))
+    win.GetSizer().SetSizeHints(win)
+    win.SetSize(win.GetBestSize())
+
+
 def set_app_icon(frame: wx.TopLevelWindow) -> bool:
     """Ikona u naslovnoj traci i traci zadataka (Windows); na macOS-u ikonu daje .app paket."""
     from dnevnik.paths import icon_path
