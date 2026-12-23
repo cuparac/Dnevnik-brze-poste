@@ -28,12 +28,9 @@ def _add(session, company, name="Primalac", sent=10, courier="City Express", **e
 
 
 @pytest.fixture
-def frame(db, session, two_companies):
-    import wx
-
+def frame(wx_app, db, session, two_companies):
     from dnevnik.ui.main_window import MainFrame
 
-    app = wx.App(False)  # noqa: F841 - mora da postoji dok test traje
     window = MainFrame(db)
     window.Show()
     yield window

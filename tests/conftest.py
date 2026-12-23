@@ -25,6 +25,28 @@ def no_unexpected_message_box(monkeypatch):
     monkeypatch.setattr(wx, "MessageBox", fail)
 
 
+@pytest.fixture(autouse=True)
+def release_closed_windows():
+    """Destroy() prozor oslobađa tek u petlji programa, koje u testovima nema. Bez ovoga se zatvoreni prozori
+    gomilaju u istom procesu, dok Windows ne ostane bez resursa („invalid icon“, build 1.2.10)."""
+    yield
+    import sys
+
+    wx = sys.modules.get("wx")
+    if wx and wx.GetApp():
+        loop = wx.GUIEventLoop()
+        with wx.EventLoopActivator(loop):
+            loop.ProcessIdle()
+
+
+@pytest.fixture(scope="module")
+def wx_app():
+    """wx.App živi duže od pojedinačnog testa, da bi zatvoreni prozori mogli da se oslobode."""
+    import wx
+
+    yield wx.App.Get() or wx.App(False)
+
+
 @pytest.fixture
 def db(tmp_path):
     database = open_database(tmp_path / "data" / "dnevnik.sqlite3")
