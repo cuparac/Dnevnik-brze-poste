@@ -99,6 +99,18 @@ class CodStatus(str, enum.Enum):
         }[self.value]
 
 
+class ClaimStatus(str, enum.Enum):
+    """Odgovor kurira na reklamaciju poštarine, za svaku pošiljku posebno (1.2.11)."""
+
+    WAITING = "ceka"
+    APPROVED = "priznata"
+    REJECTED = "odbijena"
+
+    @property
+    def label(self) -> str:
+        return {"ceka": tr("Čeka odgovor"), "priznata": tr("Priznata"), "odbijena": tr("Odbijena")}[self.value]
+
+
 class StatusKind(str, enum.Enum):
     PICKUP = "preuzimanje"
     DELIVERY = "isporuka"
@@ -295,6 +307,39 @@ class CodPayoutItem(Base):
     amount: Mapped[Decimal] = mapped_column(Money)
 
     payout: Mapped[CodPayout] = relationship(back_populates="items")
+    shipment: Mapped[Shipment] = relationship()
+
+
+class Claim(Base):
+    """Reklamacija poštarine: spisak pošiljaka jedne firme poslat jednom kuriru (od migracije 0014)."""
+
+    __tablename__ = "claim"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("company.id"))
+    courier_id: Mapped[int] = mapped_column(ForeignKey("courier.id"))
+    number: Mapped[str] = mapped_column(String(50))
+    claim_date: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    company: Mapped[Company] = relationship()
+    courier: Mapped[Courier] = relationship()
+    items: Mapped[list["ClaimItem"]] = relationship(back_populates="claim", cascade="all, delete-orphan")
+
+
+class ClaimItem(Base):
+    __tablename__ = "claim_item"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claim.id"), index=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipment.id"), index=True)
+    amount: Mapped[Decimal] = mapped_column(Money)  # tražena poštarina; 0 = iznos nije bio upisan
+    status: Mapped[str] = mapped_column(String(20), default=ClaimStatus.WAITING.value)
+    approved: Mapped[Decimal | None] = mapped_column(Money)  # samo za „Priznata“
+    answer_date: Mapped[date | None] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(Text)
+
+    claim: Mapped[Claim] = relationship(back_populates="items")
     shipment: Mapped[Shipment] = relationship()
 
 

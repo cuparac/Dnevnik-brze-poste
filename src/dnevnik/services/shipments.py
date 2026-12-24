@@ -10,12 +10,16 @@ from sqlalchemy import Date, Integer, Select, and_, case, extract, func, or_, se
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import (
+    Claim,
+    ClaimItem,
+    ClaimStatus,
     CodPayoutItem,
     DELETION_LABELS,
     CodStatus,
     Company,
     Courier,
     DeliveryStatus,
+    FinanceChange,
     InvoiceItem,
     InvoiceStatus,
     PickupStatus,
@@ -65,6 +69,9 @@ class ShipmentInput:
 # Datum slanja je datum kada je kurir preuzeo pošiljku (prazan dok ne preuzme). Filteri po datumu i godini,
 # statistika i redosled koriste datum slanja, a dok ga nema — datum unosa (odluka vlasnika 2026-12-07).
 SENT_OR_CREATED = type_coerce(func.coalesce(Shipment.sent_date, func.date(Shipment.created_at)), Date)
+# Odgovor kurira iz poslednje reklamacije u kojoj je pošiljka; NULL = nije reklamirana.
+CLAIM_STATUS = (select(ClaimItem.status).where(ClaimItem.shipment_id == Shipment.id).order_by(ClaimItem.id.desc())
+                .limit(1).correlate(Shipment).scalar_subquery())
 
 # Posebne vrednosti filtera (pored pojedinačnih statusa).
 NOT_DELIVERED = "neisporucene"
@@ -79,6 +86,10 @@ COD_LATE = "otkup_kasni"  # isporučeno pre više od `cod_late_days` dana, a otk
 LATE_DAYS_SETTING, COD_LATE_DAYS_SETTING = "rok.isporuka_dana", "rok.otkup_dana"
 DEFAULT_LATE_DAYS, DEFAULT_COD_LATE_DAYS = 5, 14
 MAX_LATE_DAYS = 365
+# Reklamacije (1.2.11): posebne vrednosti filtera i rok za odgovor kurira.
+NOT_CLAIMED = "nereklamirane"  # poštarinu snosi kurir, a pošiljka nije ni u jednoj reklamaciji
+CLAIM_LATE = "bez_odgovora"  # reklamacija čeka odgovor duže od `claim_days` dana
+CLAIM_DAYS_SETTING, DEFAULT_CLAIM_DAYS = "rok.reklamacija_dana", 15
 SOURCE_IMPORT = "uvoz"  # izvor u istoriji: uvoz iz Excel-a
 SOURCE_HANDOVER = "predaja"  # izvor u istoriji: prozor „Predaja kuriru“
 
@@ -102,6 +113,8 @@ class ShipmentFilter:
     cod_paid: str | None = None  # vrednost CodStatus, NOT_PAID_ANY ili COD_LATE
     late_days: int = DEFAULT_LATE_DAYS
     cod_late_days: int = DEFAULT_COD_LATE_DAYS
+    claim: str | None = None  # vrednost ClaimStatus, NOT_CLAIMED ili CLAIM_LATE
+    claim_days: int = DEFAULT_CLAIM_DAYS
 
 
 # Unapred definisani pregledi.
@@ -116,6 +129,8 @@ PRESET_VIEWS: list[tuple[str, dict]] = [
     (tr("Isporučene sa zakašnjenjem"), {"delivery": DELIVERED_LATE}),
     (tr("Otkup kasni"), {"cod_paid": COD_LATE}),
     (tr("Vraćene bez troška"), {"delivery": RETURNED_NO_COST}),
+    (tr("Za reklamaciju"), {"claim": NOT_CLAIMED}),
+    (tr("Reklamacije bez odgovora"), {"claim": CLAIM_LATE}),
 ]
 
 
@@ -145,6 +160,7 @@ class ShipmentRow:
     weight_g: int | None = None
     return_cost: Decimal | None = None  # samo dok je status „Vraćena“
     delivered_date: date | None = None
+    claim_status: str | None = None
 
 
 @dataclass
@@ -204,6 +220,7 @@ SORT_COLUMNS = {
     "note": Shipment.note,
     "invoice_status": Shipment.invoice_status,
     "cod_status": Shipment.cod_status,
+    "claim_status": CLAIM_STATUS,
 }
 
 
@@ -426,6 +443,11 @@ def delete_shipments(session: Session, shipment_ids: list[int]) -> int:
         raise ValidationError(
             [tr("Ove pošiljke su na fakturi ili isplati otkupa i ne mogu se obrisati: ") + ", ".join(blocked) + ".",
              tr("Prvo ih uklonite sa fakture / isplate (Finansije).")])
+    claimed = [s.recipient_name for s in session.scalars(select(Shipment).where(
+        Shipment.id.in_(shipment_ids), Shipment.is_deleted.is_(False), CLAIM_STATUS.is_not(None)))]
+    if claimed:
+        raise ValidationError([tr("Ove pošiljke su u reklamaciji i ne mogu se obrisati: ") + ", ".join(claimed) + ".",
+                               tr("Prvo obrišite reklamaciju (Finansije → Reklamacije…).")])
     count = 0
     for sid in shipment_ids:
         shipment = session.get(Shipment, sid)
@@ -608,6 +630,37 @@ def set_courier_pays(session: Session, shipment_ids: list[int]) -> int:
     return len(chosen)
 
 
+def previous_payer(session: Session, shipment_id: int) -> PostagePayer:
+    """Ko je plaćao poštarinu pre nego što je prebačena na kurira (istorija); ako se ne zna — pošiljalac."""
+    from dnevnik.lang_en import EN
+
+    old = session.scalar(select(FinanceChange.old_value).where(
+        FinanceChange.shipment_id == shipment_id, FinanceChange.field == "postage_payer")
+        .order_by(FinanceChange.id.desc()).limit(1))
+    # Istorija čuva naziv na jeziku na kom je program tada radio.
+    return PostagePayer.RECIPIENT if old in ("Primalac", EN["Primalac"]) else PostagePayer.SENDER
+
+
+def return_postage(session: Session, shipment_ids: list[int]) -> tuple[int, list[str]]:
+    """Kurir je odbio reklamaciju: poštarinu ponovo plaća onaj ko ju je plaćao pre. Vraća broj promenjenih i primaoce
+    pošiljaka koje su ostale na „Kurir“, jer poštarina nije upisana, a za pošiljaoca je obavezna."""
+    changed, skipped = 0, []
+    for s in (_get_active(session, sid) for sid in shipment_ids):
+        if s.postage_payer != PostagePayer.COURIER.value:
+            continue
+        payer = previous_payer(session, s.id)
+        if payer == PostagePayer.SENDER and s.postage is None:
+            skipped.append(s.recipient_name)
+            continue
+        finance.log_change(session, s.id, "postage_payer", PostagePayer.COURIER.label, payer.label)
+        s.postage_payer = payer.value
+        s.updated_at = datetime.now()
+        finance.recompute_statuses(session, s, finance.SOURCE_SHIPMENT)
+        changed += 1
+    session.commit()
+    return changed, skipped
+
+
 SOURCE_LABELS = {
     "rucno": tr("Ručno"),
     SOURCE_IMPORT: tr("Uvoz iz Excel-a"),
@@ -661,6 +714,22 @@ def late_limits(session: Session) -> tuple[int, int]:
 def save_late_limits(session: Session, late_days: int, cod_late_days: int) -> None:
     set_setting(session, LATE_DAYS_SETTING, str(late_days))
     set_setting(session, COD_LATE_DAYS_SETTING, str(cod_late_days))
+
+
+def claim_limit(session: Session) -> int:
+    """Posle koliko dana bez odgovora kurira reklamacija traži pažnju (Podešavanja → Rokovi)."""
+    value = get_setting(session, CLAIM_DAYS_SETTING, "") or ""
+    return int(value) if value.isdigit() and 1 <= int(value) <= MAX_LATE_DAYS else DEFAULT_CLAIM_DAYS
+
+
+def save_claim_limit(session: Session, days: int) -> None:
+    set_setting(session, CLAIM_DAYS_SETTING, str(days))
+
+
+def claim_waiting_late(days: int):
+    """Stavka reklamacije na koju kurir nije odgovorio duže od `days` dana."""
+    return and_(ClaimItem.status == ClaimStatus.WAITING.value, ClaimItem.claim.has(
+        Claim.claim_date < date.today() - timedelta(days=days)))
 
 
 def _late(days: int):
@@ -739,6 +808,12 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
         stmt = stmt.where(_cod_late(flt.cod_late_days))
     elif flt.cod_paid is not None:
         stmt = stmt.where(Shipment.cod_status == flt.cod_paid)
+    if flt.claim == NOT_CLAIMED:
+        stmt = stmt.where(Shipment.postage_payer == PostagePayer.COURIER.value, CLAIM_STATUS.is_(None))
+    elif flt.claim == CLAIM_LATE:
+        stmt = stmt.where(Shipment.id.in_(select(ClaimItem.shipment_id).where(claim_waiting_late(flt.claim_days))))
+    elif flt.claim is not None:
+        stmt = stmt.where(CLAIM_STATUS == flt.claim)
     text = (flt.search or "").strip()
     if text:
         like = f"%{fold_text(text)}%"  # bez obzira na velika slova i kvačice: „sabac“ nalazi „Šabac“
@@ -786,6 +861,7 @@ def list_rows(
             Shipment.weight_g,
             case((Shipment.delivery_status == DeliveryStatus.RETURNED.value, Shipment.return_cost)),
             Shipment.delivered_date,
+            CLAIM_STATUS,
         )
         .join(Company, Shipment.company_id == Company.id)
         .join(Courier, Shipment.courier_id == Courier.id)

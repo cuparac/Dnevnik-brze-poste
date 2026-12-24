@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import subprocess
 import sys
 from datetime import date
@@ -13,13 +12,14 @@ import wx.grid as gridlib
 
 from dnevnik import APP_NAME, __version__
 from dnevnik.dates import DateError, format_date
-from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PickupStatus, PostagePayer, Shipment
+from dnevnik.db.models import ClaimStatus, CodStatus, DeliveryStatus, InvoiceStatus, PickupStatus, PostagePayer, Shipment
 from dnevnik.db.session import Database
 from dnevnik import i18n
 from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services import ValidationError
 from dnevnik.services.backup import BackupError, SecondBackupError, auto_backup
+from dnevnik.services.claim import late_claims
 from dnevnik.services.companies import list_companies
 from dnevnik.services.couriers import list_couriers
 from dnevnik.services.exports import (
@@ -39,7 +39,10 @@ from dnevnik.services.shipments import (
     LATE,
     NOT_DELIVERED,
     NOT_INVOICED_ANY,
+    CLAIM_LATE,
+    NOT_CLAIMED,
     NOT_PAID_ANY,
+    claim_limit,
     PRESET_VIEWS,
     RETURNED_NO_COST,
     ShipmentFilter,
@@ -98,12 +101,15 @@ COD_CHOICES = [(tr("Sve"), None), (tr("Sa otkupom"), True), (tr("Bez otkupa"), F
 INVOICE_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično fakturisano"), NOT_INVOICED_ANY)] + [(s.label, s.value) for s in InvoiceStatus]
 COD_PAID_CHOICES = [(tr("Sve"), None), (tr("Nije ili delimično isplaćen"), NOT_PAID_ANY),
                     (tr("Otkup kasni"), COD_LATE)] + [(s.label, s.value) for s in CodStatus]
+CLAIM_CHOICES = [(tr("Sve"), None), (tr("Za reklamaciju"), NOT_CLAIMED),
+                 (tr("Bez odgovora posle roka"), CLAIM_LATE)] + [(s.label, s.value) for s in ClaimStatus]
 # Filteri koje postavljaju unapred definisani pregledi: ključ u ShipmentFilter → (polje u prozoru, izbori).
 VIEW_FILTERS = {
     "picked_up": ("pickup_choice", PICKUP_CHOICES),
     "delivery": ("delivery_choice", DELIVERY_CHOICES),
     "invoice": ("invoice_choice", INVOICE_CHOICES),
     "cod_paid": ("cod_paid_choice", COD_PAID_CHOICES),
+    "claim": ("claim_choice", CLAIM_CHOICES),
 }
 
 
@@ -118,13 +124,15 @@ def weight_status(t) -> str:
     return text
 
 
-def late_status(deliveries: int, cods: int) -> str:
-    """Donja traka: koliko pošiljaka i otkupa kasni (prazno ako ništa ne kasni)."""
+def late_status(deliveries: int, cods: int, claims: int = 0) -> str:
+    """Donja traka: koliko pošiljaka, otkupa i odgovora na reklamacije kasni (prazno ako ništa ne kasni)."""
     parts = []
     if deliveries:
         parts.append(tr("isporuka: {0}", deliveries))
     if cods:
         parts.append(tr("otkup: {0}", cods))
+    if claims:
+        parts.append(tr("odgovor na reklamaciju: {0}", claims))
     return tr("Kasni — {0}", ", ".join(parts)) if parts else ""
 
 
@@ -207,8 +215,9 @@ class MainFrame(wx.Frame):
         self.cod_choice = wx.Choice(filters, choices=[c[0] for c in COD_CHOICES])
         self.invoice_choice = wx.Choice(filters, choices=[c[0] for c in INVOICE_CHOICES])
         self.cod_paid_choice = wx.Choice(filters, choices=[c[0] for c in COD_PAID_CHOICES])
+        self.claim_choice = wx.Choice(filters, choices=[c[0] for c in CLAIM_CHOICES])
         for c in (self.pickup_choice, self.delivery_choice, self.payer_choice, self.cod_choice,
-                  self.invoice_choice, self.cod_paid_choice):
+                  self.invoice_choice, self.cod_paid_choice, self.claim_choice):
             c.SetSelection(0)
         self.date_from = DateField(filters, allow_empty=True, size=self.FromDIP(wx.Size(105, -1)))
         self.date_to = DateField(filters, allow_empty=True, size=self.FromDIP(wx.Size(105, -1)))
@@ -236,6 +245,7 @@ class MainFrame(wx.Frame):
         labeled(tr("Otkup:"), self.cod_choice)
         labeled(tr("Fakturisanje:"), self.invoice_choice)
         labeled(tr("Isplata otkupa:"), self.cod_paid_choice)
+        labeled(tr("Reklamacija:"), self.claim_choice)
         # Datum se kuca ili bira u kalendaru (sličica kalendara pored polja).
         labeled(tr("Od:"), date_row(filters, self.date_from, lambda: self.check_date_filter(self.date_from), True), 6)
         labeled(tr("Do:"), date_row(filters, self.date_to, lambda: self.check_date_filter(self.date_to), True))
@@ -283,7 +293,8 @@ class MainFrame(wx.Frame):
         self.company_choice.Bind(wx.EVT_CHOICE, self._on_company_changed)
         for c in (self.year_choice, self.courier_choice, self.payer_choice, self.cod_choice):
             c.Bind(wx.EVT_CHOICE, lambda e: self.refresh())
-        for c in (self.pickup_choice, self.delivery_choice, self.invoice_choice, self.cod_paid_choice):
+        for c in (self.pickup_choice, self.delivery_choice, self.invoice_choice, self.cod_paid_choice,
+                  self.claim_choice):
             c.Bind(wx.EVT_CHOICE, lambda e: self._on_status_filter())
         self.view_choice.Bind(wx.EVT_CHOICE, lambda e: self.apply_view(self.view_choice.GetSelection()))
         self.search.Bind(wx.EVT_TEXT, lambda e: self._search_timer.StartOnce(300))
@@ -426,6 +437,7 @@ class MainFrame(wx.Frame):
         m_fin.AppendSeparator()
         self._menu(m_fin, tr("Fakture…"), lambda e: self.show_documents(True))
         self._menu(m_fin, tr("Isplate otkupa…"), lambda e: self.show_documents(False))
+        self._menu(m_fin, tr("Reklamacije…"), lambda e: self.show_claims())
         m_rep = wx.Menu()
         self._menu(m_rep, tr("Statistika…"), self.on_statistics)
         self._menu(m_rep, tr("Mesečni izveštaj…"), lambda e: self.on_monthly_report())
@@ -693,8 +705,9 @@ class MainFrame(wx.Frame):
         ci = self.courier_choice.GetSelection()
         with self.db.session() as s:
             late_days, cod_late_days = late_limits(s)
+            claim_days = claim_limit(s)
         return ShipmentFilter(
-            late_days=late_days, cod_late_days=cod_late_days,
+            late_days=late_days, cod_late_days=cod_late_days, claim_days=claim_days,
             company_id=self.current_company_id(),
             year=self.current_year(),
             search=self.search.GetValue(),
@@ -707,6 +720,7 @@ class MainFrame(wx.Frame):
             with_cod=pick(self.cod_choice, COD_CHOICES),
             invoice=pick(self.invoice_choice, INVOICE_CHOICES),
             cod_paid=pick(self.cod_paid_choice, COD_PAID_CHOICES),
+            claim=pick(self.claim_choice, CLAIM_CHOICES),
         )
 
     @staticmethod
@@ -763,6 +777,7 @@ class MainFrame(wx.Frame):
         select(self.cod_choice, COD_CHOICES, flt.with_cod)
         select(self.invoice_choice, INVOICE_CHOICES, flt.invoice)
         select(self.cod_paid_choice, COD_PAID_CHOICES, flt.cod_paid)
+        select(self.claim_choice, CLAIM_CHOICES, flt.claim)
         for field, value in ((self.date_from, flt.date_from), (self.date_to, flt.date_to)):
             field.set_date(value)
             field.SetBackgroundColour(wx.NullColour)
@@ -791,7 +806,8 @@ class MainFrame(wx.Frame):
     def reset_filters(self) -> None:
         """Poništava sve filtere osim aktivne firme."""
         for c in (self.courier_choice, self.pickup_choice, self.delivery_choice, self.payer_choice,
-                  self.cod_choice, self.invoice_choice, self.cod_paid_choice, self.view_choice, self.year_choice):
+                  self.cod_choice, self.invoice_choice, self.cod_paid_choice, self.claim_choice, self.view_choice,
+                  self.year_choice):
             c.SetSelection(0)
         for f in (self.date_from, self.date_to):
             f.set_date(None)
@@ -835,7 +851,7 @@ class MainFrame(wx.Frame):
         with self.db.session() as s:
             rows = list_rows(s, flt, self.sort_key, self.sort_desc)
             t = totals(s, flt)
-            late = late_counts(s, flt.company_id)
+            late = (*late_counts(s, flt.company_id), late_claims(s, flt.company_id))
         self.all_rows = rows
         if self.paged and select_ids:  # npr. posle unosa ili izmene: strana na kojoj je ta pošiljka
             index = next((i for i, r in enumerate(rows) if r.id == select_ids[0]), None)
@@ -1077,9 +1093,10 @@ class MainFrame(wx.Frame):
         return count
 
     def on_claim(self) -> Path | None:
-        """Finansije → Reklamacija kuriru: PDF spisak označenih pošiljaka čiju poštarinu snosi kurir."""
-        from dnevnik.services.claim import claim_detail
-        from dnevnik.services.exports import export_claim_pdf
+        """Finansije → Reklamacija kuriru: PDF spisak označenih pošiljaka čiju poštarinu snosi kurir. Kada se PDF sačuva
+        ili odštampa, reklamacija se pamti (1.2.11)."""
+        from dnevnik.services import claim as claims
+        from dnevnik.ui.claims import pdf_name, write_pdf
         from dnevnik.ui.preview import preview_and_save
 
         ids = self._need_selection()
@@ -1087,24 +1104,38 @@ class MainFrame(wx.Frame):
             return None
         try:
             with self.db.session() as s:
-                detail = claim_detail(s, ids)
+                detail = claims.claim_detail(s, ids)
+                before = claims.already_claimed(s, ids)
         except ValidationError as err:
             show_errors(self, err.errors)
             return None
-
-        def make(path: Path, pages: list) -> bool:
-            try:
-                export_claim_pdf(detail, path, pages)
-            except (OSError, FontNotFoundError) as err:
-                wx.MessageBox(tr("PDF nije napravljen:\n{0}", err), detail.title, wx.OK | wx.ICON_ERROR, self)
-                return False
-            return True
-
-        name = re.sub(r"[^\w\-]+", "_", f"reklamacija_{detail.courier_name}_{detail.day:%Y%m%d}") + ".pdf"
-        path = preview_and_save(self, detail.title, make, name, lambda n: self._ask_save_path("PDF (*.pdf)|*.pdf", n))
+        if before:
+            listed = "\n".join(before[:8] + (["…"] if len(before) > 8 else []))
+            if not confirm(self, tr("Ove pošiljke su već reklamirane:\n\n{0}\n\nNapraviti još jednu reklamaciju?", listed)):
+                return None
+        printed: list[bool] = []
+        path = preview_and_save(self, detail.title, lambda draft, pages: write_pdf(self, detail, draft, pages),
+                                pdf_name(detail.courier_name, detail.number),
+                                lambda n: self._ask_save_path("PDF (*.pdf)|*.pdf", n),
+                                on_print=lambda: printed.append(True))
+        if path is None and not printed:
+            return None
+        with self.db.session() as s:
+            claims.create_claim(s, ids, detail)
+        self.refresh(ids)
+        self.status.SetStatusText(tr("Reklamacija {0} je zapisana (Finansije → Reklamacije…).", detail.number), 0)
         if path is not None:
             dialogs.offer_open(self, path, tr("PDF je sačuvan:"), detail.title)
         return path
+
+    def show_claims(self) -> None:
+        from dnevnik.ui.claims import ClaimsDialog
+
+        with ClaimsDialog(self, self.db, self.current_company_id(), self.current_year()) as dlg:
+            dlg.ShowModal()
+            changed = dlg.changed
+        if changed:
+            self.refresh()
 
     def set_pickup_selected(self, picked_up: bool) -> None:
         ids = self._need_selection()

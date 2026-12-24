@@ -23,8 +23,8 @@ from dnevnik.services.backup import save_auto_settings
 from dnevnik.services.companies import list_companies
 from dnevnik.services.courier_api import access_key
 from dnevnik.services.settings import get_setting, set_setting
-from dnevnik.services.shipments import (DEFAULT_COD_LATE_DAYS, DEFAULT_LATE_DAYS, MAX_LATE_DAYS, late_limits,
-                                        save_late_limits)
+from dnevnik.services.shipments import (DEFAULT_CLAIM_DAYS, DEFAULT_COD_LATE_DAYS, DEFAULT_LATE_DAYS, MAX_LATE_DAYS,
+                                        claim_limit, late_limits, save_claim_limit, save_late_limits)
 from dnevnik.ui import appearance, dialogs
 from dnevnik.ui.backup import FolderField
 from dnevnik.ui.widgets import screen_area
@@ -49,6 +49,7 @@ class Values:
     second_enabled: bool = False
     second_folder: str = ""
     api_access: dict[str, str] = field(default_factory=dict)  # ime podešavanja (po firmi) → vrednost
+    claim_days: int = DEFAULT_CLAIM_DAYS
 
 
 def default_values(db_path: Path) -> Values:
@@ -98,10 +99,12 @@ class SettingsDialog(wx.Dialog):
         lb = limits.GetStaticBox()
         self.late_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_LATE_DAYS)
         self.cod_late_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_COD_LATE_DAYS)
+        self.claim_days = wx.SpinCtrl(lb, min=1, max=MAX_LATE_DAYS, initial=DEFAULT_CLAIM_DAYS)
         limit_grid = wx.FlexGridSizer(cols=3, vgap=6, hgap=8)
         for label, field, unit in (
                 (tr("Pošiljka kasni ako nije isporučena posle:"), self.late_days, tr("dana od slanja")),
-                (tr("Otkup kasni ako nije isplaćen posle:"), self.cod_late_days, tr("dana od isporuke"))):
+                (tr("Otkup kasni ako nije isplaćen posle:"), self.cod_late_days, tr("dana od isporuke")),
+                (tr("Reklamacija kasni ako nema odgovora posle:"), self.claim_days, tr("dana od reklamacije"))):
             for ctrl in (wx.StaticText(lb, label=label), field, wx.StaticText(lb, label=unit)):
                 limit_grid.Add(ctrl, 0, wx.ALIGN_CENTER_VERTICAL)
         limits.Add(limit_grid, 0, wx.ALL, 8)
@@ -261,6 +264,7 @@ class SettingsDialog(wx.Dialog):
             update_check = updates.auto_check_enabled(s)
             language = get_setting(s, LANGUAGE_SETTING)
             late_days, cod_late_days = late_limits(s)
+            claim_days = claim_limit(s)
             companies = [(c.id, c.name, c.is_archived) for c in list_companies(s, include_archived=True)]
             settings = [setting for fields in self.api_fields.values() for setting in fields]
             api_access = {}
@@ -273,7 +277,7 @@ class SettingsDialog(wx.Dialog):
         return Values(look, self.frame.checkboxes_shown(), self.frame.paged, cfg.enabled, str(cfg.folder),
                       cfg.keep, update_check, language=language if language in LANGUAGE_CODES else SERBIAN,
                       late_days=late_days, cod_late_days=cod_late_days, second_enabled=cfg.second_enabled,
-                      second_folder=str(cfg.second_folder or ""), api_access=api_access)
+                      second_folder=str(cfg.second_folder or ""), api_access=api_access, claim_days=claim_days)
 
     def show(self, v: Values) -> None:
         self.language.SetSelection(LANGUAGE_CODES.index(v.language))
@@ -286,6 +290,7 @@ class SettingsDialog(wx.Dialog):
         self.update_check.SetValue(v.update_check)
         self.late_days.SetValue(v.late_days)
         self.cod_late_days.SetValue(v.cod_late_days)
+        self.claim_days.SetValue(v.claim_days)
         self.second_enabled.SetValue(v.second_enabled)
         self.second_folder.SetPath(v.second_folder)
         self.api_access = dict(v.api_access)
@@ -300,7 +305,7 @@ class SettingsDialog(wx.Dialog):
                       self.backup_keep.GetValue(), self.update_check.GetValue(), self.clear_pending,
                       LANGUAGE_CODES[self.language.GetSelection()], self.late_days.GetValue(),
                       self.cod_late_days.GetValue(), self.second_enabled.GetValue(),
-                      self.second_folder.GetPath().strip(), dict(self.api_access))
+                      self.second_folder.GetPath().strip(), dict(self.api_access), self.claim_days.GetValue())
 
     def _load_api_companies(self, companies: list[tuple[int, str, bool]], access: dict[str, str]) -> None:
         """Izbor firme: zajednički pristup i aktivne firme (arhivirana samo ako ima svoj pristup). Uz jednu firmu bez
@@ -418,6 +423,7 @@ class SettingsDialog(wx.Dialog):
                                                    v.second_enabled,
                                                    Path(v.second_folder) if v.second_folder else None))
                 save_late_limits(s, v.late_days, v.cod_late_days)
+                save_claim_limit(s, v.claim_days)
                 if v.clear_reminder:
                     updates.clear_reminder(s)
                 if v.language != self.saved.language:
@@ -433,7 +439,8 @@ class SettingsDialog(wx.Dialog):
         if v.paged != self.frame.paged:
             self.frame.set_paged(v.paged)
         self.frame.set_auto_update(v.update_check)
-        if (v.late_days, v.cod_late_days) != (self.saved.late_days, self.saved.cod_late_days):
+        if ((v.late_days, v.cod_late_days, v.claim_days)
+                != (self.saved.late_days, self.saved.cod_late_days, self.saved.claim_days)):
             self.frame.refresh()
         # Glavni prozor posle zatvaranja ovog ponudi ponovno pokretanje (jezik; na Windows-u i izgled).
         self.language_changed = v.language != self.saved.language and v.language != i18n.language()

@@ -459,12 +459,12 @@
         koju kurir još nije preuzeo računa se po datumu unosa — isto važi za statistiku po mesecima) —
         kuca se ciframa ili bira klikom na sličicu kalendara pored polja (neispravan datum je obojen crveno i ne
         primenjuje se dok se ne ispravi).</li>
-    <li><strong>Kurir, Preuzimanje, Isporuka, Plaća, Otkup, Fakturisanje, Isplata otkupa.</strong> Kod
+    <li><strong>Kurir, Preuzimanje, Isporuka, Plaća, Otkup, Fakturisanje, Isplata otkupa, Reklamacija.</strong> Kod
         Fakturisanja „Nije ili delimično fakturisano“ prikazuje obe vrste odjednom, a „Nije fakturisano“ samo one
         koje uopšte nisu na fakturi; isto važi za „Nije ili delimično isplaćen“ kod isplate otkupa.</li>
     <li><strong>Pregled</strong> — gotovi izbori: Sve pošiljke, Čekaju preuzimanje, U transportu, Nisu isporučene,
         Nisu fakturisane, Otkupi nisu isplaćeni, Kasne sa isporukom, Isporučene sa zakašnjenjem, Otkup kasni,
-        Vraćene bez troška (trošak povrata nije upisan). Kada sami promenite filtere statusa, pregled postaje
+        Vraćene bez troška (trošak povrata nije upisan), Za reklamaciju, Reklamacije bez odgovora. Kada sami promenite filtere statusa, pregled postaje
         „Prilagođen pregled“.</li>
     <li><em>Poništi filtere</em> vraća sve filtere osim izabrane firme.</li>
   </ul>
@@ -557,6 +557,26 @@
      sa brojem pošiljke, primaocem, datumom slanja, isporukom, brojem dana i poštarinom, uz molbu da se poštarina ne
      fakturiše ili da se odobri. Štampate ga ili ga sačuvate i sami pošaljete kuriru. Isporučene posle roka nalazite u
      pregledu <a href="#kasni">Isporučene sa zakašnjenjem</a>.</p>
+  <h3 id="pracenje-reklamacija">Praćenje reklamacija</h3>
+  <p>Kada PDF reklamacije sačuvate ili odštampate, program je zapiše pod sledećim brojem (npr. 3/2026). Ako pregled samo
+     zatvorite, ništa se ne zapisuje. Ako je neka od označenih pošiljaka već reklamirana, program to kaže i pita da li da
+     nastavi. <span class="meni">Finansije → Reklamacije…</span> prikazuje reklamacije izabrane firme i godine: koliko je
+     traženo, priznato, odbijeno i koliko još čeka.</p>
+  <ul>
+    <li><strong>Odgovor kurira:</strong> dvoklik na reklamaciju ili <em>Odgovor kurira…</em>. Pošiljke koje čekaju već su označene.
+        Izaberite <em>Priznata</em> ili <em>Odbijena</em> i kliknite <em>Upiši odgovor</em>. Bez datuma se upisuje današnji.</li>
+    <li><strong>Priznat samo deo iznosa:</strong> označite jednu pošiljku i upišite priznati iznos. Prazno polje znači ceo
+        iznos. Nepriznati deo se računa u odbijeno.</li>
+    <li><strong>Odbijena reklamacija:</strong> program pita da li da se poštarina vrati na onoga ko ju je plaćao pre. Ako je to
+        pošiljalac, pošiljka ponovo može na fakturu.</li>
+    <li><strong>Pogrešan odgovor</strong> ispravite novim upisom; <em>Čeka odgovor</em> briše raniji.</li>
+    <li><em>PDF za štampu…</em> ponovo pravi isti dokument, sa sadašnjim podacima o isporuci. <em>Obriši…</em> briše
+        reklamaciju i odgovore, a pošiljke ostaju.</li>
+    <li>U glavnoj tabeli su kolona i filter <em>Reklamacija</em>. Pregled <em>Za reklamaciju</em> prikazuje pošiljke čiju poštarinu
+        snosi kurir, a još nisu reklamirane. <em>Reklamacije bez odgovora</em> su one koje čekaju duže od 15 dana (menja se u
+        <a href="#podesavanja">Podešavanjima</a>, <em>Rokovi</em>); njihov broj piše i u donjoj traci.</li>
+  </ul>
+  <p>Program ne šalje reklamaciju kuriru, to radite sami. Reklamacije iz verzija pre 1.2.11 nisu zapisane.</p>
   <h3>Isplata otkupa</h3>
   <p>Isto, dugmetom <em>Isplata otkupa…</em>: upišite datum isplate i (po želji) broj izvoda ili naloga. Iznos je
      deo otkupa isplaćen tom uplatom; manji iznos znači delimična isplata. Mogu samo pošiljke sa otkupom.</p>
@@ -565,7 +585,8 @@
      prikazuju dokumente izabrane firme i godine: <em>Izmeni…</em>, <em>Obriši…</em> (pošiljke ponovo postaju
      nefakturisane, odnosno neisplaćene) i <em>PDF za štampu…</em>.</p>
   <p>Statusi „Fakturisanje“ i „Isplata otkupa“ se računaju sami iz dokumenata. Pošiljka koja je na fakturi ili
-     isplati ne može se obrisati dok se ne ukloni sa dokumenta.</p>
+     isplati ne može se obrisati dok se ne ukloni sa dokumenta. Isto važi za pošiljku u reklamaciji: prvo obrišite
+     reklamaciju.</p>
 </section>
 
 <section id="statistika">
@@ -772,7 +793,8 @@
         Spisak izmena je samo na srpskom. Excel fajl napravljen na jednom jeziku može da se uveze i na
         drugom.</li>
     <li><strong>Izgled i prikaz:</strong> izgled (vidi ispod), kućice za označavanje redova, prikaz po stranama.</li>
-    <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>.</li>
+    <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>, i koliko dana se čeka
+        odgovor na <a href="#pracenje-reklamacija">reklamaciju</a>.</li>
     <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko poslednjih kopija se čuva
         (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>); po želji i druga kopija na drugom mestu.</li>
     <li><strong>Provera statusa preko kurira:</strong> na kartici „API“ birate kurira (i firmu, ako ih je više) — API ključ za City Express, korisničko ime i
@@ -785,7 +807,7 @@
      ste izmenili, program pita: <em>Sačuvaj</em>, <em>Ne čuvaj</em> (sve ostaje kako je bilo) ili <em>Vrati
      se</em> (prozor ostaje otvoren). Bez izmena se prozor zatvara bez pitanja.</p>
   <p><em>Vrati podrazumevana podešavanja</em> popuni prozor početnim vrednostima (izgled kao na početku, bez
-     kućica i strana, rokovi 5 i 14 dana, automatska kopija uključena — 7 kopija u folderu <code>rezervne-kopije</code> pored baze,
+     kućica i strana, rokovi 5, 14 i 15 dana, automatska kopija uključena — 7 kopija u folderu <code>rezervne-kopije</code> pored baze,
      druga kopija isključena, provera ažuriranja uključena, bez podsećanja); i to se čuva tek na <em>Sačuvaj</em>. Raspored i širine
      kolona tabele, jezik i upisan pristup kuririma (API ključ, korisničko ime i lozinka) se ovde ne menjaju.</p>
   <p>Ista podešavanja su dostupna i u menijima (Izgled, Prikaz, Pomoć) i u prozoru Rezervne kopije — šta god

@@ -2100,8 +2100,6 @@ EN = {
     "Provera je prekinuta.":
         "The check was stopped.",
     # 1.2.9: kasno isporučene, reklamacija, grafikoni
-    "Reklamacija poštarine":
-        "Postage claim",
     "Reklamacija je samo za pošiljke čiju poštarinu snosi kurir. Prvo izaberite Pošiljke → Poštarinu snosi kurir… za: {0}":
         "A claim is only for shipments whose postage the courier covers. First choose Shipments → Courier covers the postage… for: {0}",
     "Za navedene pošiljke isporuka je kasnila ili je došlo do greške. Molimo da nam poštarinu za njih ne fakturišete, a ako je već fakturisana, da je odobrite (umanjite).":
@@ -2159,4 +2157,97 @@ EN = {
         "Empty = today's date",
     "Ako datum ne izaberete, upisuje se današnji. Pošiljkama koje su već isporučene datum se menja samo ako ga izaberete.":
         "If you do not choose a date, today's date is saved. For shipments already delivered, the date changes only if you choose one.",
+    # 1.2.11: praćenje reklamacija
+    "Čeka odgovor":
+        "Waiting for answer",
+    "Priznata":
+        "Approved",
+    "Odbijena":
+        "Rejected",
+    "Reklamacija":
+        "Claim",
+    "Reklamacija:":
+        "Claim:",
+    "Za reklamaciju":
+        "To be claimed",
+    "Reklamacije bez odgovora":
+        "Claims without an answer",
+    "Bez odgovora posle roka":
+        "No answer after the deadline",
+    "Ove pošiljke su u reklamaciji i ne mogu se obrisati: ":
+        "These shipments are on a claim and cannot be deleted: ",
+    "Prvo obrišite reklamaciju (Finansije → Reklamacije…).":
+        "Delete the claim first (Finance → Claims…).",
+    "Reklamacija poštarine br. {0}":
+        "Postage claim no. {0}",
+    "br. {0} od {1}":
+        "no. {0} of {1}",
+    "Reklamacija ne postoji.":
+        "The claim does not exist.",
+    "Datum odgovora ne može biti u budućnosti.":
+        "The answer date cannot be in the future.",
+    "Datum odgovora je pre datuma reklamacije ({0}).":
+        "The answer date is before the claim date ({0}).",
+    "Priznati iznos":
+        "Approved amount",
+    "Priznati iznos mora biti veći od nule. Ako kurir ništa ne priznaje, izaberite „Odbijena“.":
+        "The approved amount must be greater than zero. If the courier approves nothing, choose “Rejected”.",
+    "{0}: poštarina nije bila upisana, pa upišite priznati iznos.":
+        "{0}: the postage was not entered, so enter the approved amount.",
+    "{0}: priznati iznos je veći od traženog ({1}).":
+        "{0}: the approved amount is higher than the claimed amount ({1}).",
+    "obrisano":
+        "deleted",
+    "Odgovor kurira — reklamacija {0} ({1})":
+        "Courier's answer — claim {0} ({1})",
+    "Traženo":
+        "Claimed",
+    "Odgovor":
+        "Answer",
+    "Priznato":
+        "Approved",
+    "Datum odgovora":
+        "Answer date",
+    "Odgovor za označene pošiljke":
+        "Answer for the selected shipments",
+    "ceo iznos":
+        "full amount",
+    "Deo iznosa se upisuje za jednu po jednu pošiljku.":
+        "Enter a partial amount one shipment at a time.",
+    "Upiši odgovor":
+        "Save answer",
+    "Priznati iznos (RSD)":
+        "Approved amount (RSD)",
+    "Kurir je odbio reklamaciju (broj pošiljaka: {0}).\n\nVratiti poštarinu na onoga ko ju je plaćao pre? Ako je to pošiljalac, pošiljke ponovo mogu na fakturu. Ako izaberete „Ne“, ostaje da poštarinu snosi kurir.":
+        "The courier rejected the claim (shipments: {0}).\n\nShould the postage go back to whoever paid it before? If that is the sender, the shipments can be invoiced again. If you choose “No”, the courier still covers the postage.",
+    "Poštarina nije upisana, pa ove pošiljke ostaju na „Kurir“: {0}. Upišite je u izmeni pošiljke.":
+        "The postage is not entered, so these shipments stay on “Courier”: {0}. Enter it when editing the shipment.",
+    "Reklamacije kuriru":
+        "Claims to couriers",
+    "Broj":
+        "Number",
+    "Odbijeno":
+        "Rejected",
+    "Čeka":
+        "Waiting",
+    "Odgovor kurira…":
+        "Courier's answer…",
+    "Nova reklamacija: označite pošiljke u glavnoj tabeli → „Finansije → Reklamacija kuriru…“.":
+        "New claim: select shipments in the main table → “Finance → Claim to the courier…”.",
+    "Reklamacija: {0}   ·   Traženo: {1}   ·   Priznato: {2}   ·   Odbijeno: {3}   ·   Čeka: {4} RSD":
+        "Claims: {0}   ·   Claimed: {1}   ·   Approved: {2}   ·   Rejected: {3}   ·   Waiting: {4} RSD",
+    "Obrisati reklamaciju {0}? Brišu se i upisani odgovori kurira. Pošiljke ostaju, a poštarinu i dalje plaća onaj ko je sada upisan. Brisanje se upisuje u istoriju.":
+        "Delete claim {0}? The courier's saved answers are deleted too. The shipments stay, and the postage is still paid by whoever is entered now. The deletion is recorded in the history.",
+    "Ove pošiljke su već reklamirane:\n\n{0}\n\nNapraviti još jednu reklamaciju?":
+        "These shipments have already been claimed:\n\n{0}\n\nMake another claim?",
+    "Reklamacija {0} je zapisana (Finansije → Reklamacije…).":
+        "Claim {0} has been saved (Finance → Claims…).",
+    "odgovor na reklamaciju: {0}":
+        "claim answer: {0}",
+    "Reklamacije…":
+        "Claims…",
+    "Reklamacija kasni ako nema odgovora posle:":
+        "A claim is late if there is no answer after:",
+    "dana od reklamacije":
+        "days from the claim",
 }

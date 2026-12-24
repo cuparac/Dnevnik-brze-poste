@@ -478,12 +478,12 @@
         courier has not picked up yet is counted by its entry date — the same goes for the monthly statistics) — type the
         digits or click the calendar icon next to the field (an invalid date is coloured red and is not applied until it is
         corrected).</li>
-    <li><strong>Courier, Pickup, Delivery, Paid by, COD, Invoicing, COD payout.</strong> Under Invoicing, “Not or partly
+    <li><strong>Courier, Pickup, Delivery, Paid by, COD, Invoicing, COD payout, Claim.</strong> Under Invoicing, “Not or partly
         invoiced” shows both kinds at once, while “Not invoiced” shows only those that are not on any invoice; the same goes
         for “Not or partly paid out” under COD payout.</li>
     <li><strong>View</strong> — ready-made choices: All shipments, Waiting for pickup, In transit, Not delivered, Not
         invoiced, COD not paid out, Late delivery, Delivered late, COD payout late, Returned without cost
-        (the return cost has not been entered). When you change the status filters yourself, the view becomes “Custom view”.</li>
+        (the return cost has not been entered), To be claimed, Claims without an answer. When you change the status filters yourself, the view becomes “Custom view”.</li>
     <li><em>Clear filters</em> resets all filters except the selected company.</li>
   </ul>
   <h3 id="kasni">What is late</h3>
@@ -578,6 +578,27 @@
      makes a PDF with the tracking number, recipient, ship date, delivery, number of days and postage, asking the courier not to
      invoice the postage or to credit it. Print it, or save it and send it to the courier yourself. Shipments delivered after the
      deadline are in the view <a href="#kasni">Delivered late</a>.</p>
+  <h3 id="pracenje-reklamacija">Tracking claims</h3>
+  <p>When you save or print the claim PDF, the program records it under the next number (e.g. 3/2026). If you only close the
+     preview, nothing is recorded. If one of the selected shipments has already been claimed, the program says so and asks
+     whether to continue. <span class="meni">Finance → Claims…</span> shows the claims of the chosen company and year: how much
+     was claimed, approved, rejected and is still waiting.</p>
+  <ul>
+    <li><strong>Courier's answer:</strong> double-click a claim or click <em>Courier's answer…</em>. Shipments still waiting are already
+        selected. Choose <em>Approved</em> or <em>Rejected</em> and click <em>Save answer</em>. Without a date, today's date is saved.</li>
+    <li><strong>Only part of the amount approved:</strong> select one shipment and enter the approved amount. An empty field means
+        the full amount. The part not approved counts as rejected.</li>
+    <li><strong>Rejected claim:</strong> the program asks whether the postage should go back to whoever paid it before. If that is
+        the sender, the shipment can be invoiced again.</li>
+    <li><strong>A wrong answer</strong> is corrected by saving a new one; <em>Waiting for answer</em> deletes the earlier one.</li>
+    <li><em>PDF for printing…</em> makes the same document again, with the current delivery details. <em>Delete…</em> deletes
+        the claim and its answers, and the shipments stay.</li>
+    <li>The main table has a <em>Claim</em> column and filter. The view <em>To be claimed</em> shows shipments whose postage the courier
+        covers and that have not been claimed yet. <em>Claims without an answer</em> are those waiting longer than 15 days (change it
+        in <a href="#podesavanja">Settings</a>, <em>Deadlines</em>); their number is also in the bar at the bottom.</li>
+  </ul>
+  <p>The program does not send the claim to the courier; you do that yourself. Claims from versions before 1.2.11 are not
+     recorded.</p>
   <h3>COD payout</h3>
   <p>The same, with the <em>COD payout…</em> button: enter the payout date and (optionally) the statement or order number.
      The amount is the part of the COD paid out with that payment; a lower amount means a partial payout. Only shipments with
@@ -587,7 +608,8 @@
      the selected company and year: <em>Edit…</em>, <em>Delete…</em> (the shipments become not invoiced or not paid out again)
      and <em>PDF for printing…</em>.</p>
   <p>The “Invoicing” and “COD payout” statuses are calculated from the documents. A shipment that is on an invoice or payout
-     cannot be deleted until it is removed from the document.</p>
+     cannot be deleted until it is removed from the document. The same goes for a shipment on a claim: delete the claim
+     first.</p>
 </section>
 
 <section id="statistika">
@@ -792,7 +814,8 @@
         written the same way in both languages. The version history is in Serbian only. An Excel file made in one language can
         be imported in the other.</li>
     <li><strong>Appearance and view:</strong> appearance (see below), selection checkboxes, showing shipments in pages.</li>
-    <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>.</li>
+    <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>, and how many days to wait for
+        an answer to a <a href="#pracenje-reklamacija">claim</a>.</li>
     <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many of the latest backups are kept
         (the same as in the <a href="#kopije">Backups</a> window); optionally a second backup in another place.</li>
     <li><strong>Status check through the courier:</strong> on the “API” tab you choose the courier (and the company, if you have several) — the City Express API key, the Post Express
@@ -804,7 +827,7 @@
      something, the program asks: <em>Save</em>, <em>Don't save</em> (everything stays as it was) or <em>Go back</em> (the
      window stays open). Without changes the window closes without asking.</p>
   <p><em>Restore default settings</em> fills the window with the original values (the original appearance, no checkboxes or
-     pages, deadlines of 5 and 14 days, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, second backup off, update check on, no
+     pages, deadlines of 5, 14 and 15 days, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, second backup off, update check on, no
      reminder); this too is saved only with <em>Save</em>. The layout and widths of the table columns, the language and the courier access you entered (API key, user name and password) are not
      changed here.</p>
   <p>The same settings are also available in the menus (Appearance, View, Help) and in the Backups window — whatever you change

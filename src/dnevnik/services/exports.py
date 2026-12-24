@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import (
+    ClaimStatus,
     CodStatus,
     DeliveryStatus,
     InvoiceStatus,
@@ -87,6 +88,7 @@ REPORT_COLUMNS: list[ReportColumn] = [
     ReportColumn("delivered_date", tr("Datum isporuke"), 20, lambda r: format_date(r.delivered_date), "date"),
     ReportColumn("invoice_status", tr("Fakturisanje"), 26, lambda r: _label(InvoiceStatus, r.invoice_status)),
     ReportColumn("cod_status", tr("Isplata otkupa"), 26, lambda r: _label(CodStatus, r.cod_status)),
+    ReportColumn("claim_status", tr("Reklamacija"), 24, lambda r: _label(ClaimStatus, r.claim_status)),
     ReportColumn("note", tr("Napomena"), 36, lambda r: r.note or ""),
 ]
 COLUMN_BY_KEY = {c.key: c for c in REPORT_COLUMNS}

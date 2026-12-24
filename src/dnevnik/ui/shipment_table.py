@@ -8,7 +8,7 @@ from typing import Callable
 import wx
 import wx.grid as gridlib
 
-from dnevnik.db.models import CodStatus, DeliveryStatus, InvoiceStatus, PostagePayer, RecipientKind
+from dnevnik.db.models import ClaimStatus, CodStatus, DeliveryStatus, InvoiceStatus, PostagePayer, RecipientKind
 from dnevnik.i18n import tr
 from dnevnik.money import format_amount
 from dnevnik.services.shipments import ShipmentRow
@@ -55,6 +55,8 @@ COLUMNS: list[Column] = [
     Column("invoice_status", tr("Fakturisanje"), 130,
            lambda i, r: InvoiceStatus(r.invoice_status).label if r.invoice_status else ""),
     Column("cod_status", tr("Isplata otkupa"), 130, lambda i, r: CodStatus(r.cod_status).label if r.cod_status else ""),
+    Column("claim_status", tr("Reklamacija"), 110,
+           lambda i, r: ClaimStatus(r.claim_status).label if r.claim_status else ""),
     Column("note", tr("Napomena"), 150, lambda i, r: r.note or ""),
     # Na kraju spiska (indeksi ostalih kolona i sačuvana podešavanja se ne menjaju), a u prikazu uvek prva.
     Column("", tr("Sve"), 40, lambda i, r: "", select=True),

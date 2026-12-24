@@ -110,6 +110,7 @@ FIELD_LABELS = {
     "delivered_date": tr("Datum isporuke"),
     "invoice": tr("Faktura"),
     "payout": tr("Isplata otkupa"),
+    "claim": tr("Reklamacija"),
 }
 
 

@@ -5,6 +5,17 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.11 — 24.12.2026.
+
+- Praćenje reklamacija: kada sačuvate ili odštampate reklamaciju kuriru, program je zapiše pod brojem, sa datumom,
+  pošiljkama i iznosom. Ako je pošiljka već reklamirana, upozori vas.
+- *Finansije → Reklamacije…*: koliko je traženo, priznato, odbijeno i koliko još čeka. Odgovor kurira upisujete za sve
+  pošiljke odjednom ili za jednu po jednu, i kada je priznat samo deo iznosa.
+- Kada kurir odbije reklamaciju, program pita da li da se poštarina vrati na onoga ko ju je plaćao pre.
+- Nova kolona i filter „Reklamacija“, pregledi „Za reklamaciju“ i „Reklamacije bez odgovora“.
+- Donja traka pokazuje reklamacije bez odgovora duže od 15 dana (broj dana se menja u Podešavanjima).
+- Reklamacije napravljene u ranijim verzijama nisu bile zapisane, pa ih nema na spisku.
+
 ## 1.2.10 — 23.12.2026.
 
 - Datum isporuke: kada izaberete „Isporučena“, možete odmah da upišete i kog dana. Ako ga ne izaberete, upisuje se
