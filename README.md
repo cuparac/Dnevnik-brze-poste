@@ -22,7 +22,8 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.11. Novo u poslednjim verzijama: praćenje reklamacija kuriru
+> **Stanje:** verzija 1.2.12. Novo u poslednjim verzijama: cena i artikli po paketu, broj komada, očitavanje
+> svih statusa odjednom i brži uvoz sa trakom (1.2.12), praćenje reklamacija kuriru
 > i njegovih odgovora (1.2.11), datum
 > isporuke, izabran ili preuzet od kurira (1.2.10), pregled i štampa svakog PDF-a u programu i poštarina
 > koju snosi kurir kada kasni ili pogreši, sa reklamacijom, i grafikoni (1.2.9), provera svih označenih pošiljaka kod kurira odjednom i pristup
@@ -72,9 +73,10 @@ tried with a real account yet).
 - Baza primalaca sa predlozima dok kucate ime, telefon ili PIB; PIB za pravna lica.
 - Spisak artikala (šifra, naziv, težina): artikal se pri unosu bira po šifri.
 - Cenovnik kurira (paket po težini i posebne stavke, npr. paleta ili putnička guma) — unosi se u programu ili iz
-  Excel-a, a poštarina se upisuje sama; više paketa u pošiljci sa ukupnom težinom.
+  Excel-a, a poštarina se upisuje sama; više paketa u pošiljci sa ukupnom težinom, a svaki paket može da ima svoju cenu i
+  jedan ili više artikala.
 - Vrsta pošiljke (paket, dokument, glomazna, paleta, guma…) i kada kurir nema cenovnik; ručno upisana poštarina
-  važi samo za tu pošiljku.
+  važi samo za tu pošiljku. Za gume i druge komade upisuje se i broj komada.
 - Pravila za broj pošiljke po kuriru (npr. City Express `688 001/12345678`) i provera pri unosu.
 
 **Statusi i praćenje**
@@ -85,6 +87,7 @@ tried with a real account yet).
   Express još nije isprobano sa pravim nalogom).
 - Provera svih označenih pošiljaka odjednom, za ta dva kurira: program pokaže predloge, a vi ih potvrdite jednim
   klikom. Svaka firma može da ima svoj pristup kuriru.
+- Očitavanje statusa svih pošiljaka u toku jednim dugmetom, sa pregledom samo onih kod kojih se nešto promenilo.
 - Svi statusi jedne pošiljke kod City Express-a ili Post Express-a u posebnom prozoru (dvoklik na broj pošiljke, uz
   upisan pristup).
 
@@ -94,17 +97,17 @@ tried with a real account yet).
 - Kada kurir kasni ili pogreši, poštarinu snosi on: iznos ostaje upisan, ali se ne fakturiše.
   Spisak takvih pošiljaka (reklamacija kuriru) je PDF za štampu ili slanje.
 - Trošak povrata vraćenih pošiljaka i obaveštenje kada je primalac ranije vraćao pošiljke.
-- Zbir poštarine i otkupa za trenutni prikaz, uvek vidljiv na dnu prozora.
+- Zbir poštarine i otkupa za trenutni prikaz na dnu prozora; birate šta se tu vidi i kojim redom.
 
 **Pretraga, statistika i izveštaji**
 - Pretraga i filteri (firma, godina, kurir, statusi, otkup, datumi) i gotovi pregledi, npr. „Nisu isporučene“.
-- Mesečni izveštaj po kuriru (PDF) za izabranu firmu i mesec.
+- Mesečni izveštaj po kuriru (PDF) za izabranu firmu i mesec, sa brojem pošiljaka i paketa.
 - Statistika — klik na podatak otvara filtriranu listu pošiljaka.
 - Grafikoni: poštarina i otkup po mesecima, prosečna poštarina i kašnjenje po kuriru.
 - PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom. Svaki PDF se prvo vidi u programu, pa se
   iz istog prozora štampa ili čuva.
 - Uvoz pošiljaka iz Excel-a sa pregledom pre upisa; izvoz primalaca u Excel.
-- Uvoz primalaca (partnera) i artikala iz bilo kog Excel (.xlsx, .xls) ili CSV fajla, uz izbor kolona.
+- Uvoz primalaca (partnera) i artikala iz bilo kog Excel (.xlsx, .xls) ili CSV fajla, uz izbor kolona i traku sa brojem obrađenih redova.
 
 **Rad sa tabelom**
 - Sortiranje, premeštanje, sakrivanje i širina kolona — program sve pamti.
@@ -206,7 +209,7 @@ Baza podataka (jedan SQLite fajl):
 - **Windows:** `%APPDATA%\DnevnikBrzePoste\dnevnik.sqlite3`
 - **macOS:** `~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3`
 
-Tačna putanja piše u statusnoj traci glavnog prozora i u *Pomoć → O programu…*. Podaci ostaju na vašem računaru.
+Tačna putanja piše u *Pomoć → O programu…*. Podaci ostaju na vašem računaru.
 Program se javlja na internet samo u dva slučaja: kada proverava novu verziju (GitHub-u šalje samo naziv i verziju
 programa) i kada vi zatražite status kod City Express-a ili Post Express-a (tom kuriru šalje broj te
 pošiljke i vaš pristup: API ključ, odnosno korisničko ime i lozinku). Stranicu kurira za praćenje otvara vaš

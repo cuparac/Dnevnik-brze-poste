@@ -967,8 +967,6 @@ EN = {
         "Add package",
     "Ukloni":
         "Remove",
-    "Paketi (težina)":
-        "Packages (weight)",
     "Poštarinu plaća":
         "Postage paid by",
     "Vrati":
@@ -1325,10 +1323,8 @@ EN = {
         "All couriers",
     "Pošiljaka: {0}":
         "Shipments: {0}",
-    "Poštarina (plaća pošiljalac): {0} RSD, nefakturisano {1}   ·   Otkup: {2} RSD, neisplaćeno {3}":
-        "Postage (paid by sender): {0} RSD, not invoiced {1}   ·   COD: {2} RSD, not paid out {3}",
-    "Baza: {0}":
-        "Database: {0}",
+    "Poštarina: {0} RSD, nefakturisano {1}   ·   Otkup: {2} RSD, neisplaćeno {3}":
+        "Postage: {0} RSD, not invoiced {1}   ·   COD: {2} RSD, not paid out {3}",
     "pošiljke {0}–{1} od {2}":
         "shipments {0}–{1} of {2}",
     "nema pošiljaka":
@@ -1857,8 +1853,6 @@ EN = {
         "Monthly report…",
     "Glavna rezervna kopija je napravljena.\n\n{0}\n\nZatvoriti program bez druge kopije?":
         "The main backup was made.\n\n{0}\n\nClose the program without the second backup?",
-    "Pošiljaka u tom mesecu: {0}":
-        "Shipments in that month: {0}",
     "Mesečni izveštaj":
         "Monthly report",
     "Sačuvaj PDF…":
@@ -2250,4 +2244,118 @@ EN = {
         "A claim is late if there is no answer after:",
     "dana od reklamacije":
         "days from the claim",
+    "Artikli u paketu":
+        "Articles in the package",
+    "Bez provere: ":
+        "Not checked: ",
+    "Broj paketa (komada)":
+        "Number of packages (pieces)",
+    "Broj paketa mora biti od 1 do {0}.":
+        "The number of packages must be from 1 to {0}.",
+    "Broj paketa":
+        "Number of packages",
+    "Cena ovog paketa; prazno = iz cenovnika kurira":
+        "Price of this package; empty = from the courier price list",
+    "Datum unosa ne može biti u budućnosti.":
+        "The entry date cannot be in the future.",
+    "Datum unosa":
+        "Entry date",
+    "Dodaj artikal":
+        "Add article",
+    "Donja traka":
+        "Status bar",
+    "Izmeni paket…":
+        "Edit package…",
+    "Nema pošiljaka u toku: sve su isporučene ili vraćene.":
+        "No shipments in progress: all are delivered or returned.",
+    "Očitaj statuse":
+        "Read statuses",
+    "Očitaj sve statuse kod kurira…":
+        "Read all statuses from couriers…",
+    "Očitavanje svih statusa":
+        "Reading all statuses",
+    "Paketi":
+        "Packages",
+    "Pošiljaka u tom mesecu: {0}, paketa: {1}":
+        "Shipments in that month: {0}, packages: {1}",
+    "Pošiljka bez upisanog broja paketa računa se kao jedan paket.":
+        "A shipment without an entered number of packages counts as one package.",
+    "Poštarina i otkup":
+        "Postage and COD",
+    "Prikaži donju traku":
+        "Show status bar",
+    "Program pita kurira za sve pošiljke koje su još u toku, a ovde prikazuje samo one kod kojih se status promenio.\nŠtiklirane promene se upisuju tek na „Upiši štiklirane“.":
+        "The program asks the courier about all shipments still in progress and shows here only those whose status has changed.\nChecked changes are saved only when you click “Save checked”.",
+    "Provera redova":
+        "Checking rows",
+    "Provereno: {0} od {1} | promenjeno: {2} | bez promene: {3} | grešaka: {4} | upisano: {5}":
+        "Checked: {0} of {1} | changed: {2} | unchanged: {3} | errors: {4} | saved: {5}",
+    "Redosled po unosu (najnovije prvo)":
+        "Order of entry (newest first)",
+    "Redosled tabele":
+        "Table sort order",
+    "Redosled i izbor…":
+        "Order and selection…",
+    "Podaci u donjoj traci":
+        "Items in the status bar",
+    "Zaključaj redosled":
+        "Lock the order",
+    "Redosled se menja i povlačenjem mišem u samoj traci, dok nije zaključan.":
+        "You can also change the order by dragging items in the bar itself, unless it is locked.",
+    "Pomeri gore":
+        "Move up",
+    "Pomeri dole":
+        "Move down",
+    "Štiklirano se vidi u traci, prvi sa spiska je skroz levo:":
+        "Checked items are shown in the bar; the first in the list is on the far left:",
+    "Redosled: {0}":
+        "Sorted: {0}",
+    "Sačuvaj paket":
+        "Save package",
+    "Težina (kg) *":
+        "Weight (kg) *",
+    "Upisivanje":
+        "Saving",
+    "Uz praznu težinu otvara prozor za paket: težina, cena i artikli":
+        "With an empty weight it opens the package window: weight, price and articles",
+    "Zapisati reklamaciju {0} kuriru {1}?\n\nPošiljaka: {2}, traženi iznos: {3} RSD\n\nVideće se u Finansije → Reklamacije…, a PDF možete da sačuvate ili odštampate odmah ili kasnije.":
+        "Record claim {0} to courier {1}?\n\nShipments: {2}, amount claimed: {3} RSD\n\nIt will be listed under Finance → Claims…, and you can save or print the PDF now or later.",
+    "cena (RSD)":
+        "price (RSD)",
+    "kucajte šifru ili naziv, pa izaberite":
+        "type a code or name, then choose",
+    "od A do Š":
+        "A to Z",
+    "od Š do A":
+        "Z to A",
+    "od manjeg ka većem":
+        "smallest to largest",
+    "od većeg ka manjem":
+        "largest to smallest",
+    "od novijih ka starijim":
+        "newest to oldest",
+    "od starijih ka novijim":
+        "oldest to newest",
+    "opadajuće":
+        "descending",
+    "rastuće":
+        "ascending",
+    "po cenovniku: {0} × {1}":
+        "from the price list: {0} × {1}",
+    "po unosu, najnovije prvo":
+        "by entry, newest first",
+    "prazno = po cenovniku: {0}":
+        "empty = from the price list: {0}",
+    "zbir cena paketa ({0})":
+        "sum of package prices ({0})",
+    "{0}. paket — neispravna cena":
+        "package {0} — invalid price",
+    "{0}. paket":
+        "Package {0}",
+    "{0}: {1} od {2} ({3}%)":
+        "{0}: {1} of {2} ({3}%)",
+    "Čitanje fajla":
+        "Reading file",
+    "Šta kasni":
+        "What is late",
 }

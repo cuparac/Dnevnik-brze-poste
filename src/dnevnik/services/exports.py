@@ -56,7 +56,7 @@ def _kind_text(stored: str | None) -> str:
 
 
 # Kolone koje nisu u glavnoj tabeli, a nude se u izvozu (u Excel izvozu su podrazumevano uključene).
-EXPORT_ONLY_COLUMNS = ["package_type", "weight", "return_cost"]
+EXPORT_ONLY_COLUMNS = ["package_type", "package_count", "weight", "return_cost"]
 
 
 def _label(enum_cls, value) -> str:
@@ -80,6 +80,7 @@ REPORT_COLUMNS: list[ReportColumn] = [
     ReportColumn("cod_amount", tr("Otkup"), 20, lambda r: format_amount(r.cod_amount), "money"),
     # Vrsta i težina iz cenovnika: samo u izvozu, ne i u glavnoj tabeli (zahtev vlasnika 2026-12-10).
     ReportColumn("package_type", tr("Vrsta pošiljke"), 28, lambda r: _kind_text(r.package_type)),
+    ReportColumn("package_count", tr("Broj paketa"), 14, lambda r: str(r.package_count or ""), "count"),
     ReportColumn("weight", tr("Težina (kg)"), 16, lambda r: _weight_text(r.weight_g), "weight"),
     ReportColumn("return_cost", tr("Trošak povrata"), 20, lambda r: format_amount(r.return_cost), "money"),
     ReportColumn("tracking_number", tr("Broj pošiljke"), 34, lambda r: r.tracking_number or ""),
@@ -195,7 +196,7 @@ def return_note(with_cost: int, returned: int) -> str:
     return tr("vraćeno: {0}, trošak upisan za {1}", returned, with_cost)
 
 
-NUMERIC_KINDS = ("index", "date", "money", "weight")
+NUMERIC_KINDS = ("index", "date", "money", "weight", "count")
 CELL_PAD = 3.0  # pt levo i desno u ćeliji PDF tabele
 FONT_SIZES = (9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5)  # PDF: najveća veličina slova pri kojoj sve kolone staju bez lomljenja reči
 MAX_TEXT_WIDTH_MM = 70  # duža polja (adresa, napomena) se prelamaju u više redova
@@ -642,17 +643,18 @@ def export_monthly_pdf(report, path: Path, pages: list | None = None) -> Path:
     total_style = ParagraphStyle("u", parent=cell_style, fontName=bold)
 
     def line(fig) -> list[str]:
-        return [str(fig.count), str(fig.delivered), str(fig.returned), str(fig.not_delivered - fig.returned),
+        return [str(fig.count), str(fig.packages), str(fig.delivered), str(fig.returned),
+                str(fig.not_delivered - fig.returned),
                 format_amount(fig.postage_sender), format_amount(fig.postage_invoiced),
                 format_amount(fig.postage_not_invoiced), format_amount(fig.cod_total), format_amount(fig.cod_paid),
                 format_amount(fig.cod_unpaid), format_amount(fig.return_cost)]
 
-    labels = [tr("Pošiljaka"), tr("Isporučeno"), tr("Vraćeno"), tr("U toku"), tr("Poštarina"), tr("Fakturisano"),
+    labels = [tr("Pošiljaka"), tr("Paketa"), tr("Isporučeno"), tr("Vraćeno"), tr("U toku"), tr("Poštarina"), tr("Fakturisano"),
               tr("Nefakturisano"), tr("Otkup"), tr("Isplaćeno"), tr("Neisplaćeno"), tr("Trošak povrata")]
     data = [[Paragraph(_escape(tr("Kurir")), head_style)] + [Paragraph(_escape(x), head_right) for x in labels]]
     data += [[Paragraph(_escape(name), cell_style)] + line(fig) for name, fig in report.couriers]
     data.append([Paragraph(_escape(tr("Ukupno")), total_style)] + line(report.total))
-    table = Table(data, colWidths=[w * mm for w in (35, 20, 20, 19, 19, 24, 23, 24, 24, 23, 24, 22)], repeatRows=1)
+    table = Table(data, colWidths=[w * mm for w in (32, 19, 16, 20, 17, 16, 23, 23, 24, 23, 22, 23, 19)], repeatRows=1)
     table.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (-1, -1), regular),
         ("FONTNAME", (0, -1), (-1, -1), bold),
@@ -667,7 +669,8 @@ def export_monthly_pdf(report, path: Path, pages: list | None = None) -> Path:
     total = report.total
     notes = [tr("Iznosi su u RSD. Poštarina je ona koju plaća pošiljalac. Poštarina i otkup se vode odvojeno."),
              tr("Pošiljka pripada mesecu po datumu slanja, a dok ga nema — po datumu unosa. Fakturisano i isplaćeno je "
-                "stanje na dan pravljenja izveštaja.")]
+                "stanje na dan pravljenja izveštaja."),
+             tr("Pošiljka bez upisanog broja paketa računa se kao jedan paket.")]
     if total.returned:
         notes.append(tr("Trošak povrata") + " — " + return_note(total.return_cost_count, total.returned) + ".")
     story = [
@@ -761,6 +764,8 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
                 line.append(cell(value, fmt="DD.MM.YYYY"))
             elif c.kind == "money":
                 line.append(cell(getattr(row, c.key), fmt=MONEY_FORMAT))  # Decimal -> Excel broj
+            elif c.kind == "count":
+                line.append(getattr(row, c.key))
             elif c.kind == "weight":  # kg kao Excel broj (iz celih grama, bez float zaokruživanja)
                 grams = row.weight_g  # opšti format: 2,5 i 3 (bez suvišne decimalne tačke)
                 line.append(Decimal(grams) / 1000 if grams else None)

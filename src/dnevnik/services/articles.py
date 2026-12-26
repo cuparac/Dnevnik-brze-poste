@@ -17,7 +17,7 @@ from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
 from dnevnik.services.pricing import format_weight, parse_weight
-from dnevnik.services.tables import ImportField, Table, save_template
+from dnevnik.services.tables import WRITE_BATCH, ImportField, Progress, Table, no_progress, save_template
 
 ACTION_NEW = tr("Novo")
 ACTION_UPDATE = tr("Izmena")
@@ -164,12 +164,14 @@ def _get(table_row: list[str], mapping: dict[str, int | None], key: str) -> str:
     return table_row[idx].strip() if idx is not None and idx < len(table_row) else ""
 
 
-def preview_articles(session: Session, table: Table, mapping: dict[str, int | None]) -> ImportPreview:
+def preview_articles(session: Session, table: Table, mapping: dict[str, int | None],
+                     progress: Progress = no_progress) -> ImportPreview:
     """Svaki red: novo, izmena (ista šifra, drugi naziv/težina), bez izmene ili greška. U bazu se ne upisuje."""
     existing = {a.code.lower(): a for a in session.scalars(select(Article))}
     seen: set[str] = set()
     items = []
-    for number, row in zip(table.row_numbers, table.rows):
+    for done, (number, row) in enumerate(zip(table.row_numbers, table.rows)):
+        progress(done, len(table.rows))
         values = {f.key: _get(row, mapping, f.key) for f in FIELDS}
         if mapping.get("weight") is None:
             values.pop("weight")
@@ -195,22 +197,30 @@ def preview_articles(session: Session, table: Table, mapping: dict[str, int | No
     return ImportPreview(items)
 
 
-def apply_articles(session: Session, preview: ImportPreview) -> tuple[int, int]:
-    """Upisuje nove artikle i izmene postojećih (iste šifre). Vraća (novih, izmenjenih)."""
+def apply_articles(session: Session, preview: ImportPreview, progress: Progress = no_progress) -> tuple[int, int]:
+    """Upisuje nove artikle i izmene postojećih (iste šifre). Vraća (novih, izmenjenih).
+
+    Postojeći artikli se pročitaju jednom: pretraga baze za svaki red je kod 12.000 artikala trajala minutima."""
+    existing = {a.code.lower(): a for a in session.scalars(select(Article).order_by(Article.id.desc()))}
     new = updated = 0
-    for item in preview.to_write:
+    rows = preview.to_write
+    for done, item in enumerate(rows, start=1):
         values = item.values
         clean = _values(ArticleInput(values["code"], values["name"], values.get("weight", "")))
-        old = _find_code(session, clean["code"])
+        key = clean["code"].lower()
+        old = existing.get(key)
         if old is None:
-            session.add(Article(**clean))
+            existing[key] = article = Article(**clean)
+            session.add(article)
             new += 1
         else:
             old.name = clean["name"]
             if "weight" in values:  # bez kolone težine u fajlu težina ostaje
                 old.weight_g = clean["weight_g"]
             updated += 1
-        session.flush()
+        if done % WRITE_BATCH == 0:
+            session.flush()
+            progress(done, len(rows))
     session.commit()
     return new, updated
 

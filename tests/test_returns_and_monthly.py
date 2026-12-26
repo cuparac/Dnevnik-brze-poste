@@ -158,7 +158,7 @@ def test_monthly_report(session, two_companies, tmp_path, monkeypatch):
     tables, real = [], platypus.Table
     monkeypatch.setattr(platypus, "Table", lambda data, **kw: tables.append(data) or real(data, **kw))
     assert export_monthly_pdf(report, tmp_path / "m.pdf").read_bytes().startswith(b"%PDF")
-    assert tables[0][-1][1:] == ["3", "1", "1", "1", "600,00", "0,00", "600,00", "1.000,00", "0,00", "1.000,00",
+    assert tables[0][-1][1:] == ["3", "3", "1", "1", "1", "600,00", "0,00", "600,00", "1.000,00", "0,00", "1.000,00",
                                  "250,00"]
 
 

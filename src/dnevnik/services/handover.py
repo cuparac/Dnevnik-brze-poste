@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from dnevnik.db.models import Company, Courier, Shipment
 from dnevnik.i18n import tr
 from dnevnik.money import ZERO
-from dnevnik.services import ValidationError, pricing
+from dnevnik.services import ValidationError
 from dnevnik.services.finance import company_details
 from dnevnik.services.shipments import SOURCE_HANDOVER, set_picked_up
 
@@ -25,7 +25,7 @@ class HandoverLine:
     address: str
     city: str
     tracking_number: str
-    packages: int | None  # None = težine paketa nisu upisane, pa se broj paketa ne zna
+    packages: int | None  # None = broj paketa nije upisan
     weight_g: int | None
     cod_amount: Decimal
 
@@ -68,7 +68,7 @@ def waiting_counts(session: Session) -> dict[tuple[int, int], int]:
 
 def _line(s: Shipment) -> HandoverLine:
     return HandoverLine(s.id, s.recipient_name, s.address or "", s.city or "", s.tracking_number or "",
-                        len(pricing.split_weights(s.package_weights, s.weight_g)) or None, s.weight_g,
+                        s.package_count, s.weight_g,
                         s.cod_amount or ZERO)
 
 

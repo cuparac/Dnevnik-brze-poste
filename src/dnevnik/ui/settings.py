@@ -27,6 +27,7 @@ from dnevnik.services.shipments import (DEFAULT_CLAIM_DAYS, DEFAULT_COD_LATE_DAY
                                         claim_limit, late_limits, save_claim_limit, save_late_limits)
 from dnevnik.ui import appearance, dialogs
 from dnevnik.ui.backup import FolderField
+from dnevnik.ui.status_bar import STATUS_KEYS, StatusPartsEditor
 from dnevnik.ui.widgets import screen_area
 
 LANGUAGE_CODES = [code for code, _name in LANGUAGES]
@@ -50,6 +51,9 @@ class Values:
     second_folder: str = ""
     api_access: dict[str, str] = field(default_factory=dict)  # ime podešavanja (po firmi) → vrednost
     claim_days: int = DEFAULT_CLAIM_DAYS
+    status_order: tuple[str, ...] = STATUS_KEYS  # donja traka: redosled i šta je isključeno
+    status_hidden: frozenset[str] = frozenset()
+    status_locked: bool = False
 
 
 def default_values(db_path: Path) -> Values:
@@ -68,7 +72,7 @@ class SettingsDialog(wx.Dialog):
 
         # Kartice (1.2.5, zahtev vlasnika): prozor ostaje mali i na manjem ekranu; dugmad su uvek vidljiva.
         self.book = wx.Notebook(self)
-        tabs = {name: wx.Panel(self.book) for name in ("general", "backup", "couriers", "updates")}
+        tabs = {name: wx.Panel(self.book) for name in ("general", "status", "backup", "couriers", "updates")}
 
         # Opšte
         general = wx.StaticBoxSizer(wx.VERTICAL, tabs["general"], tr("Izgled i prikaz"))
@@ -108,6 +112,11 @@ class SettingsDialog(wx.Dialog):
             for ctrl in (wx.StaticText(lb, label=label), field, wx.StaticText(lb, label=unit)):
                 limit_grid.Add(ctrl, 0, wx.ALIGN_CENTER_VERTICAL)
         limits.Add(limit_grid, 0, wx.ALL, 8)
+
+        # Donja traka glavnog prozora (1.2.12, zahtev vlasnika)
+        status = wx.StaticBoxSizer(wx.VERTICAL, tabs["status"], tr("Podaci u donjoj traci"))
+        self.status_parts = StatusPartsEditor(status.GetStaticBox())
+        status.Add(self.status_parts.sizer, 0, wx.EXPAND | wx.ALL, 8)
 
         # Rezervne kopije
         backup = wx.StaticBoxSizer(wx.VERTICAL, tabs["backup"], tr("Automatska rezervna kopija"))
@@ -233,6 +242,7 @@ class SettingsDialog(wx.Dialog):
         buttons.Add(cancel, 0)
 
         for name, title, boxes in (("general", tr("Opšte"), (general, limits)),
+                                   ("status", tr("Donja traka"), (status,)),
                                    ("backup", tr("Rezervne kopije"), (backup,)),
                                    ("couriers", tr("API"), (api,)),
                                    ("updates", tr("Ažuriranja"), (upd,))):
@@ -256,6 +266,9 @@ class SettingsDialog(wx.Dialog):
         self.SetMinSize(self.GetSize())
         self.CentreOnParent()
 
+    def select_page(self, name: str) -> None:
+        self.book.SetSelection(self.book.FindPage(self.tabs[name]))
+
     # --- vrednosti -----------------------------------------------------------------------
     def load(self) -> Values:
         with self.db.session() as s:
@@ -277,7 +290,9 @@ class SettingsDialog(wx.Dialog):
         return Values(look, self.frame.checkboxes_shown(), self.frame.paged, cfg.enabled, str(cfg.folder),
                       cfg.keep, update_check, language=language if language in LANGUAGE_CODES else SERBIAN,
                       late_days=late_days, cod_late_days=cod_late_days, second_enabled=cfg.second_enabled,
-                      second_folder=str(cfg.second_folder or ""), api_access=api_access, claim_days=claim_days)
+                      second_folder=str(cfg.second_folder or ""), api_access=api_access, claim_days=claim_days,
+                      status_order=self.frame.status_order, status_hidden=self.frame.hidden_status,
+                      status_locked=self.frame.status_locked)
 
     def show(self, v: Values) -> None:
         self.language.SetSelection(LANGUAGE_CODES.index(v.language))
@@ -291,6 +306,7 @@ class SettingsDialog(wx.Dialog):
         self.late_days.SetValue(v.late_days)
         self.cod_late_days.SetValue(v.cod_late_days)
         self.claim_days.SetValue(v.claim_days)
+        self.status_parts.show(v.status_order, v.status_hidden, v.status_locked)
         self.second_enabled.SetValue(v.second_enabled)
         self.second_folder.SetPath(v.second_folder)
         self.api_access = dict(v.api_access)
@@ -305,7 +321,8 @@ class SettingsDialog(wx.Dialog):
                       self.backup_keep.GetValue(), self.update_check.GetValue(), self.clear_pending,
                       LANGUAGE_CODES[self.language.GetSelection()], self.late_days.GetValue(),
                       self.cod_late_days.GetValue(), self.second_enabled.GetValue(),
-                      self.second_folder.GetPath().strip(), dict(self.api_access), self.claim_days.GetValue())
+                      self.second_folder.GetPath().strip(), dict(self.api_access), self.claim_days.GetValue(),
+                      self.status_parts.order, self.status_parts.hidden(), self.status_parts.locked.GetValue())
 
     def _load_api_companies(self, companies: list[tuple[int, str, bool]], access: dict[str, str]) -> None:
         """Izbor firme: zajednički pristup i aktivne firme (arhivirana samo ako ima svoj pristup). Uz jednu firmu bez
@@ -411,7 +428,7 @@ class SettingsDialog(wx.Dialog):
             for setting in (postexpress_api.USER_SETTING, postexpress_api.PASSWORD_SETTING)}) > 1]
         if incomplete:
             self.api_company.SetSelection(self.api_companies.index(incomplete[0]))
-            self.book.SetSelection(self.book.FindPage(self.tabs["couriers"]))  # pokaži polja na koja se greška odnosi
+            self.select_page("couriers")  # pokaži polja na koja se greška odnosi
             self.api_courier.SetStringSelection(postexpress_api.COURIER_NAME)
             self._show_api_courier()
             dialogs.show_errors(self, [tr("Za Post Express upišite i korisničko ime i lozinku (ili oba polja ostavite "
@@ -438,6 +455,9 @@ class SettingsDialog(wx.Dialog):
             self.frame.set_checkboxes(v.checkboxes)
         if v.paged != self.frame.paged:
             self.frame.set_paged(v.paged)
+        if ((v.status_order, v.status_hidden, v.status_locked)
+                != (self.frame.status_order, self.frame.hidden_status, self.frame.status_locked)):
+            self.frame.set_status_layout(v.status_order, v.status_hidden, v.status_locked)
         self.frame.set_auto_update(v.update_check)
         if ((v.late_days, v.cod_late_days, v.claim_days)
                 != (self.saved.late_days, self.saved.cod_late_days, self.saved.claim_days)):

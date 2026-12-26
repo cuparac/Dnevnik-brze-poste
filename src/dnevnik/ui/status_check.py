@@ -22,7 +22,7 @@ from dnevnik.services import ValidationError, cityexpress_api, postexpress_api
 from dnevnik.services.courier_api import CourierApiError
 from dnevnik.services.status_check import CheckItem, apply_check, check_items
 from dnevnik.ui import dialogs
-from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, small_screen
+from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, small_screen, window_timer
 
 # Zamenjivo u testovima (da se pregledač ne otvara, odnosno da se simulira zauzet clipboard).
 launch_browser = wx.LaunchDefaultBrowser
@@ -99,8 +99,7 @@ class WaitDialog(wx.Dialog):
         stop = wx.Button(self, wx.ID_CANCEL, tr("Prekini"))
         stop.Bind(wx.EVT_BUTTON, lambda e: self.finish(wx.ID_CANCEL))
         self.Bind(wx.EVT_CLOSE, lambda e: self.finish(wx.ID_CANCEL))
-        self.timer = wx.Timer(self)  # samo pomera traku
-        self.Bind(wx.EVT_TIMER, lambda e: self.gauge.Pulse(), self.timer)
+        self.timer = window_timer(self, self.gauge.Pulse)  # samo pomera traku
         self.timer.Start(100)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(wx.StaticText(self, label=tr("Čeka se odgovor kurira…")), 0, wx.ALL, 12)

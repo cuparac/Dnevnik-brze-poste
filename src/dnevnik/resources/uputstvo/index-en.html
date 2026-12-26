@@ -136,7 +136,7 @@
         (usually <code>C:\Users\<em>user</em>\AppData\Roaming\DnevnikBrzePoste</code>)</li>
     <li><strong>Mac:</strong> <code>~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3</code></li>
   </ul>
-  <p>The exact path of the database is shown in the bottom right corner of the main window and in
+  <p>The exact path of the database is shown in
      <span class="meni">Help → About…</span>. Your data stays on your computer. The program goes online only to check for a
      new version (it sends only the name and version of the program) and when you ask for a status from City Express or
      Post Express (it sends that courier the number of that shipment and your API key, or user name and password).</p>
@@ -161,7 +161,7 @@
   <ul>
     <li><strong>Menu</strong> (File, Shipments, Finance, Lists, View, Reports, Help) — all the program's actions.</li>
     <li><strong>Buttons</strong> for the most common actions: New shipment, Edit, Copy shipment, Delete, Change status…,
-        History, Invoice…, COD payout…. Less common actions are in the menu:
+        History, Read statuses, Invoice…, COD payout…. Less common actions are in the menu:
         <span class="meni">Reports → Statistics…</span>, <span class="meni">Reports → PDF report…</span>,
         <span class="meni">Reports → Excel export…</span> and
         <span class="meni">File → Backups and database restore…</span>.</li>
@@ -170,8 +170,11 @@
     <li><strong>Status bar</strong> at the bottom: the number of shipments shown; the total postage paid by the sender
         and how much of it is not invoiced; the total COD and how much is not paid out; the <strong>total weight</strong>
         (the program adds up the package weights; if some shipments have no weight, it says how many do, e.g. “10 of 30
-        shipments”); <strong>what is late</strong> (only if something is, <a href="#kasni">chapter 9</a>); the path of the
-        database. The totals cover the shipments currently shown (after filtering).</li>
+        shipments”); <strong>what is late</strong> (only if something is, <a href="#kasni">chapter 9</a>); the
+        <strong>sort order</strong> of the table. Choose what is shown, and in which order, in
+        <a href="#podesavanja">Settings</a>, tab <em>Status bar</em>; items can also be turned on and off in
+        <span class="meni">View → Status bar</span> or by right-clicking the bar. You can also
+        change the order by dragging an item left or right with the mouse; <em>Lock the order</em> in the same menu prevents that. The totals cover the shipments currently shown (after filtering).</li>
   </ul>
   <p>On a smaller screen the buttons and filters move to the next row, and the window opens over the whole screen.</p>
 </section>
@@ -249,7 +252,8 @@
     <li><strong>Sender company and courier.</strong> The company is the one selected in the main window, and the courier
         is the one you chose for the last shipment you entered (the first time, the first on the list).</li>
     <li><strong>Ship date</strong> is the date when the courier picked up the shipment, so it is empty for a new one (the
-        program remembers the entry date itself — the “Created” column). When you tick <em>Picked up</em>, today's date is
+        program remembers the entry date itself — the “Created” column; correct it in <em>Edit</em>, field <em>Entry date</em>, and
+        the change is written to the history). When you tick <em>Picked up</em>, today's date is
         filled in; if you forgot to tick it in time, correct the date by hand. Type the date as day, month and year,
         digits only — the dots are added automatically (<code>05122026</code> → <code>05.12.2026.</code>, 5 December);
         the <em>Calendar…</em> button opens a calendar.</li>
@@ -266,8 +270,10 @@
         yourself, the program suggests it afterwards. The recipient window works the same way.</li>
     <li><strong>Article.</strong> Type a <strong>code</strong> or a name — the program suggests articles from the
         <a href="#artikli">list of articles</a> (“1001 — Guma 205/55 R16 (9,5 kg)”). An exact code and <kbd>Enter</kbd>
-        fill in the article name at once. If the article has a weight, a package of that weight is added for a single
-        package (with the postage from the price list). You can still type any text in the field.</li>
+        fill in the article name at once, and you can also click a suggestion. If the article has a weight, a package of that
+        weight with that article is added for a single package (with the postage from the price list); the next article you choose
+        adds the next package. When you edit a shipment with one package, choosing another article corrects that package. While
+        editing, the list does not open until you change the text. You can still type any text in the field.</li>
     <li><strong>Recipient type</strong> (individual or legal entity), phone, address, city. For a legal entity the
         <strong>PIB</strong> field appears (9 digits); the PIB is saved with the recipient and filled in automatically the
         next time you choose that recipient from the suggestions.</li>
@@ -282,6 +288,16 @@
               prices of all packages in the price list. <em>Remove</em> deletes the selected package. <kbd>Enter</kbd> in
               the empty field moves to the next field. A weight typed in the field but not added to the list also counts
               as a package.</li>
+          <li><strong>Price per package:</strong> if the price list has no price, enter the price of that package next to the
+              weight. The program adds up the prices of all packages, and you can still enter the total yourself in the
+              <em>Postage</em> field.</li>
+          <li><strong>Articles in a package:</strong> <em>Edit package…</em> (or a double click on the package) opens the weight,
+              price and articles of that package; there can be several. <em>Add package</em> with an empty weight opens the same
+              window for a new package. If you do not enter a weight, it is added up from the chosen articles. The
+              <em>Article</em> field of the shipment is filled in with all the articles, unless you have typed something there
+              yourself.</li>
+          <li><strong>Number of packages (pieces):</strong> for the other types, e.g. <em>Car tyre</em>, enter how many pieces
+              there are. The price from the price list is multiplied by that number.</li>
         </ul>
         <em>Not specified</em> means a shipment without a type; you enter the postage yourself.
         <strong>Manual postage:</strong> you can always enter or correct the postage yourself. It applies only to that
@@ -443,6 +459,11 @@
         those you do not want and click <em>Save checked</em>. Shipments already delivered or returned in the program are not
         checked. <em>Cancel</em> stops the check, and the suggestions received so far stay. If the courier refuses the access or
         there is no connection, the program does not try again with the same access.</li>
+    <li><strong>Reading all statuses:</strong> the <em>Read statuses</em> button
+        (<span class="meni">Shipments → Read all statuses from couriers…</span>) asks the courier about all shipments of the
+        chosen company that are still in progress, without selecting them and regardless of the filters. The window lists only the
+        shipments whose status has changed: what the program has and what the courier says. Below it says how many are unchanged,
+        and which were not checked and why. The changes are saved when you click <em>Save checked</em>.</li>
     <li><strong>All statuses of one shipment:</strong> double-clicking that courier's shipment number in the table (or
         right-click → <span class="meni">Courier statuses…</span>) opens a window with all of the courier's statuses,
         newest first, and a suggested status. <em>Save suggestion</em> saves it, <em>Refresh</em> asks the courier again.
@@ -508,7 +529,9 @@
   <ul>
     <li><strong>Window size:</strong> the program remembers the size and position of the main window and whether it was
         maximized, so next time (also after an update) it opens the same way.</li>
-    <li><strong>Sorting:</strong> click a column heading — ascending, click again for descending.</li>
+    <li><strong>Sorting:</strong> click a column heading — ascending, click again for descending. The arrow in the
+        heading shows the column and direction (▲ smallest to largest, ▼ largest to smallest), and the status bar says the same in
+        words. <span class="meni">View → Order of entry (newest first)</span> brings back the original order.</li>
     <li><strong>Column order:</strong> drag a column heading to another place. The program remembers the order (also for
         reports).</li>
     <li><strong>Column widths:</strong> drag the edge between column headings. The program remembers the width of every
@@ -579,8 +602,8 @@
      invoice the postage or to credit it. Print it, or save it and send it to the courier yourself. Shipments delivered after the
      deadline are in the view <a href="#kasni">Delivered late</a>.</p>
   <h3 id="pracenje-reklamacija">Tracking claims</h3>
-  <p>When you save or print the claim PDF, the program records it under the next number (e.g. 3/2026). If you only close the
-     preview, nothing is recorded. If one of the selected shipments has already been claimed, the program says so and asks
+  <p>A claim is recorded as soon as you confirm it, under the next number (e.g. 3/2026), and is on the list at once. You do not
+     have to save or print the PDF then: you can do it later from the list. If one of the selected shipments has already been claimed, the program says so and asks
      whether to continue. <span class="meni">Finance → Claims…</span> shows the claims of the chosen company and year: how much
      was claimed, approved, rejected and is still waiting.</p>
   <ul>
@@ -642,7 +665,7 @@
   <p><span class="meni">Reports → PDF report…</span> and <span class="meni">Reports → Excel export…</span> make a report of
      the shipments currently shown in the table (after filtering), with a summary at the end. Before saving you choose the
      columns (by default the ones visible in the table, in the same order; the buttons <em>All</em> and <em>None</em>); the
-     row number is always first. The columns <em>Shipment type</em>, <em>Weight (kg)</em> and <em>Return cost</em> are not in the table but are
+     row number is always first. The columns <em>Shipment type</em>, <em>Number of packages</em>, <em>Weight (kg)</em> and <em>Return cost</em> are not in the table but are
      offered here (they are on in the Excel export; tick them for the PDF if you want them).</p>
   <ul>
     <li><strong>Summary</strong>: number of shipments, <strong>total weight</strong> (the program adds up the shipment
@@ -665,7 +688,8 @@
      documents (chapter 11).</p>
   <h3 id="mesecni">Monthly report</h3>
   <p><span class="meni">Reports → Monthly report…</span> makes a PDF for the chosen company (or all companies) and month; the
-     previous month is offered. For each courier and in total it shows: number of shipments, delivered, returned, in progress,
+     previous month is offered. For each courier and in total it shows: number of shipments, number of packages
+     (a shipment without an entered number counts as one), delivered, returned, in progress,
      postage (paid by sender), invoiced, not invoiced, COD, paid out, not paid out and return cost.</p>
   <p>A shipment belongs to a month by its ship date or, until it has one, by its entry date. The invoiced and paid out amounts
      are as of the day you make the report, so they can change later.</p>
@@ -697,6 +721,7 @@
         the file column for each field, or “— do not import —”. Required: for articles the code and name, for recipients the
         name / full name.</li>
     <li>The program shows <strong>every row</strong> before writing: new, change/fill in, no change or error with a message.
+        With a larger file a bar shows how many rows are done out of the total, and the percentage.
         <em>Import</em> writes the data only after you confirm.</li>
   </ol>
   <ul>
@@ -806,7 +831,7 @@
   <h3 id="podesavanja">Settings</h3>
   <p><span class="meni">File → Settings…</span> (<kbd>Ctrl</kbd>+<kbd>,</kbd>; on a Mac in the program's menu
      <em>Dnevnik brze pošte → Settings…</em>, <kbd>⌘</kbd>+<kbd>,</kbd>) keeps the settings in one place, divided into the tabs <em>General</em> (language,
-     appearance and view, deadlines), <em>Backups</em>, <em>API</em> (courier access) and <em>Updates</em>:</p>
+     appearance and view, deadlines), <em>Status bar</em>, <em>Backups</em>, <em>API</em> (courier access) and <em>Updates</em>:</p>
   <ul>
     <li><strong>Jezik / Language:</strong> Serbian or English. After <em>Save</em> the program offers to restart itself
         (<em>Restart</em>); if you choose <em>Later</em>, the language changes at the next start. It applies to the windows,
@@ -816,6 +841,11 @@
     <li><strong>Appearance and view:</strong> appearance (see below), selection checkboxes, showing shipments in pages.</li>
     <li><strong>Deadlines:</strong> after how many days a shipment or COD is <a href="#kasni">late</a>, and how many days to wait for
         an answer to a <a href="#pracenje-reklamacija">claim</a>.</li>
+    <li><strong>Status bar:</strong> tick the items you want to see at the bottom of the main window, and change their order with
+        <em>Move up</em> and <em>Move down</em> (the first in the list is on the far left). You can
+        do the same by dragging with the mouse in the bar itself. <em>Lock the order</em> prevents both until you turn it off. The <em>Show status bar</em>
+        checkbox turns the whole bar off. Short messages, e.g. that a number was copied, are shown even when the number of
+        shipments is off.</li>
     <li><strong>Automatic backup:</strong> a backup every time the program closes, the folder and how many of the latest backups are kept
         (the same as in the <a href="#kopije">Backups</a> window); optionally a second backup in another place.</li>
     <li><strong>Status check through the courier:</strong> on the “API” tab you choose the courier (and the company, if you have several) — the City Express API key, the Post Express
@@ -827,7 +857,7 @@
      something, the program asks: <em>Save</em>, <em>Don't save</em> (everything stays as it was) or <em>Go back</em> (the
      window stays open). Without changes the window closes without asking.</p>
   <p><em>Restore default settings</em> fills the window with the original values (the original appearance, no checkboxes or
-     pages, deadlines of 5, 14 and 15 days, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, second backup off, update check on, no
+     pages, the full status bar with its order unlocked, deadlines of 5, 14 and 15 days, automatic backup on — 7 backups in the <code>rezervne-kopije</code> folder next to the database, second backup off, update check on, no
      reminder); this too is saved only with <em>Save</em>. The layout and widths of the table columns, the language and the courier access you entered (API key, user name and password) are not
      changed here.</p>
   <p>The same settings are also available in the menus (Appearance, View, Help) and in the Backups window — whatever you change

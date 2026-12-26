@@ -70,6 +70,7 @@ class ShipmentTable(gridlib.GridTableBase):
     def __init__(self):
         super().__init__()
         self.rows: list[ShipmentRow] = []
+        self.sort_col, self.sort_desc = -1, True  # kolona po kojoj je poređano (-1 = po unosu)
         self.offset = 0  # redni broj prvog reda (prikaz po stranama: druga strana počinje od 31, ...)
 
     def GetNumberRows(self):
@@ -79,7 +80,8 @@ class ShipmentTable(gridlib.GridTableBase):
         return len(COLUMNS)
 
     def GetColLabelValue(self, col):
-        return COLUMNS[col].label
+        label = COLUMNS[col].label
+        return label if col != self.sort_col else ("▼ " if self.sort_desc else "▲ ") + label
 
     def IsEmptyCell(self, row, col):
         return False

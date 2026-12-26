@@ -226,6 +226,10 @@ class Shipment(Base):
     package_type: Mapped[str | None] = mapped_column(String(100))
     weight_g: Mapped[int | None] = mapped_column(Integer)
     package_weights: Mapped[str | None] = mapped_column(String(500))
+    # Od migracije 0015: broj paketa (komada), i za posebne vrste bez težine (npr. broj guma), i cena i artikli svakog
+    # paketa (JSON, vidi `pricing.Package`).
+    package_count: Mapped[int | None] = mapped_column(Integer)
+    package_details: Mapped[str | None] = mapped_column(Text)
     # Koliko je firmu koštao povrat (od migracije 0012); računa se samo dok je status „Vraćena“, prazno = nije upisano.
     return_cost: Mapped[Decimal | None] = mapped_column(Money)
     # Dan isporuke (od migracije 0013); postoji samo uz status „Isporučena“, prazno = ne zna se.

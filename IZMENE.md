@@ -5,6 +5,22 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.12 — 26.12.2026.
+
+- Predlozi primalaca, artikala i mesta biraju se i mišem. Pri izmeni pošiljke lista artikala se više ne otvara sama.
+- Svaki paket može da ima svoju cenu (kada je nema u cenovniku) i jedan ili više artikala. Ukupna poštarina i dalje može da
+  se upiše ručno.
+- Za putničku gumu i druge vrste koje nisu pojedinačni paket upisuje se broj komada, a cena iz cenovnika se množi.
+- Dugme „Očitaj statuse“: program pita City Express i Post Express za sve pošiljke u toku i pokaže samo šta se promenilo.
+- Uvoz artikala, primalaca i pošiljaka je mnogo brži, a traka pokazuje koliko je redova urađeno i procenat.
+- Strelica u naslovu kolone i tekst u donjoj traci pokazuju po čemu je tabela poređana i kojim smerom.
+- Donja traka je zbijena i bez putanje baze; šta se u njoj vidi i kojim redom birate u *Podešavanja → Donja traka*.
+  Redosled se menja i povlačenjem mišem u samoj traci, a može i da se zaključa.
+- Datum unosa pošiljke može da se ispravi u *Izmeni*.
+- Reklamacija kuriru se zapiše čim je potvrdite; PDF možete da sačuvate ili odštampate i kasnije.
+- Mesečni izveštaj prikazuje i broj paketa, a u izvozu je nova kolona „Broj paketa“.
+- Ispravljeno rušenje programa kada se prozor zatvori odmah posle kucanja u pretragu.
+
 ## 1.2.11 — 24.12.2026.
 
 - Praćenje reklamacija: kada sačuvate ili odštampate reklamaciju kuriru, program je zapiše pod brojem, sa datumom,

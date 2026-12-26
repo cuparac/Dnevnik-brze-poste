@@ -35,6 +35,7 @@ from dnevnik.services.shipments import (
     shipment_to_input,
     update_shipment,
 )
+from dnevnik.services.tables import Progress, no_progress
 from dnevnik.services.tracking import normalize_tracking
 
 
@@ -236,7 +237,7 @@ def _find_header(ws) -> tuple[int, dict[str, int], list[str]]:
 
 
 def preview_import(session: Session, path: Path, default_company_id: int | None,
-                   update_existing: bool = False) -> ImportPreview:
+                   update_existing: bool = False, progress: Progress = no_progress) -> ImportPreview:
     """Čita fajl i proverava svaki red; ništa ne upisuje u bazu."""
     from openpyxl import load_workbook
     path = Path(path)
@@ -246,6 +247,7 @@ def preview_import(session: Session, path: Path, default_company_id: int | None,
         raise ImportFileError(tr("Fajl nije moguće otvoriti kao Excel (.xlsx): {0}", err)) from err
     try:
         ws = wb.worksheets[0]
+        total = ws.max_row or 0
         header_row, columns, unknown = _find_header(ws)
         companies = {_fold(c.name): c for c in session.scalars(select(Company))}
         couriers = {_fold(c.name): c for c in session.scalars(select(Courier))}
@@ -253,6 +255,8 @@ def preview_import(session: Session, path: Path, default_company_id: int | None,
         seen: set[tuple[int, str]] = set()
         rows: list[ImportRow] = []
         for r_idx, values in enumerate(ws.iter_rows(min_row=header_row + 1, values_only=True), start=header_row + 1):
+            progress(r_idx, max(total, r_idx))
+
             def get(key):
                 i = columns.get(key)
                 return values[i] if i is not None and i < len(values) else None
@@ -381,11 +385,13 @@ class ImportResult:
     skipped: int
 
 
-def run_import(session: Session, preview: ImportPreview) -> ImportResult:
+def run_import(session: Session, preview: ImportPreview, progress: Progress = no_progress) -> ImportResult:
     """Upisuje redove „Novo“ i „Izmena“ u jednoj transakciji; ako bilo koji red ne prođe, ništa se ne upisuje."""
     created = updated = 0
     try:
-        for row in preview.to_write:
+        rows = preview.to_write
+        for done, row in enumerate(rows):
+            progress(done, len(rows))
             try:
                 if row.action == ACTION_NEW:
                     create_shipment(session, row.data, commit=False)

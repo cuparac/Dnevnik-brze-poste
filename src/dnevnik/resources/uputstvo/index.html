@@ -134,7 +134,7 @@
         (obično <code>C:\Users\<em>korisnik</em>\AppData\Roaming\DnevnikBrzePoste</code>)</li>
     <li><strong>Mac:</strong> <code>~/Library/Application Support/DnevnikBrzePoste/dnevnik.sqlite3</code></li>
   </ul>
-  <p>Tačna putanja baze piše u donjem desnom uglu glavnog prozora i u <span class="meni">Pomoć → O programu…</span>.
+  <p>Tačna putanja baze piše u <span class="meni">Pomoć → O programu…</span>.
      Podaci ostaju na vašem računaru. Program se javlja na internet samo kada proverava novu verziju (šalje samo
      naziv i verziju programa) i kada vi zatražite status kod City Express-a ili Post Express-a (tom
      kuriru šalje broj te pošiljke i vaš API ključ, odnosno korisničko ime i lozinku).</p>
@@ -155,7 +155,8 @@
   <ul>
     <li><strong>Meni</strong> (Datoteka, Pošiljke, Finansije, Šifarnici, Prikaz, Izveštaji, Pomoć) — sve radnje programa.</li>
     <li><strong>Dugmad</strong> za najčešće radnje: Nova pošiljka, Izmeni, Kopiraj pošiljku, Obriši, Promeni status…,
-        Istorija, Fakturiši…, Isplata otkupa…. Ređe radnje su u meniju: <span class="meni">Izveštaji → Statistika…</span>,
+        Istorija, Očitaj statuse, Fakturiši…,
+        Isplata otkupa…. Ređe radnje su u meniju: <span class="meni">Izveštaji → Statistika…</span>,
         <span class="meni">Izveštaji → PDF izveštaj…</span>, <span class="meni">Izveštaji → Excel izvoz…</span> i <span class="meni">Datoteka → Rezervne kopije i vraćanje baze…</span>.</li>
     <li><strong>Filteri</strong>: firma, godina, pregled, pretraga, kurir, statusi, ko plaća, otkup, datumi
         (poglavlje 9).</li>
@@ -164,7 +165,10 @@
         koliko od nje nije fakturisano; zbir otkupa i koliko nije isplaćeno; <strong>ukupna težina</strong> (program
         sabira upisane težine paketa; ako neke pošiljke nemaju težinu, piše za koliko je upisana, npr.
         „10 od 30 pošiljaka“); <strong>šta kasni</strong> (samo ako nešto kasni, <a href="#kasni">poglavlje 9</a>);
-        putanja baze. Zbirovi važe za
+        <strong>redosled</strong> tabele. Šta se prikazuje i kojim redom birate u
+        <a href="#podesavanja">Podešavanjima</a>, kartica <em>Donja traka</em>; podaci se uključuju i isključuju i u
+        <span class="meni">Prikaz → Donja traka</span> ili desnim klikom na traku. Redosled se menja i
+        povlačenjem podatka mišem levo ili desno, a <em>Zaključaj redosled</em> u istom meniju to sprečava. Zbirovi važe za
         pošiljke koje su trenutno prikazane (posle filtera).</li>
   </ul>
   <p>Na manjem ekranu dugmad i filteri prelaze u sledeći red, a prozor se otvara preko celog ekrana.</p>
@@ -239,7 +243,8 @@
     <li><strong>Firma pošiljalac i kurirska služba.</strong> Firma je ona izabrana u glavnom prozoru, a kurir je
         onaj koga ste izabrali za poslednju unetu pošiljku (prvi put prvi sa spiska).</li>
     <li><strong>Datum slanja</strong> je datum kada je kurir preuzeo pošiljku, pa je pri unosu prazan (datum unosa
-        program pamti sam — kolona „Kreirano“). Kada označite <em>Kurir preuzeo</em>, upisuje se današnji datum; ako
+        program pamti sam — kolona „Kreirano“; ispravlja se u <em>Izmeni</em>, polje <em>Datum unosa</em>, a promena se vidi u
+        istoriji). Kada označite <em>Kurir preuzeo</em>, upisuje se današnji datum; ako
         ste zaboravili da ga označite na vreme, datum ispravite ručno. Datum se kuca kao cifre — tačke se dodaju same
         (<code>05122026</code> → <code>05.12.2026.</code>); dugme <em>Kalendar…</em> otvara kalendar.</li>
     <li><strong>Primalac.</strong> Dok kucate ime, telefon ili PIB, program nudi ranije primaoce; izbor iz liste
@@ -255,8 +260,10 @@
         nudi. Isto radi i u prozoru primaoca.</li>
     <li><strong>Artikal.</strong> Kucajte <strong>šifru</strong> ili naziv — program nudi artikle iz
         <a href="#artikli">spiska artikala</a> („1001 — Guma 205/55 R16 (9,5 kg)“). Tačna šifra i <kbd>Enter</kbd>
-        odmah upisuju naziv artikla. Ako artikal ima težinu, za pojedinačni paket se sam doda paket te težine (i
-        poštarina iz cenovnika). U polje se i dalje može upisati bilo koji tekst.</li>
+        odmah upisuju naziv artikla, a predlog se bira i mišem. Ako artikal ima težinu, za pojedinačni paket se sam doda paket te
+        težine sa tim artiklom (i poštarina iz cenovnika); sledeći izabrani artikal dodaje sledeći paket. U izmeni pošiljke sa
+        jednim paketom izbor drugog artikla ispravlja taj paket. Lista se u izmeni ne otvara dok ne promenite tekst. U polje se
+        i dalje može upisati bilo koji tekst.</li>
     <li><strong>Vrsta primaoca</strong> (fizičko ili pravno lice), telefon, adresa, mesto. Za pravno lice
         pojavljuje se polje <strong>PIB</strong> (9 cifara); PIB se čuva kod primaoca i sledeći put se popuni sam
         kada primaoca izaberete iz predloga.</li>
@@ -270,6 +277,14 @@
               <strong>ukupna težina</strong> (zbir težina paketa), a poštarina je zbir cena svih paketa po
               cenovniku. <em>Ukloni</em> briše izabrani paket. <kbd>Enter</kbd> u praznom polju prelazi na sledeće
               polje. Težina upisana u polje, a nedodata u spisak, takođe se računa kao paket.</li>
+          <li><strong>Cena po paketu:</strong> ako cene nema u cenovniku, pored težine upišite cenu tog paketa. Program sabira
+              cene svih paketa, a ukupnu poštarinu i dalje možete sami da upišete u polje <em>Poštarina</em>.</li>
+          <li><strong>Artikli u paketu:</strong> <em>Izmeni paket…</em> (ili dvoklik na paket) otvara težinu, cenu i artikle tog
+              paketa; može ih biti više. <em>Dodaj paket</em> uz praznu težinu otvara isti prozor za nov paket. Ako težinu ne
+              upišete, sabira se iz izabranih artikala. Polje <em>Artikal</em> pošiljke se samo popuni svim artiklima, osim ako
+              ste u njega nešto sami upisali.</li>
+          <li><strong>Broj paketa (komada):</strong> za ostale vrste, npr. <em>Putnička guma</em>, upišite koliko komada ima.
+              Cena iz cenovnika se množi tim brojem.</li>
         </ul>
         <em>Nije navedeno</em> znači pošiljku bez vrste; poštarinu upisujete sami.
         <strong>Ručna poštarina:</strong> poštarinu uvek možete upisati ili ispraviti sami. Ona važi samo za tu
@@ -424,11 +439,16 @@
         kliknite <em>Upiši štiklirane</em>. Pošiljke koje su u programu već isporučene ili vraćene se ne proveravaju.
         <em>Prekini</em> zaustavlja proveru, a do tada pristigli predlozi ostaju. Ako kurir odbije pristup ili nema
         veze, program ne pokušava dalje sa istim pristupom.</li>
+    <li><strong>Očitavanje svih statusa:</strong> dugme <em>Očitaj statuse</em>
+        (<span class="meni">Pošiljke → Očitaj sve statuse kod kurira…</span>) pita kurira za sve pošiljke izabrane firme koje su
+        još u toku, bez označavanja i bez obzira na filtere. U prozoru su samo pošiljke kod kojih se status promenio: šta piše u
+        programu i šta kod kurira. Ispod piše koliko ih je bez promene i koje nisu proverene i zašto. Promene se upisuju
+        na <em>Upiši štiklirane</em>.</li>
     <li><strong>Svi statusi jedne pošiljke:</strong> dvoklik na broj pošiljke tog kurira u tabeli (ili desni klik
         → <span class="meni">Statusi kod kurira…</span>) otvara prozor sa svim statusima kod kurira, najnoviji
         prvi, i predlogom statusa. <em>Upiši predlog</em> ga upisuje, <em>Osveži</em> ponovo pita kurira.
         Dvoklik na ostale kolone i dalje otvara izmenu pošiljke.</li>
-    <li>Program pita kurira samo kada vi to zatražite (dugme, prozor sa statusima ili provera označenih), pošiljku po
+    <li>Program pita kurira samo kada vi to zatražite (dugme, prozor sa statusima, provera označenih ili očitavanje svih), pošiljku po
         pošiljku, i od odgovora koristi samo
         statuse pošiljke i njihovo vreme. Ključ, korisničko ime i lozinka se čuvaju u bazi na vašem računaru (pa i u
         rezervnim kopijama), nešifrovani.</li>
@@ -490,7 +510,9 @@
   <ul>
     <li><strong>Veličina prozora:</strong> program pamti veličinu i položaj glavnog prozora i da li je bio uvećan
         preko celog ekrana, pa se sledeći put (i posle ažuriranja) otvara isto.</li>
-    <li><strong>Sortiranje:</strong> klik na naslov kolone — rastuće, ponovni klik opadajuće.</li>
+    <li><strong>Sortiranje:</strong> klik na naslov kolone — rastuće, ponovni klik opadajuće. Strelica u naslovu
+        pokazuje kolonu i smer (▲ od manjeg ka većem, ▼ od većeg ka manjem), a isto rečima piše u donjoj traci.
+        <span class="meni">Prikaz → Redosled po unosu (najnovije prvo)</span> vraća početni redosled.</li>
     <li><strong>Redosled kolona:</strong> prevucite naslov kolone mišem na drugo mesto. Program pamti redosled (i u
         izveštajima).</li>
     <li><strong>Širina kolona:</strong> prevucite ivicu između naslova kolona. Program pamti širinu svake kolone
@@ -553,13 +575,13 @@
   <p>Program ovo ne označava sam, ni kada pošiljka kasni: odlučujete vi. Pošiljku koja je već na fakturi prvo uklonite sa
      fakture. Vraća se u <em>Izmeni</em>, u polju <em>Poštarinu plaća</em>.</p>
   <p id="reklamacija"><strong>Reklamacija kuriru:</strong> filterom <em>Plaća poštarinu: Kurir</em> prikažite takve pošiljke, označite
-     ih (jedna firma i jedan kurir) i izaberite <span class="meni">Finansije → Reklamacija kuriru…</span>. Program napravi PDF
-     sa brojem pošiljke, primaocem, datumom slanja, isporukom, brojem dana i poštarinom, uz molbu da se poštarina ne
+     ih (jedna firma i jedan kurir) i izaberite <span class="meni">Finansije → Reklamacija kuriru…</span>. Kada potvrdite,
+     program zapiše reklamaciju i napravi PDF sa brojem pošiljke, primaocem, datumom slanja, isporukom, brojem dana i poštarinom, uz molbu da se poštarina ne
      fakturiše ili da se odobri. Štampate ga ili ga sačuvate i sami pošaljete kuriru. Isporučene posle roka nalazite u
      pregledu <a href="#kasni">Isporučene sa zakašnjenjem</a>.</p>
   <h3 id="pracenje-reklamacija">Praćenje reklamacija</h3>
-  <p>Kada PDF reklamacije sačuvate ili odštampate, program je zapiše pod sledećim brojem (npr. 3/2026). Ako pregled samo
-     zatvorite, ništa se ne zapisuje. Ako je neka od označenih pošiljaka već reklamirana, program to kaže i pita da li da
+  <p>Reklamacija se zapiše čim je potvrdite, pod sledećim brojem (npr. 3/2026), i odmah je na spisku. PDF ne morate da
+     sačuvate ni da odštampate tada: to možete kasnije, sa spiska. Ako je neka od označenih pošiljaka već reklamirana, program to kaže i pita da li da
      nastavi. <span class="meni">Finansije → Reklamacije…</span> prikazuje reklamacije izabrane firme i godine: koliko je
      traženo, priznato, odbijeno i koliko još čeka.</p>
   <ul>
@@ -619,7 +641,7 @@
   <p><span class="meni">Izveštaji → PDF izveštaj…</span> i <span class="meni">Izveštaji → Excel izvoz…</span> prave izveštaj od pošiljaka koje su trenutno prikazane u tabeli
      (posle filtera), sa zbirnim pregledom na kraju. Pre čuvanja se biraju kolone (podrazumevano one koje su
      vidljive u tabeli, istim redosledom; dugmad <em>Sve</em> i <em>Nijedna</em>); redni broj je uvek prvi. Kolone
-     <em>Vrsta pošiljke</em>, <em>Težina (kg)</em> i <em>Trošak povrata</em> nisu u tabeli, ali se nude ovde (u Excel izvozu su uključene, u
+     <em>Vrsta pošiljke</em>, <em>Broj paketa</em>, <em>Težina (kg)</em> i <em>Trošak povrata</em> nisu u tabeli, ali se nude ovde (u Excel izvozu su uključene, u
      PDF-u ih po želji označite).</p>
   <ul>
     <li><strong>Zbirni pregled</strong>: broj pošiljaka, <strong>ukupna težina</strong> (program sabira težine
@@ -642,7 +664,8 @@
   <p>Faktura i isplata otkupa mogu se odštampati kao PDF iz spiska dokumenata (poglavlje 11).</p>
   <h3 id="mesecni">Mesečni izveštaj</h3>
   <p><span class="meni">Izveštaji → Mesečni izveštaj…</span> pravi PDF za izabranu firmu (ili sve firme) i mesec; ponuđen je
-     prethodni mesec. Za svakog kurira i ukupno piše: broj pošiljaka, isporučeno, vraćeno, u toku, poštarina (koju plaća
+     prethodni mesec. Za svakog kurira i ukupno piše: broj pošiljaka, broj paketa (pošiljka bez
+     upisanog broja paketa računa se kao jedan), isporučeno, vraćeno, u toku, poštarina (koju plaća
      pošiljalac), fakturisano, nefakturisano, otkup, isplaćeno, neisplaćeno i trošak povrata.</p>
   <p>Pošiljka pripada mesecu po datumu slanja, a dok ga nema — po datumu unosa. Fakturisano i isplaćeno je stanje na dan
      kada pravite izveštaj, pa se kasnije može promeniti.</p>
@@ -674,7 +697,8 @@
         svaki podatak izaberite kolonu fajla ili „— ne uvozi se —“. Obavezno: za artikle šifra i naziv, za
         primaoce naziv / ime i prezime.</li>
     <li>Program prikazuje <strong>svaki red</strong> pre upisa: novo, izmena/dopuna, bez izmene ili greška sa
-        porukom. <em>Uvezi</em> upisuje tek posle potvrde.</li>
+        porukom. <em>Uvezi</em> upisuje tek posle potvrde. Kod većeg fajla traka pokazuje koliko je redova obrađeno od ukupnog
+        broja i procenat.</li>
   </ol>
   <ul>
     <li><strong>Artikli:</strong> artikal čija šifra već postoji dobija naziv i težinu iz fajla. Ako kolona težine
@@ -784,7 +808,7 @@
   <h3 id="podesavanja">Podešavanja</h3>
   <p><span class="meni">Datoteka → Podešavanja…</span> (<kbd>Ctrl</kbd>+<kbd>,</kbd>; na Mac-u u meniju programa
      <em>Dnevnik brze pošte → Podešavanja…</em>, <kbd>⌘</kbd>+<kbd>,</kbd>) skuplja podešavanja na jednom mestu, podeljena na kartice <em>Opšte</em> (jezik,
-     izgled i prikaz, rokovi), <em>Rezervne kopije</em>, <em>API</em> (pristup kuririma) i <em>Ažuriranja</em>:</p>
+     izgled i prikaz, rokovi), <em>Donja traka</em>, <em>Rezervne kopije</em>, <em>API</em> (pristup kuririma) i <em>Ažuriranja</em>:</p>
   <ul>
     <li><strong>Jezik / Language:</strong> srpski ili engleski. Posle <em>Sačuvaj</em> program ponudi da
         se sam ponovo pokrene (<em>Pokreni ponovo</em>); ako izaberete <em>Kasnije</em>, jezik se menja pri sledećem
@@ -795,6 +819,11 @@
     <li><strong>Izgled i prikaz:</strong> izgled (vidi ispod), kućice za označavanje redova, prikaz po stranama.</li>
     <li><strong>Rokovi:</strong> posle koliko dana pošiljka, odnosno otkup, <a href="#kasni">kasni</a>, i koliko dana se čeka
         odgovor na <a href="#pracenje-reklamacija">reklamaciju</a>.</li>
+    <li><strong>Donja traka:</strong> štiklirajte podatke koje želite da vidite na dnu glavnog prozora, a dugmadima
+        <em>Pomeri gore</em> i <em>Pomeri dole</em> menjate njihov redosled (prvi sa spiska je skroz levo).
+        Isto možete i povlačenjem mišem u samoj traci. <em>Zaključaj redosled</em> sprečava i jedno i drugo dok ga ne isključite. Celu traku
+        isključuje kvačica <em>Prikaži donju traku</em>. Kratke poruke, npr. da je broj kopiran, vide se i kada je broj
+        pošiljaka isključen.</li>
     <li><strong>Automatska rezervna kopija:</strong> kopija pri svakom zatvaranju, folder i koliko poslednjih kopija se čuva
         (isto kao u prozoru <a href="#kopije">Rezervne kopije</a>); po želji i druga kopija na drugom mestu.</li>
     <li><strong>Provera statusa preko kurira:</strong> na kartici „API“ birate kurira (i firmu, ako ih je više) — API ključ za City Express, korisničko ime i
@@ -807,7 +836,7 @@
      ste izmenili, program pita: <em>Sačuvaj</em>, <em>Ne čuvaj</em> (sve ostaje kako je bilo) ili <em>Vrati
      se</em> (prozor ostaje otvoren). Bez izmena se prozor zatvara bez pitanja.</p>
   <p><em>Vrati podrazumevana podešavanja</em> popuni prozor početnim vrednostima (izgled kao na početku, bez
-     kućica i strana, rokovi 5, 14 i 15 dana, automatska kopija uključena — 7 kopija u folderu <code>rezervne-kopije</code> pored baze,
+     kućica i strana, cela donja traka sa otključanim redosledom, rokovi 5, 14 i 15 dana, automatska kopija uključena — 7 kopija u folderu <code>rezervne-kopije</code> pored baze,
      druga kopija isključena, provera ažuriranja uključena, bez podsećanja); i to se čuva tek na <em>Sačuvaj</em>. Raspored i širine
      kolona tabele, jezik i upisan pristup kuririma (API ključ, korisničko ime i lozinka) se ovde ne menjaju.</p>
   <p>Ista podešavanja su dostupna i u menijima (Izgled, Prikaz, Pomoć) i u prozoru Rezervne kopije — šta god

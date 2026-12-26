@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable, Iterable
+from functools import lru_cache
 from pathlib import Path
 
 LANGUAGE_SETTING = "jezik"
@@ -65,14 +66,23 @@ def tr(text: str, *args) -> str:
     return text.format(*args) if args else text
 
 
-def both_languages(names: Iterable[str], fold: Callable[[str], str]) -> set[str]:
+@lru_cache(maxsize=8)
+def _folded_pairs(fold: Callable[[str], str]) -> tuple[tuple[str, str], ...]:
+    return tuple((fold(serbian), fold(english)) for serbian, english in _english().items())
+
+
+def both_languages(names: Iterable[str], fold: Callable[[str], str]) -> frozenset[str]:
     """Nazivi (posle `fold`) na oba jezika: Excel fajl napravljen na jednom jeziku prepoznaje se i na drugom."""
+    return _both_languages(tuple(names), fold)
+
+
+@lru_cache(maxsize=256)  # uvoz pita isto za svaki red
+def _both_languages(names: tuple[str, ...], fold: Callable[[str], str]) -> frozenset[str]:
     wanted = {fold(n) for n in names}
     out = set(wanted)
-    for serbian, english in _english().items():
-        sr, en = fold(serbian), fold(english)
+    for sr, en in _folded_pairs(fold):
         if sr in wanted:
             out.add(en)
         if en in wanted:
             out.add(sr)
-    return out
+    return frozenset(out)

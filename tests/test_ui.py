@@ -1642,7 +1642,8 @@ def test_checkboxes_hidden_by_default_menu_shows_and_remembers(frame, db):
     bar = frame.GetMenuBar()
     view = bar.GetMenu(bar.FindMenu("Prikaz"))
     assert [i.GetItemLabelText() for i in view.GetMenuItems()] == [
-        "Pretraga", "", "Kućice za označavanje", "Prikaz po stranama"]
+        "Pretraga", "", "Kućice za označavanje", "Prikaz po stranama",
+        "Redosled po unosu (najnovije prvo)", "", "Donja traka"]
     assert not frame.checkboxes_shown() and not frame.checkbox_item.IsChecked()  # podrazumevano kao ranije
     frame.set_checkboxes(True)
     assert frame.checkboxes_shown() and frame.checkbox_item.IsChecked()
@@ -2255,6 +2256,8 @@ def test_price_list_dialog_and_postage_from_price_list(frame, db, no_dialogs, tm
     assert ed.package_list.GetCount() == 2
     ed.package.SetStringSelection("Putnička guma")
     ed._on_package()
+    assert ed.postage.GetValue() == "1.800,00" and ed.count.GetValue() == "2"  # bila su 2 paketa: 2 × 900
+    ed.count.SetValue("1")
     assert ed.postage.GetValue() == "900,00" and ed.packages_g == [] and not ed.packages_box.IsShown()
     ed.Destroy()
 
@@ -2286,7 +2289,7 @@ def test_excel_export_has_package_type_and_weight(frame, db, tmp_path, no_dialog
     frame.refresh()
     assert not any(c.key in EXPORT_ONLY_COLUMNS for c in COLUMNS)  # nisu u glavnoj tabeli
     selected, order = frame.report_columns("xlsx")
-    assert order[order.index("cod_amount") + 1:order.index("cod_amount") + 4] == EXPORT_ONLY_COLUMNS
+    assert order[order.index("cod_amount") + 1:order.index("cod_amount") + 5] == EXPORT_ONLY_COLUMNS
     dlg = ColumnsDialog(frame, "Kolone", selected, order)
     columns = dlg.chosen()
     dlg.Destroy()
@@ -2363,7 +2366,8 @@ def test_article_import_window_with_column_choice_and_pick_by_code(frame, db, no
     assert sd.packages_g == [1250, 9500] and sd.total_weight.GetLabel() == "Ukupna težina: 10,75 kg (2 paketa)"
     with db.session() as s:
         sd.pick_article(find_by_code(s, "2002").id)  # artikal bez težine: paket se ne dodaje
-    assert len(sd.packages_g) == 2 and sd.article.GetValue() == "Ulje 5W30 4L"
+    assert len(sd.packages_g) == 2 and sd.article.GetValue() == (
+        "Kočione pločice prednje, Guma 205/55 R16, Ulje 5W30 4L")  # od 1.2.12: artikli svih paketa
     sd.article.ChangeValue("nepostojeća")
     assert not sd._pick_exact_code()
     sd.recipient.SetValue("Kupac")
@@ -2789,8 +2793,8 @@ def test_settings_city_express_key(frame, db):
 
     dlg = st.SettingsDialog(frame, db)
     assert [dlg.book.GetPageText(i) for i in range(dlg.book.GetPageCount())] == [
-        "Opšte", "Rezervne kopije", "API", "Ažuriranja"]
-    assert dlg.api_courier.GetGrandParent() is dlg.book.GetPage(2)  # pristup kuririma je na kartici API
+        "Opšte", "Donja traka", "Rezervne kopije", "API", "Ažuriranja"]
+    assert dlg.api_courier.GetGrandParent() is dlg.book.GetPage(3)  # pristup kuririma je na kartici API
     assert dlg.city_express_key.GetValue() == "" and not dlg.is_dirty()
     dlg.city_express_key.SetValue("  kljuc-456 ")
     assert dlg.is_dirty()
@@ -2839,7 +2843,7 @@ def test_settings_api_access_per_courier(frame, db, monkeypatch):
     dlg.post_express_user.SetValue(" firma@primer.rs ")
     choose(dlg, "City Express")
     assert not dlg.save() and "Post Express" in errors[-1]  # bez lozinke se ne čuva
-    assert dlg.book.GetSelection() == 2 and shown(dlg) == ["Post Express"]  # otvorena su polja sa greškom
+    assert dlg.book.GetSelection() == 3 and shown(dlg) == ["Post Express"]  # otvorena su polja sa greškom
     dlg.post_express_password.SetValue("taj na ")
     dlg.reset_defaults()
     assert dlg.is_dirty() and dlg.save() and not dlg.is_dirty()

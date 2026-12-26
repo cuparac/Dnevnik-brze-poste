@@ -39,6 +39,42 @@ def release_closed_windows():
             loop.ProcessIdle()
 
 
+def pytest_configure() -> None:
+    _no_restore_question()
+
+
+def _no_restore_question() -> None:
+    """Posle pada procesa macOS pri sledećem pokretanju pita „vratiti prozore?“ i testovi stanu dok neko ne klikne.
+    Važi samo za ovaj proces; podešavanja računara se ne menjaju."""
+    import ctypes
+    import ctypes.util
+    import sys
+
+    if sys.platform != "darwin":
+        return
+    objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+    ctypes.CDLL(ctypes.util.find_library("Foundation"))
+    objc.objc_getClass.restype = objc.sel_registerName.restype = ctypes.c_void_p
+    objc.objc_getClass.argtypes = objc.sel_registerName.argtypes = [ctypes.c_char_p]
+    address = ctypes.cast(objc.objc_msgSend, ctypes.c_void_p).value
+
+    def send(target, name: bytes, *args, types=()):
+        call = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, *types)(address)
+        return call(target, objc.sel_registerName(name), *args)
+
+    # Svoj „autorelease pool“: bez njega objekti ostaju u onom koji pripada wx.App, pa proces pukne pri gašenju.
+    objc.objc_autoreleasePoolPush.restype = ctypes.c_void_p
+    objc.objc_autoreleasePoolPop.argtypes = [ctypes.c_void_p]
+    pool = objc.objc_autoreleasePoolPush()
+    text, pointer = (ctypes.c_char_p,), (ctypes.c_void_p, ctypes.c_void_p)
+    key = send(objc.objc_getClass(b"NSString"), b"stringWithUTF8String:", b"ApplePersistenceIgnoreState", types=text)
+    yes = send(objc.objc_getClass(b"NSNumber"), b"numberWithBool:", True, types=(ctypes.c_bool,))
+    values = send(objc.objc_getClass(b"NSDictionary"), b"dictionaryWithObject:forKey:", yes, key, types=pointer)
+    defaults = send(objc.objc_getClass(b"NSUserDefaults"), b"standardUserDefaults")
+    send(defaults, b"registerDefaults:", values, types=(ctypes.c_void_p,))
+    objc.objc_autoreleasePoolPop(pool)
+
+
 @pytest.fixture(scope="module")
 def wx_app():
     """wx.App živi duže od pojedinačnog testa, da bi zatvoreni prozori mogli da se oslobode."""

@@ -58,6 +58,7 @@ class Figures:
     returned: int = 0
     return_cost: Decimal = field(default_factory=lambda: ZERO)  # samo vraćene pošiljke sa upisanim troškom
     return_cost_count: int = 0
+    packages: int = 0  # pošiljka bez upisanog broja paketa računa se kao jedan paket
 
     @property
     def not_delivered(self) -> int:
@@ -114,6 +115,7 @@ def _measures():
         _sum(case((returned, 1), else_=0)),
         _sum(case((returned, func.coalesce(Shipment.return_cost, 0)), else_=0)),
         func.count(case((returned, Shipment.return_cost))),
+        _sum(func.coalesce(Shipment.package_count, 1)),
     ]
     return cols, inv, paid
 
@@ -121,7 +123,7 @@ def _measures():
 def _figures(row) -> Figures:
     return Figures(int(row[0] or 0), int(row[1] or 0), int(row[2] or 0), from_para(row[3] or 0),
                    from_para(row[4] or 0), from_para(row[5] or 0), from_para(row[6] or 0),
-                   int(row[7] or 0), from_para(row[8] or 0), int(row[9] or 0))
+                   int(row[7] or 0), from_para(row[8] or 0), int(row[9] or 0), int(row[10] or 0))
 
 
 def _query(flt: ShipmentFilter, extra: list):

@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Callable
 
 from dnevnik.i18n import both_languages, tr
 
@@ -71,14 +72,26 @@ def cell_text(value) -> str:
     return str(value).strip()
 
 
+# --- napredak uvoza ----------------------------------------------------------------------
+Progress = Callable[[int, int], None]  # (urađeno, ukupno)
+WRITE_BATCH = 250  # posle koliko redova se upis šalje bazi i javlja napredak
+
+
+def no_progress(_done: int, _total: int) -> None:
+    pass
+
+
 # --- čitanje fajlova ---------------------------------------------------------------------
-def _xlsx_rows(path: Path) -> tuple[str, list[list]]:
+def _xlsx_rows(path: Path, progress: Progress = no_progress) -> tuple[str, list[list]]:
     from openpyxl import load_workbook
 
     wb = load_workbook(path, read_only=True, data_only=True)
     try:
         for ws in wb.worksheets:  # prvi list koji ima podatke (šablon: podaci su na prvom listu)
-            rows = [list(r) for r in ws.iter_rows(values_only=True)]
+            rows, total = [], ws.max_row or 0  # broj redova iz zaglavlja lista (može da nedostaje)
+            for r in ws.iter_rows(values_only=True):
+                rows.append(list(r))
+                progress(len(rows), max(total, len(rows)))
             if any(any(cell_text(v) for v in r) for r in rows):
                 return ws.title, rows
         return "", []
@@ -132,13 +145,13 @@ def _csv_rows(path: Path) -> tuple[str, list[list]]:
     return "", [list(r) for r in csv.reader(text.splitlines(), dialect)]
 
 
-def read_table(path: Path) -> Table:
+def read_table(path: Path, progress: Progress = no_progress) -> Table:
     """Čita prvi list sa podacima; red sa nazivima kolona je prvi red (od prvih 20) sa bar dve popunjene ćelije."""
     path = Path(path)
     suffix = path.suffix.lower()
     try:
         if suffix in (".xlsx", ".xlsm"):
-            sheet, raw = _xlsx_rows(path)
+            sheet, raw = _xlsx_rows(path, progress)
         elif suffix == ".xls":
             sheet, raw = _xls_rows(path)
         elif suffix in (".csv", ".txt"):

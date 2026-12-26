@@ -10,6 +10,7 @@ jedinstvenom cenom (npr. „Putnička guma“).
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
@@ -112,6 +113,80 @@ def split_weights(stored: str | None, total_g: int | None = None) -> list[int]:
     return [total_g] if total_g else []
 
 
+# --- paket: težina, cena upisana za taj paket i artikli u njemu (1.2.12, zahtev vlasnika) ---------
+MAX_COUNT = 999
+
+
+@dataclass(frozen=True)
+class Package:
+    weight_g: int
+    price: Decimal | None = None  # samo ako je korisnik upisao cenu baš za ovaj paket
+    articles: tuple[str, ...] = ()
+
+
+def parse_packages(weights: list[str], prices: list[str] = (), articles: list[list[str]] = ()) -> list[Package]:
+    """Paketi iz unosa (kg, RSD, nazivi artikala; isti redosled). Potpuno prazan paket se preskače."""
+    out: list[Package] = []
+    for i, text in enumerate(weights):
+        price_text = str(prices[i] or "").strip() if i < len(prices) else ""
+        names = tuple(" ".join(a.split()) for a in (articles[i] if i < len(articles) else ()) if a.strip())
+        if not str(text or "").strip() and not price_text and not names:
+            continue
+        number = len(out) + 1
+        try:
+            grams = parse_weight(text)
+        except ValueError as err:
+            raise ValueError(tr("{0}. paket — {1}", number, err)) from err
+        out.append(Package(grams, parse_price(price_text, number), names))
+    if len(out) > MAX_PACKAGES:
+        raise ValueError(tr("najviše {0} paketa u jednoj pošiljci", MAX_PACKAGES))
+    return out
+
+
+def parse_price(text: str, number: int = 1) -> Decimal | None:
+    """Cena jednog paketa; prazno = iz cenovnika."""
+    if not text.strip():
+        return None
+    try:
+        price = parse_amount(text)
+    except MoneyError as err:
+        raise ValueError(tr("{0}. paket — neispravna cena", number)) from err
+    if price < 0:
+        raise ValueError(tr("{0}. paket — neispravna cena", number))
+    return price
+
+
+def join_details(packages: list[Package]) -> str | None:
+    """Za bazu: cene (u parama) i artikli po paketu; prazno ako ih nijedan paket nema."""
+    if not any(p.price is not None or p.articles for p in packages):
+        return None
+    return json.dumps([[None if p.price is None else int(p.price * 100), list(p.articles)] for p in packages],
+                      ensure_ascii=False)
+
+
+def split_packages(weights: str | None, total_g: int | None, details: str | None) -> list[Package]:
+    """Iz baze: paketi sa težinom, cenom i artiklima."""
+    grams = split_weights(weights, total_g)
+    try:
+        rows = json.loads(details) if details else []
+    except ValueError:
+        rows = []
+    out = []
+    for i, g in enumerate(grams):
+        para, names = rows[i] if i < len(rows) else (None, [])
+        out.append(Package(g, None if para is None else Decimal(para) / 100, tuple(names)))
+    return out
+
+
+def article_summary(packages: list[Package]) -> str:
+    """Artikli svih paketa u jednom redu (polje Artikal pošiljke): „Ulje 4L × 2, Filter“."""
+    counts: dict[str, int] = {}
+    for p in packages:
+        for name in p.articles:
+            counts[name] = counts.get(name, 0) + 1
+    return ", ".join(name if n == 1 else f"{name} × {n}" for name, n in counts.items())
+
+
 # --- cenovnik ----------------------------------------------------------------------------
 def list_items(session: Session, courier_id: int) -> list[PriceItem]:
     """Stavke cenovnika kurira: prvo paketi po težini (od najlakšeg), pa posebne stavke po nazivu."""
@@ -156,17 +231,33 @@ def price_for(session: Session, courier_id: int | None, package_type: str, weigh
     return PriceResult(None, NO_PRICE)
 
 
-def price_for_packages(session: Session, courier_id: int | None, weights_g: list[int]) -> PriceResult:
-    """Poštarina za pošiljku od više pojedinačnih paketa: zbir cena svakog paketa po težini."""
+def price_for_count(session: Session, courier_id: int | None, package_type: str, count: int) -> PriceResult:
+    """Posebna stavka cenovnika (npr. „Putnička guma“): cena jednog komada puta broj komada."""
+    result = price_for(session, courier_id, package_type, None)
+    if result.price is None or count <= 1:
+        return result
+    return PriceResult(result.price * count, tr("po cenovniku: {0} × {1}", count, format_amount(result.price)))
+
+
+def price_for_packages(session: Session, courier_id: int | None, weights_g: list[int],
+                       own_prices: list[Decimal | None] | None = None) -> PriceResult:
+    """Poštarina za pošiljku od više pojedinačnih paketa: zbir cena svakog paketa po težini. Cena upisana za sam
+    paket ima prednost nad cenovnikom."""
+    own = own_prices or [None] * len(weights_g)
     if not weights_g:
         return price_for(session, courier_id, PACKAGE, None)
     total = Decimal("0.00")
     for number, grams in enumerate(weights_g, start=1):
+        if own[number - 1] is not None:
+            total += own[number - 1]
+            continue
         result = price_for(session, courier_id, PACKAGE, grams)
         if result.price is None:
             prefix = tr("{0}. paket: ", number) if len(weights_g) > 1 else ""
             return PriceResult(None, prefix + result.message)
         total += result.price
+    if any(p is not None for p in own):
+        return PriceResult(total, tr("zbir cena paketa ({0})", len(weights_g)))
     if len(weights_g) == 1:
         return price_for(session, courier_id, PACKAGE, weights_g[0])
     return PriceResult(total, tr("po cenovniku: zbir za {0} paketa", len(weights_g)))

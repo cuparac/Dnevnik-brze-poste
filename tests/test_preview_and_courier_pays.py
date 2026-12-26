@@ -379,6 +379,7 @@ def test_claim_from_window(frame, session, two_companies, tmp_path, monkeypatch,
     monkeypatch.setattr(frame, "_ask_save_path", lambda wildcard, name: names.append(name) or target)
     assert frame.on_claim() is None and len(shown) == 1 and previews == []
     sh.set_courier_pays(session, [s.id])
+    monkeypatch.setattr(main_window, "confirm", lambda *a, **k: True)
     assert frame.on_claim() == target and target.is_file() and previews == [1]
     assert names[0].startswith("reklamacija_BEX_")
 

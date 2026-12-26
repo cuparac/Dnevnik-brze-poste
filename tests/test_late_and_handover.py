@@ -185,7 +185,7 @@ def test_late_views_and_status_bar(frame, db):
         a_id, b_id = a.id, b.id
     frame.after_change([])
     assert frame.status.GetStatusText(3) == "Kasni — isporuka: 1, otkup: 1"
-    assert frame.status.GetStatusText(4).startswith("Baza:")
+    assert frame.status.GetStatusText(4)== "Redosled: po unosu, najnovije prvo"
     names = [n for n, _f in sh.PRESET_VIEWS]
     for view, expected in (("Kasne sa isporukom", "Kasni"), ("Otkup kasni", "Otkup")):
         frame.apply_view(names.index(view))

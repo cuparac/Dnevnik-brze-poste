@@ -75,7 +75,9 @@ from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.services.status_check import pickup_day
 from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, SELECT_COL, create_shipment_grid
-from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, set_app_icon
+from dnevnik.ui.status_bar import (STATUS_ALL, STATUS_KEYS, STATUS_LOCK, STATUS_ORDER_SETTING, STATUS_PARTS,
+                                   STATUS_SETTING, StatusDrag, parse_order)
+from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, set_app_icon, window_timer
 
 HEADER_BG = wx.Colour(31, 58, 95)  # tamnoplava poslovna boja
 ALL_COMPANIES = tr("Sve firme")
@@ -151,7 +153,7 @@ class MainFrame(wx.Frame):
         self.page = 0
         self._page_size = 30
         self._shown_size = 0  # veličina strane pri poslednjem prikazu
-        self._search_timer = wx.Timer(self)
+        self._search_timer = window_timer(self, self.refresh)
         set_app_icon(self)
 
         root = wx.Panel(self)
@@ -180,6 +182,7 @@ class MainFrame(wx.Frame):
             ("delete", tr("Obriši"), self.on_delete),
             ("status", tr("Promeni status…"), self.on_status),
             ("history", tr("Istorija"), self.on_history),
+            ("read_all", tr("Očitaj statuse"), lambda _e: self.on_read_statuses()),
         ):
             b = wx.Button(actions, label=label)
             b.Bind(wx.EVT_BUTTON, handler)
@@ -284,9 +287,16 @@ class MainFrame(wx.Frame):
         main.Add(self.pager, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
         root.SetSizer(main)
 
-        # Donja traka: broj pošiljaka (i kratke poruke) · poštarina i otkup · ukupna težina · šta kasni · baza
-        self.status = self.CreateStatusBar(5)
-        self._set_late_status("")
+        # Donja traka: podaci iz `STATUS_PARTS`, redom koji je korisnik izabrao
+        self.status = self.CreateStatusBar(len(STATUS_PARTS) + 1)  # poslednje polje je prazan ostatak
+        self._status_texts = [""] * len(STATUS_PARTS)
+        self._count_text = ""
+        self.hidden_status: frozenset[str] = frozenset()
+        self.status_order = STATUS_KEYS
+        self.status_locked = False
+        self.status_drag = StatusDrag(self)
+        self.status.Bind(wx.EVT_CONTEXT_MENU, self._on_status_menu)
+        self.status.Bind(wx.EVT_SIZE, self._on_status_size)
         self._build_menu()
 
         # --- događaji ---
@@ -301,7 +311,6 @@ class MainFrame(wx.Frame):
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, self._on_search_cancel)
         for f in (self.date_from, self.date_to):
             f.Bind(wx.EVT_TEXT, self._on_date_filter)
-        self.Bind(wx.EVT_TIMER, lambda e: self.refresh(), self._search_timer)
         # Klik na zaglavlje sortira, prevlačenje premešta kolonu. Pritisak se prepušta gridu (Skip), inače grid ne
         # započinje prevlačenje (greška u 0.2.0/0.2.1); sortira se tek pri puštanju dugmeta, ako kolona nije
         # premeštena. EVT_GRID_COL_SORT se ne koristi: wxWidgets 3.3.4 ga uz prevlačenje kolona ne šalje.
@@ -423,6 +432,7 @@ class MainFrame(wx.Frame):
         self._menu(m_ship, tr("Provera statusa kod kurira…"), lambda e: self.on_status_check())
         self._menu(m_ship, tr("Statusi kod kurira…"), lambda e: self.show_courier_statuses())
         self._menu(m_ship, tr("Proveri označene kod kurira…"), lambda e: self.on_bulk_check())
+        self._menu(m_ship, tr("Očitaj sve statuse kod kurira…"), lambda e: self.on_read_statuses())
         m_reg = wx.Menu()
         self._menu(m_reg, tr("Firme…"), self.on_companies)
         self._menu(m_reg, tr("Primaoci…"), self.on_recipients)
@@ -454,6 +464,11 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, lambda e: self.set_checkboxes(e.IsChecked()), self.checkbox_item)
         self.pages_item = m_view.AppendCheckItem(wx.ID_ANY, tr("Prikaz po stranama"))
         self.Bind(wx.EVT_MENU, lambda e: self.set_paged(e.IsChecked()), self.pages_item)
+        self._menu(m_view, tr("Redosled po unosu (najnovije prvo)"), lambda e: self.reset_sort())
+        m_view.AppendSeparator()
+        m_status = wx.Menu()
+        self.status_items = self._fill_status_menu(m_status, self)
+        m_view.AppendSubMenu(m_status, tr("Donja traka"))
         bar.Append(m_file, tr("Datoteka"))
         bar.Append(m_ship, tr("Pošiljke"))
         bar.Append(m_fin, tr("Finansije"))
@@ -550,6 +565,10 @@ class MainFrame(wx.Frame):
             checkboxes = get_setting(s, CHECKBOX_SETTING, "") == "1"
             paged = get_setting(s, PAGES_SETTING, "") == "1"
             widths = get_setting(s, WIDTHS_SETTING, "") or ""
+            self.hidden_status = frozenset(filter(None, (get_setting(s, STATUS_SETTING, "") or "").split("|")))
+            self.status_order = parse_order(get_setting(s, STATUS_ORDER_SETTING, ""))
+            self.status_locked = get_setting(s, STATUS_LOCK, "") == "1"
+        self._apply_status_parts()
         self.apply_column_order((order or "").split("|"))
         self.apply_column_widths(self.parse_widths(widths))  # pre skrivanja: širina bi skrivenu kolonu prikazala
         self.set_checkboxes(checkboxes, save=False)
@@ -858,21 +877,119 @@ class MainFrame(wx.Frame):
             if index is not None:
                 self.page = index // self.page_size()
         self._show_rows(select_ids)
-        self.status.SetStatusText(tr("Pošiljaka: {0}", t.count), 0)
-        self.status.SetStatusText(
-            tr("Poštarina (plaća pošiljalac): {0} RSD, nefakturisano {1}   ·   Otkup: {2} "
+        self._count_text = tr("Pošiljaka: {0}", t.count)
+        self._set_status(self._count_text, 0)
+        self._set_status(
+            tr("Poštarina: {0} RSD, nefakturisano {1}   ·   Otkup: {2} "
                "RSD, neisplaćeno {3}", format_amount(t.postage_sender), format_amount(t.postage_not_invoiced), format_amount(t.cod_total), format_amount(t.cod_unpaid)),
             1,
         )
-        self.status.SetStatusText(weight_status(t), 2)
-        self._set_late_status(late_status(*late))
-        self.status.SetStatusText(tr("Baza: {0}", self.db.path), 4)
+        self._set_status(weight_status(t), 2)
+        self._set_status(late_status(*late), 3)  # za izabranu firmu, bez drugih filtera
+        self._set_status(tr("Redosled: {0}", self.sort_text()), 4)
 
-    def _set_late_status(self, text: str) -> None:
-        """Polje „Kasni“ u donjoj traci zauzima mesto samo kada nešto kasni (za izabranu firmu, bez drugih filtera)."""
-        width = self.status.GetTextExtent(text)[0] + self.FromDIP(16) if text else 1
-        self.status.SetStatusWidths([-2, -12, -4, width, -2 if text else -3])
-        self.status.SetStatusText(text, 3)
+    # --- donja traka -------------------------------------------------------------
+    def _set_status(self, text: str, field: int) -> None:
+        """Tekst u donjoj traci; svako polje zauzima onoliko mesta koliko mu treba, a prazno i isključeno nijedno."""
+        self._status_texts[field] = text
+        self._layout_status()
+
+    def _layout_status(self) -> None:
+        texts = []
+        for key in self.status_order:
+            text = self._status_texts[STATUS_KEYS.index(key)]
+            # Kratka poruka („Broj je kopiran“) stoji na mestu broja pošiljaka i vidi se i kada je broj isključen.
+            message = key == "broj" and text != self._count_text
+            texts.append(text if message or key not in self.hidden_status else "")
+        widths = [self.status.GetTextExtent(t)[0] + self.FromDIP(22) if t else 0 for t in texts]
+        if sum(widths) + self.FromDIP(24) <= self.status.GetClientSize().width:
+            fields = [max(w, 1) for w in widths] + [-1]
+        else:  # uzak prozor: polja se skraćuju srazmerno (ceo tekst je u oblačiću)
+            fields = [-w if w else 1 for w in widths] + [1]
+        self.status.SetStatusWidths(fields)
+        for i, text in enumerate(texts):
+            if self.status.GetStatusText(i) != text:
+                self.status.SetStatusText(text, i)
+
+    def _on_status_size(self, event: wx.SizeEvent) -> None:
+        event.Skip()
+        self._layout_status()
+
+    def show_status_part(self, key: str, show: bool) -> None:
+        """Prikaz → Donja traka: uključuje ili isključuje jedan podatak, ili celu traku (`STATUS_ALL`)."""
+        self.set_status_layout(self.status_order, (self.hidden_status - {key}) if show else (self.hidden_status | {key}))
+
+    def set_status_layout(self, order: tuple[str, ...], hidden: frozenset[str],
+                          locked: bool | None = None) -> None:
+        """Redosled, izbor i zaključavanje podataka u donjoj traci (i iz Podešavanja); pamti se."""
+        if locked is not None:
+            self.status_locked = locked
+            self._save_setting(STATUS_LOCK, "1" if locked else "0")
+        self.status_order, self.hidden_status = tuple(order), frozenset(hidden)
+        self._save_setting(STATUS_ORDER_SETTING, "|".join(self.status_order))
+        self._save_setting(STATUS_SETTING, "|".join(sorted(self.hidden_status)))
+        self._apply_status_parts()
+
+    def preview_status_order(self, order: tuple[str, ...]) -> None:
+        """Redosled dok traje povlačenje; pamti se tek kada se dugme miša pusti."""
+        self.status_order = order
+        self._layout_status()
+
+    def status_menu(self) -> wx.Menu:
+        """Desni klik na donju traku: isto što i Prikaz → Donja traka."""
+        menu = wx.Menu()
+        self._fill_status_menu(menu, menu)
+        return menu
+
+    def _on_status_menu(self, _event) -> None:
+        menu = self.status_menu()
+        self.status.PopupMenu(menu)
+        menu.Destroy()
+
+    def _fill_status_menu(self, menu: wx.Menu, target: wx.EvtHandler) -> dict[str, wx.MenuItem]:
+        items = {}
+        shown = STATUS_ALL not in self.hidden_status
+        for key, label in [(STATUS_ALL, tr("Prikaži donju traku"))] + STATUS_PARTS:
+            item = items[key] = menu.AppendCheckItem(wx.ID_ANY, label)
+            item.Check(key not in self.hidden_status)
+            item.Enable(shown or key == STATUS_ALL)
+            target.Bind(wx.EVT_MENU, lambda e, k=key: self.show_status_part(k, e.IsChecked()), item)
+        menu.AppendSeparator()
+        lock = items[STATUS_LOCK] = menu.AppendCheckItem(wx.ID_ANY, tr("Zaključaj redosled"))
+        lock.Check(self.status_locked)
+        lock.Enable(shown)
+        target.Bind(wx.EVT_MENU, lambda e: self.set_status_layout(self.status_order, self.hidden_status, e.IsChecked()), lock)
+        order = menu.Append(wx.ID_ANY, tr("Redosled i izbor…"))
+        target.Bind(wx.EVT_MENU, lambda e: self.on_settings("status"), order)
+        return items
+
+    def _apply_status_parts(self) -> None:
+        for key, item in self.status_items.items():
+            item.Check(self.status_locked if key == STATUS_LOCK else key not in self.hidden_status)
+        shown = STATUS_ALL not in self.hidden_status
+        for key, _label in STATUS_PARTS:
+            self.status_items[key].Enable(shown)
+        self.status_items[STATUS_LOCK].Enable(shown)
+        self.status.SetCursor(wx.NullCursor if self.status_locked else wx.Cursor(wx.CURSOR_HAND))
+        if self.status.IsShown() != shown:
+            self.status.Show(shown)
+            self.SendSizeEvent()
+        self._layout_status()
+
+    def sort_text(self) -> str:
+        """Po čemu je tabela poređana i kojim smerom, rečima."""
+        if self.sort_col < 0:
+            return tr("po unosu, najnovije prvo")
+        column = COLUMNS[self.sort_col]
+        if column.key in ("created_at", "sent_date", "delivered_date"):
+            way = tr("od novijih ka starijim") if self.sort_desc else tr("od starijih ka novijim")
+        elif column.right:
+            way = tr("od većeg ka manjem") if self.sort_desc else tr("od manjeg ka većem")
+        elif column.check or column.key.endswith("_status"):
+            way = tr("opadajuće") if self.sort_desc else tr("rastuće")
+        else:
+            way = tr("od Š do A") if self.sort_desc else tr("od A do Š")
+        return f"{column.label}, {way}"
 
     # --- prikaz po stranama ------------------------------------------------------
     def page_size(self) -> int:
@@ -1093,8 +1210,8 @@ class MainFrame(wx.Frame):
         return count
 
     def on_claim(self) -> Path | None:
-        """Finansije → Reklamacija kuriru: PDF spisak označenih pošiljaka čiju poštarinu snosi kurir. Kada se PDF sačuva
-        ili odštampa, reklamacija se pamti (1.2.11)."""
+        """Finansije → Reklamacija kuriru: označene pošiljke čiju poštarinu snosi kurir. Reklamacija se
+        zapiše čim je korisnik potvrdi, a PDF može da se sačuva i odštampa odmah ili kasnije (1.2.12, zahtev vlasnika)."""
         from dnevnik.services import claim as claims
         from dnevnik.ui.claims import pdf_name, write_pdf
         from dnevnik.ui.preview import preview_and_save
@@ -1109,21 +1226,21 @@ class MainFrame(wx.Frame):
         except ValidationError as err:
             show_errors(self, err.errors)
             return None
+        text = tr("Zapisati reklamaciju {0} kuriru {1}?\n\nPošiljaka: {2}, traženi iznos: {3} RSD\n\nVideće se u Finansije → "
+                  "Reklamacije…, a PDF možete da sačuvate ili odštampate odmah ili kasnije.", detail.number,
+                  detail.courier_name, len(detail.lines), format_amount(detail.total))
         if before:
             listed = "\n".join(before[:8] + (["…"] if len(before) > 8 else []))
-            if not confirm(self, tr("Ove pošiljke su već reklamirane:\n\n{0}\n\nNapraviti još jednu reklamaciju?", listed)):
-                return None
-        printed: list[bool] = []
-        path = preview_and_save(self, detail.title, lambda draft, pages: write_pdf(self, detail, draft, pages),
-                                pdf_name(detail.courier_name, detail.number),
-                                lambda n: self._ask_save_path("PDF (*.pdf)|*.pdf", n),
-                                on_print=lambda: printed.append(True))
-        if path is None and not printed:
+            text = tr("Ove pošiljke su već reklamirane:\n\n{0}\n\nNapraviti još jednu reklamaciju?", listed) + "\n\n" + text
+        if not confirm(self, text):
             return None
         with self.db.session() as s:
             claims.create_claim(s, ids, detail)
         self.refresh(ids)
-        self.status.SetStatusText(tr("Reklamacija {0} je zapisana (Finansije → Reklamacije…).", detail.number), 0)
+        self._set_status(tr("Reklamacija {0} je zapisana (Finansije → Reklamacije…).", detail.number), 0)
+        path = preview_and_save(self, detail.title, lambda draft, pages: write_pdf(self, detail, draft, pages),
+                                pdf_name(detail.courier_name, detail.number),
+                                lambda n: self._ask_save_path("PDF (*.pdf)|*.pdf", n))
         if path is not None:
             dialogs.offer_open(self, path, tr("PDF je sačuvan:"), detail.title)
         return path
@@ -1217,9 +1334,9 @@ class MainFrame(wx.Frame):
             wx.MessageBox(tr("Označene pošiljke nemaju broj pošiljke."), APP_NAME, wx.OK | wx.ICON_INFORMATION, self)
             return ""
         if not status_check_ui.copy_to_clipboard(text):
-            self.status.SetStatusText(tr("Clipboard je zauzet, broj nije kopiran — pokušajte ponovo."), 0)
+            self._set_status(tr("Clipboard je zauzet, broj nije kopiran — pokušajte ponovo."), 0)
             return ""
-        self.status.SetStatusText(tr("Broj pošiljke je kopiran.") if "\n" not in text else tr("Brojevi su kopirani."), 0)
+        self._set_status(tr("Broj pošiljke je kopiran.") if "\n" not in text else tr("Brojevi su kopirani."), 0)
         return text
 
     # --- praćenje (FAZA 3) ------------------------------------------------------
@@ -1234,7 +1351,7 @@ class MainFrame(wx.Frame):
             return False
         opened, copied = status_check_ui.open_tracking_page(self, items[0])
         if opened:
-            self.status.SetStatusText(status_check_ui.copied_text(items[0].page_number, copied, items[0].page_prefix), 0)
+            self._set_status(status_check_ui.copied_text(items[0].page_number, copied, items[0].page_prefix), 0)
         return opened
 
     def on_status_check(self) -> list[int]:
@@ -1249,7 +1366,7 @@ class MainFrame(wx.Frame):
         if changed:
             self.refresh(ids)
         # posle osvežavanja (ono upisuje broj pošiljaka u isto polje donje trake)
-        self.status.SetStatusText(status_check_ui.summary_text(len(set(changed)), total), 0)
+        self._set_status(status_check_ui.summary_text(len(set(changed)), total), 0)
         return changed
 
     def on_bulk_check(self) -> list[int]:
@@ -1265,7 +1382,29 @@ class MainFrame(wx.Frame):
             changed, total = dlg.changed_ids, dlg.done
         if changed:
             self.refresh(ids)
-        self.status.SetStatusText(status_check_ui.summary_text(len(changed), total), 0)
+        self._set_status(status_check_ui.summary_text(len(changed), total), 0)
+        return changed
+
+    def on_read_statuses(self) -> list[int]:
+        """Pita kurire za sve nezavršene pošiljke izabrane firme (bez drugih filtera) i pokaže samo šta se promenilo
+        (1.2.12, zahtev vlasnika). Upisuje se tek što korisnik potvrdi."""
+        from dnevnik.services.bulk_check import unfinished_ids
+        from dnevnik.ui.bulk_check import BulkCheckDialog
+
+        with self.db.session() as s:
+            ids = unfinished_ids(s, self.current_company_id())
+        if not ids:
+            wx.MessageBox(tr("Nema pošiljaka u toku: sve su isporučene ili vraćene."), APP_NAME,
+                          wx.OK | wx.ICON_INFORMATION, self)
+            return []
+        selected = self.selected_ids()
+        with BulkCheckDialog(self, self.db, ids, only_changes=True) as dlg:
+            dlg.start()
+            dlg.ShowModal()
+            changed, total = dlg.changed_ids, dlg.done
+        if changed:
+            self.refresh(selected)
+        self._set_status(status_check_ui.summary_text(len(changed), total), 0)
         return changed
 
     def show_courier_statuses(self) -> bool:
@@ -1288,7 +1427,7 @@ class MainFrame(wx.Frame):
             saved = dlg.saved
         if saved:
             self.refresh(ids)
-            self.status.SetStatusText(tr("Status pošiljke je upisan po statusima kurira."), 0)
+            self._set_status(tr("Status pošiljke je upisan po statusima kurira."), 0)
         return True
 
     def _on_cell_dclick(self, event: gridlib.GridEvent) -> None:
@@ -1318,7 +1457,7 @@ class MainFrame(wx.Frame):
             handed = dlg.handed_ids
         if handed:
             self.after_change(handed)
-            self.status.SetStatusText(tr("Predato kuriru: {0}", len(handed)), 0)
+            self._set_status(tr("Predato kuriru: {0}", len(handed)), 0)
         return handed
 
     def after_change(self, select_ids: list[int]) -> None:
@@ -1336,10 +1475,11 @@ class MainFrame(wx.Frame):
         with RecipientsDialog(self, self.db) as dlg:
             dlg.ShowModal()
 
-    def on_settings(self) -> int:
+    def on_settings(self, page: str = "general") -> int:
         from dnevnik.ui.settings import SettingsDialog
 
         with SettingsDialog(self, self.db) as dlg:
+            dlg.select_page(page)
             answer = dlg.ShowModal()
             needs_restart, language_changed = dlg.needs_restart, dlg.language_changed
         if needs_restart:
@@ -1408,8 +1548,24 @@ class MainFrame(wx.Frame):
         else:
             self.sort_col, self.sort_desc = col, False
         self.sort_key = COLUMNS[col].key
-        self.grid.SetSortingColumn(col, ascending=not self.sort_desc)
+        self._show_sort()
         self.refresh()
+
+    def reset_sort(self) -> None:
+        self.sort_key, self.sort_desc, self.sort_col = "id", True, -1
+        self._show_sort()
+        self.refresh()
+
+    def _show_sort(self) -> None:
+        """Strelica u nazivu kolone po kojoj je poređano (na svim sistemima ista); ▲ raste, ▼ opada."""
+        self.table.sort_col, self.table.sort_desc = self.sort_col, self.sort_desc
+        if self.sort_col >= 0 and self.grid.IsColShown(self.sort_col):
+            dc = wx.ClientDC(self.grid)
+            dc.SetFont(self.grid.GetLabelFont())
+            need = dc.GetTextExtent(self.table.GetColLabelValue(self.sort_col))[0] + self.FromDIP(12)
+            if self.grid.GetColSize(self.sort_col) < need:
+                self.grid.SetColSize(self.sort_col, need)
+        self.grid.GetGridColLabelWindow().Refresh()
 
     def _on_label_right_click(self, event: gridlib.GridEvent) -> None:
         """Izbor vidljivih kolona (desni klik na zaglavlje tabele)."""

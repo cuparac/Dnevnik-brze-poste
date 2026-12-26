@@ -13,7 +13,7 @@ from dnevnik.services.couriers import list_couriers
 from dnevnik.services.recipients import search_recipients
 from dnevnik.services.shipments import ShipmentFilter, list_rows
 from dnevnik.ui.dialogs import ArticleDialog, CompanyDialog, CourierDialog, RecipientDialog, confirm
-from dnevnik.ui.widgets import fit_to_screen
+from dnevnik.ui.widgets import fit_to_screen, window_timer
 
 
 class _ListDialog(wx.Dialog):
@@ -203,10 +203,9 @@ class RecipientsDialog(_ListDialog):
         self.info = wx.StaticText(self)
         self.top.Add(self.search, 0, wx.RIGHT, 12)
         self.top.Add(self.info, 0, wx.ALIGN_CENTER_VERTICAL)
-        self._timer = wx.Timer(self)
+        self._timer = window_timer(self, self.reload)
         self.search.Bind(wx.EVT_TEXT, lambda e: self._timer.StartOnce(250))
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda e: self.search.SetValue(""))
-        self.Bind(wx.EVT_TIMER, lambda e: self.reload(), self._timer)
         self.add_button(tr("Novi primalac…"), self.on_new)
         self.add_button(tr("Izmeni…"), self.on_edit, needs_selection=True)
         self.add_button(tr("Pošiljke primaoca…"), self.on_shipments, needs_selection=True)
@@ -271,10 +270,9 @@ class ArticlesDialog(_ListDialog):
         self.info = wx.StaticText(self)
         self.top.Add(self.search, 0, wx.RIGHT, 12)
         self.top.Add(self.info, 0, wx.ALIGN_CENTER_VERTICAL)
-        self._timer = wx.Timer(self)
+        self._timer = window_timer(self, self.reload)
         self.search.Bind(wx.EVT_TEXT, lambda e: self._timer.StartOnce(250))
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda e: self.search.SetValue(""))
-        self.Bind(wx.EVT_TIMER, lambda e: self.reload(), self._timer)
         self.add_button(tr("Novi artikal…"), self.on_new)
         self.add_button(tr("Izmeni…"), self.on_edit, needs_selection=True)
         self.add_button(tr("Obriši"), lambda _e: self.on_delete(), needs_selection=True)

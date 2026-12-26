@@ -181,16 +181,19 @@ def answers(monkeypatch):
     return state
 
 
-def test_claim_is_recorded_when_saved_or_printed(frame, session, two_companies, tmp_path, monkeypatch, answers):
+def test_claim_is_recorded_when_confirmed(frame, session, two_companies, tmp_path, monkeypatch, answers):
     from dnevnik.ui import preview
 
     s = _add(session, two_companies[0], "Kasna")
     monkeypatch.setattr(frame, "_need_selection", lambda: [s.id])
     monkeypatch.setattr(frame, "_ask_save_path", lambda wildcard, name: tmp_path / name)
-    monkeypatch.setattr(preview, "show_modal", lambda dlg: None)  # samo zatvoren pregled
+    monkeypatch.setattr(preview, "show_modal", lambda dlg: None)  # pregled zatvoren bez čuvanja i štampe
+    answers["reply"] = False
     assert frame.on_claim() is None and claim.list_claims(session) == []
-    monkeypatch.setattr(preview, "show_modal", lambda dlg: dlg.on_print())  # samo odštampano
-    assert frame.on_claim() is None and len(claim.list_claims(session)) == 1 and answers["asked"] == []
+    answers["reply"] = True
+    assert frame.on_claim() is None and len(claim.list_claims(session)) == 1
+    assert len(answers["asked"]) == 2 and "Zapisati reklamaciju" in answers["asked"][1]
+    answers["asked"].clear()
     monkeypatch.setattr(preview, "show_modal", lambda dlg: dlg.save(dlg))
     answers["reply"] = False
     assert frame.on_claim() is None and "Čeka odgovor" in answers["asked"][0]

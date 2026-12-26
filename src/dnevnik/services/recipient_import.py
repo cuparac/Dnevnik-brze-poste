@@ -16,7 +16,7 @@ from dnevnik.i18n import both_languages, tr
 from dnevnik.services import ValidationError
 from dnevnik.services.articles import ImportItem, ImportPreview, _get
 from dnevnik.services.recipients import RecipientInput, _fields, phone_digits
-from dnevnik.services.tables import ImportField, Table, fold, save_template
+from dnevnik.services.tables import WRITE_BATCH, ImportField, Progress, Table, fold, no_progress, save_template
 
 ACTION_NEW = tr("Novo")
 ACTION_FILL = tr("Dopuna")
@@ -89,11 +89,13 @@ def _missing(old: Recipient, clean: dict) -> list[str]:
     return [k for k in _FILL if clean.get(k) and not getattr(old, k)]
 
 
-def preview_recipients(session: Session, table: Table, mapping: dict[str, int | None]) -> ImportPreview:
+def preview_recipients(session: Session, table: Table, mapping: dict[str, int | None],
+                       progress: Progress = no_progress) -> ImportPreview:
     index = _Index(session)
     seen: set[tuple] = set()
     items = []
-    for number, row in zip(table.row_numbers, table.rows):
+    for done, (number, row) in enumerate(zip(table.row_numbers, table.rows)):
+        progress(done, len(table.rows))
         values = {f.key: _get(row, mapping, f.key) for f in FIELDS}
         try:
             clean = _fields(_input(values))
@@ -119,19 +121,21 @@ def preview_recipients(session: Session, table: Table, mapping: dict[str, int | 
     return ImportPreview(items)
 
 
-def apply_recipients(session: Session, preview: ImportPreview) -> tuple[int, int]:
+def apply_recipients(session: Session, preview: ImportPreview,
+                     progress: Progress = no_progress) -> tuple[int, int]:
     """Upisuje nove primaoce i dopunjuje prazna polja postojećih. Vraća (novih, dopunjenih)."""
     index = _Index(session)
     new = filled = 0
-    for item in preview.items:
-        if item.action not in (ACTION_NEW, ACTION_FILL):
-            continue
+    rows = [i for i in preview.items if i.action in (ACTION_NEW, ACTION_FILL)]
+    for done, item in enumerate(rows, start=1):
+        if done % WRITE_BATCH == 0:
+            session.flush()
+            progress(done, len(rows))
         clean = _fields(_input(item.values))
         old = index.find(clean)
         if old is None:
             r = Recipient(**clean)
             session.add(r)
-            session.flush()
             index.add(r)
             new += 1
         else:

@@ -171,12 +171,15 @@ class SuggestionPopup:
         self.on_pick = on_pick
         self.values: list[object] = []
         self.enabled = True
+        self.accepted: str | None = None  # već upisana vrednost: za nju se predlozi ne nude (vidi `accept`)
         self.popup = wx.PopupWindow(field.GetTopLevelParent(), wx.BORDER_SIMPLE)
         self.listbox = wx.ListBox(self.popup, style=wx.LB_SINGLE)
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.listbox, 1, wx.EXPAND)
         self.popup.SetSizer(sizer)
-        self.listbox.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self.pick())
+        # Na Windows-u lista u ovakvom prozoru ne dobija fokus, pa je klik ne označi (izbor je radio samo strelicama;
+        # prijavio vlasnik, 1.2.12). Zato se red pod mišem traži po položaju, već pri pritisku.
+        self.listbox.Bind(wx.EVT_LEFT_DOWN, self._on_click)
         self.listbox.Bind(wx.EVT_LEFT_UP, self._on_click)
         field.Bind(wx.EVT_TEXT, self._on_text)
         field.Bind(wx.EVT_KILL_FOCUS, self._on_kill_focus)
@@ -189,9 +192,16 @@ class SuggestionPopup:
         if self.enabled:
             self.update()
 
+    def accept(self) -> None:
+        """Sadašnji tekst polja je već izabran ili sačuvan: lista se otvara tek kad ga korisnik promeni."""
+        self.accepted = self.field.GetValue().strip()
+
+    def is_accepted(self) -> bool:
+        return self.accepted is not None and self.field.GetValue().strip() == self.accepted
+
     def update(self) -> None:
         text = self.field.GetValue().strip()
-        items = self.fetch(text) if len(text) >= self.MIN_CHARS else []
+        items = self.fetch(text) if len(text) >= self.MIN_CHARS and not self.is_accepted() else []
         if not items:
             self.hide()
             return
@@ -229,12 +239,21 @@ class SuggestionPopup:
         self.enabled = False  # popunjavanje polja ne sme ponovo da otvori listu
         try:
             self.on_pick(value)
+            self.accept()
         finally:
             self.enabled = True
 
-    def _on_click(self, event) -> None:
-        event.Skip()
-        wx.CallAfter(self.pick)
+    def _on_click(self, event: wx.MouseEvent) -> None:
+        row = self.listbox.HitTest(event.GetPosition())
+        if row == wx.NOT_FOUND or not self.is_shown():
+            event.Skip()
+            return
+        self.listbox.SetSelection(row)
+        wx.CallAfter(self._pick_clicked)
+
+    def _pick_clicked(self) -> None:
+        if self.field and self.is_shown():  # pritisak i puštanje dugmeta su jedan izbor
+            self.pick()
 
     def _on_kill_focus(self, event) -> None:
         event.Skip()
@@ -266,6 +285,21 @@ class SuggestionPopup:
     def destroy(self) -> None:
         if self.popup:
             self.popup.Destroy()
+
+
+def window_timer(win: wx.Window, handler: Callable[[], object]) -> wx.Timer:
+    """Tajmer koji se zaustavlja sa prozorom. Običan `wx.Timer` okine i posle zatvaranja (npr. ukucana pretraga, pa
+    odmah zatvoren prozor), a tada prozora više nema i ceo program se sruši (nađeno u testovima, 1.2.12)."""
+    timer, ident = wx.Timer(win), win.GetId()  # pri gašenju događaj nosi drugi Python objekat, pa se poredi oznaka
+
+    def on_destroy(event: wx.WindowDestroyEvent) -> None:
+        if event.GetId() == ident:
+            timer.Stop()
+        event.Skip()
+
+    win.Bind(wx.EVT_TIMER, lambda _e: handler(), timer)
+    win.Bind(wx.EVT_WINDOW_DESTROY, on_destroy)
+    return timer
 
 
 def screen_area(win: wx.Window) -> wx.Rect:

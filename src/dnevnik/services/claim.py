@@ -103,7 +103,7 @@ def already_claimed(session: Session, shipment_ids: list[int]) -> list[str]:
 
 
 def create_claim(session: Session, shipment_ids: list[int], detail: ClaimDetail) -> Claim:
-    """Pamti reklamaciju čiji je PDF sačuvan ili odštampan; sve pošiljke čekaju odgovor kurira."""
+    """Pamti reklamaciju; sve pošiljke čekaju odgovor kurira."""
     shipments = session.scalars(select(Shipment).where(Shipment.id.in_(shipment_ids)).order_by(
         Shipment.sent_date, Shipment.id)).all()
     claim = Claim(company_id=shipments[0].company_id, courier_id=shipments[0].courier_id, number=detail.number,

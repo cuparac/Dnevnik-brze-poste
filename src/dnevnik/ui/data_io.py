@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import wx
-import wx.grid as gridlib
 
 from dnevnik.dates import format_date
 from dnevnik.db.session import Database
@@ -27,6 +26,7 @@ from dnevnik.services.importer import (
 )
 from dnevnik.ui import dialogs
 from dnevnik.ui.appearance import is_dark
+from dnevnik.ui.import_preview import ImportProgress, create_preview_grid
 from dnevnik.ui.widgets import fit_to_screen
 
 ACTION_COLOURS = {  # (svetli izgled, tamni izgled)
@@ -116,13 +116,8 @@ class ImportDialog(wx.Dialog):
         choose = wx.Button(self, label=tr("Izaberi fajl…"))
         choose.Bind(wx.EVT_BUTTON, lambda e: self.on_choose())
         self.info = wx.StaticText(self, label="")
-        self.grid = gridlib.Grid(self)
-        self.grid.CreateGrid(0, len(PREVIEW_COLUMNS))
-        self.grid.EnableEditing(False)
-        self.grid.SetRowLabelSize(0)
-        for i, (label, width) in enumerate(PREVIEW_COLUMNS):
-            self.grid.SetColLabelValue(i, label)
-            self.grid.SetColSize(i, self.FromDIP(width))
+        self.grid, self.rows = create_preview_grid(self, PREVIEW_COLUMNS, self._row_values,
+                                                   lambda row: action_colours(row.action))
         self.import_button = wx.Button(self, label=tr("Uvezi"))
         self.import_button.Bind(wx.EVT_BUTTON, lambda e: self.on_import())
         self.import_button.Disable()
@@ -175,9 +170,10 @@ class ImportDialog(wx.Dialog):
         if self.path is None:
             return False
         try:
-            with wx.BusyCursor(), self.db.session() as s:
+            with (wx.BusyCursor(), ImportProgress(self, self.GetTitle(), tr("Provera redova")) as progress,
+                  self.db.session() as s):
                 self.preview = preview_import(s, self.path, self.company_ids[self.company.GetSelection()],
-                                              self.update_existing.GetValue())
+                                              self.update_existing.GetValue(), progress)
         except ImportFileError as err:
             self.preview = None
             self._fill([])
@@ -195,22 +191,14 @@ class ImportDialog(wx.Dialog):
         self.Layout()
         return True
 
+    @staticmethod
+    def _row_values(row) -> list[str]:
+        return [str(row.row_number), row.action, format_date(row.sent_date) if row.sent_date else "", row.company,
+                row.courier, row.recipient, row.tracking, amount_text(row.postage), amount_text(row.cod),
+                " ".join(row.messages)]
+
     def _fill(self, rows) -> None:
-        n = self.grid.GetNumberRows()
-        if n:
-            self.grid.DeleteRows(0, n)
-        if rows:
-            self.grid.AppendRows(len(rows))
-        for r, row in enumerate(rows):
-            values = [str(row.row_number), row.action, format_date(row.sent_date) if row.sent_date else "",
-                      row.company, row.courier, row.recipient, row.tracking, amount_text(row.postage),
-                      amount_text(row.cod), " ".join(row.messages)]
-            bg, fg = action_colours(row.action)
-            for c, v in enumerate(values):
-                self.grid.SetCellValue(r, c, v)
-                self.grid.SetCellBackgroundColour(r, c, bg)
-                self.grid.SetCellTextColour(r, c, fg)
-        self.grid.ForceRefresh()
+        self.rows.show(rows)
 
     def on_import(self) -> bool:
         p = self.preview
@@ -222,8 +210,9 @@ class ImportDialog(wx.Dialog):
         if not dialogs.confirm(self, text, tr("Potvrda uvoza")):
             return False
         try:
-            with self.db.session() as s:
-                result = run_import(s, p)
+            with (wx.BusyCursor(), ImportProgress(self, self.GetTitle(), tr("Upisivanje")) as progress,
+                  self.db.session() as s):
+                result = run_import(s, p, progress)
         except ValidationError as err:
             dialogs.show_errors(self, err.errors)
             return False

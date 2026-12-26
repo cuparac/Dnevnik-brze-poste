@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Callable
 
 import wx
-import wx.grid as gridlib
 
 from dnevnik import APP_NAME
 from dnevnik.db.session import Database
@@ -21,6 +20,7 @@ from dnevnik.services.importer import ACTION_DUPLICATE, ACTION_ERROR, ACTION_NEW
 from dnevnik.services.tables import WILDCARD, ImportField, Table, TableError, guess_mapping, missing_required, read_table
 from dnevnik.ui import dialogs
 from dnevnik.ui.data_io import action_colours
+from dnevnik.ui.import_preview import ImportProgress, create_preview_grid
 from dnevnik.ui.widgets import fit_to_screen
 
 NOT_IMPORTED = tr("— ne uvozi se —")
@@ -31,8 +31,8 @@ class ImportSpec:
     title: str  # npr. „Uvoz artikala“
     what: str  # npr. „artikala“ (u porukama)
     fields: list[ImportField]
-    preview: Callable  # (session, table, mapping) -> ImportPreview
-    apply: Callable  # (session, preview) -> (novih, izmenjenih)
+    preview: Callable  # (session, table, mapping, progress) -> ImportPreview
+    apply: Callable  # (session, preview, progress) -> (novih, izmenjenih)
     template: Callable[[Path], Path]
     template_name: str
     colours: dict[str, str]  # akcija → boja iz pregleda uvoza pošiljaka (ACTION_NEW/UPDATE/DUPLICATE/ERROR)
@@ -68,15 +68,9 @@ class TableImportDialog(wx.Dialog):
             mapping_box.Add(wx.StaticText(self, label=f.label + (" *" if f.required else "")), 0,
                             wx.ALIGN_CENTER_VERTICAL)
             mapping_box.Add(choice, 1, wx.EXPAND)
-        self.grid = gridlib.Grid(self)
-        labels = [tr("Red"), tr("Akcija")] + [f.label for f in spec.fields] + [tr("Poruka")]
-        self.grid.CreateGrid(0, len(labels))
-        self.grid.EnableEditing(False)
-        self.grid.SetRowLabelSize(0)
-        for i, label in enumerate(labels):
-            self.grid.SetColLabelValue(i, label)
-            width = 50 if i == 0 else 90 if i == 1 else 300 if i == len(labels) - 1 else 130
-            self.grid.SetColSize(i, self.FromDIP(width))
+        self.grid, self.rows = create_preview_grid(
+            self, [(tr("Red"), 50), (tr("Akcija"), 90), *((f.label, 130) for f in spec.fields), (tr("Poruka"), 300)],
+            self._row_values, lambda item: action_colours(spec.colours.get(item.action, ACTION_DUPLICATE)))
         self.info = wx.StaticText(self, label="")
         template = wx.Button(self, label=tr("Sačuvaj šablon…"))
         template.Bind(wx.EVT_BUTTON, lambda _e: self.on_template())
@@ -119,8 +113,8 @@ class TableImportDialog(wx.Dialog):
 
     def load(self, path: Path) -> bool:
         try:
-            with wx.BusyCursor():
-                table = read_table(path)
+            with wx.BusyCursor(), ImportProgress(self, self.spec.title, tr("Čitanje fajla")) as progress:
+                table = read_table(path, progress)
         except TableError as err:
             dialogs.show_errors(self, [str(err)])
             return False
@@ -161,8 +155,9 @@ class TableImportDialog(wx.Dialog):
             self.import_button.Disable()
             self.Layout()
             return False
-        with wx.BusyCursor(), self.db.session() as s:
-            self.preview = self.spec.preview(s, self.table, mapping)
+        with (wx.BusyCursor(), ImportProgress(self, self.spec.title, tr("Provera redova")) as progress,
+              self.db.session() as s):
+            self.preview = self.spec.preview(s, self.table, mapping, progress)
         self._fill(self.preview.items)
         counts = {}
         for item in self.preview.items:
@@ -173,21 +168,12 @@ class TableImportDialog(wx.Dialog):
         self.Layout()
         return True
 
+    def _row_values(self, item) -> list[str]:
+        return ([str(item.row_number), item.action] + [item.values.get(f.key, "") for f in self.spec.fields]
+                + ["; ".join(item.messages)])
+
     def _fill(self, items) -> None:
-        n = self.grid.GetNumberRows()
-        if n:
-            self.grid.DeleteRows(0, n)
-        if items:
-            self.grid.AppendRows(len(items))
-        for r, item in enumerate(items):
-            values = ([str(item.row_number), item.action] + [item.values.get(f.key, "") for f in self.spec.fields]
-                      + ["; ".join(item.messages)])
-            bg, fg = action_colours(self.spec.colours.get(item.action, ACTION_DUPLICATE))
-            for c, value in enumerate(values):
-                self.grid.SetCellValue(r, c, value)
-                self.grid.SetCellBackgroundColour(r, c, bg)
-                self.grid.SetCellTextColour(r, c, fg)
-        self.grid.ForceRefresh()
+        self.rows.show(items)
 
     # --- upis i šablon -------------------------------------------------------------------
     def on_import(self) -> bool:
@@ -203,8 +189,9 @@ class TableImportDialog(wx.Dialog):
         if not dialogs.confirm(self, text, tr("Potvrda uvoza")):
             return False
         try:
-            with self.db.session() as s:
-                new, changed = self.spec.apply(s, p)
+            with (wx.BusyCursor(), ImportProgress(self, self.spec.title, tr("Upisivanje")) as progress,
+                  self.db.session() as s):
+                new, changed = self.spec.apply(s, p, progress)
         except ValidationError as err:
             dialogs.show_errors(self, err.errors)
             return False

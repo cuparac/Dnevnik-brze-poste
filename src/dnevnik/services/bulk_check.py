@@ -8,12 +8,23 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dnevnik.db.models import DeliveryStatus
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from dnevnik.db.models import DeliveryStatus, Shipment
 from dnevnik.i18n import tr
 from dnevnik.services.courier_api import CourierApiError
 from dnevnik.services.status_check import CheckItem
 
 FINISHED = {DeliveryStatus.DELIVERED.value, DeliveryStatus.RETURNED.value}
+
+
+def unfinished_ids(session: Session, company_id: int | None) -> list[int]:
+    """Sve pošiljke koje nisu ni isporučene ni vraćene (najnovije prvo); None = sve firme."""
+    stmt = select(Shipment.id).where(Shipment.is_deleted.is_(False), Shipment.delivery_status.not_in(FINISHED))
+    if company_id is not None:
+        stmt = stmt.where(Shipment.company_id == company_id)
+    return list(session.scalars(stmt.order_by(Shipment.id.desc())))
 
 
 @dataclass(frozen=True)

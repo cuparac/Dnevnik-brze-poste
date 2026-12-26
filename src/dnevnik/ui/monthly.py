@@ -79,8 +79,9 @@ class MonthlyReportDialog(wx.Dialog):
 
     def _update(self) -> None:
         with self.db.session() as s:
-            count = summary(s, month_filter(*self.chosen())).count
-        self.info.SetLabel(tr("Pošiljaka u tom mesecu: {0}", count))
+            figures = summary(s, month_filter(*self.chosen()))
+        count = figures.count
+        self.info.SetLabel(tr("Pošiljaka u tom mesecu: {0}, paketa: {1}", count, figures.packages))
         self.pdf_btn.Enable(count > 0)
 
     def default_pdf_name(self) -> str:
