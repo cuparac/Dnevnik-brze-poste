@@ -2358,4 +2358,38 @@ EN = {
         "Reading file",
     "Šta kasni":
         "What is late",
+    "Najčešće slani artikli":
+        "Most shipped articles",
+    "Najčešće slani artikli…":
+        "Most shipped articles…",
+    "Najčešće slani artikli — {0}":
+        "Most shipped articles — {0}",
+    "Poslato (kom.)":
+        "Sent (pcs)",
+    "Vraćeno (kom.)":
+        "Returned (pcs)",
+    "Cela godina":
+        "Whole year",
+    "Period:":
+        "Period:",
+    "Excel…":
+        "Excel…",
+    "Sačuvaj Excel":
+        "Save Excel file",
+    "Artikala: {0}, poslato komada: {1}, pošiljaka: {2}":
+        "Articles: {0}, pieces sent: {1}, shipments: {2}",
+    "  ·  bez upisanog artikla: {0}":
+        "  ·  without an article: {0}",
+    "Pošiljaka bez upisanog artikla: {0}.":
+        "Shipments without an article: {0}.",
+    "Obriši sve…":
+        "Delete all…",
+    "Obrisati označene artikle ({0}) iz spiska artikala? Brisanje ne može da se poništi.\n\nVeć unete pošiljke ostaju iste.":
+        "Delete the selected articles ({0}) from the list? This cannot be undone.\n\nShipments already entered stay the same.",
+    "Obrisati SVE artikle ({0}) iz spiska, i one koji trenutno nisu prikazani? Brisanje ne može da se poništi.\n\nVeć unete pošiljke ostaju iste.":
+        "Delete ALL articles ({0}) from the list, including those not shown now? This cannot be undone.\n\nShipments already entered stay the same.",
+    "Excel fajl nije napravljen:\n{0}":
+        "The Excel file was not created:\n{0}",
+    "Excel fajl je sačuvan:":
+        "The Excel file is saved:",
 }

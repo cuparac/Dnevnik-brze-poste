@@ -5,6 +5,14 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.13 — 26.12.2026.
+
+- *Izveštaji → Najčešće slani artikli…*: koji artikli se najviše šalju, koliko komada i u koliko pošiljaka, i koliko je
+  vraćeno. Za firmu i mesec, godinu ili sve godine, uz pretragu, PDF i Excel.
+- Artikal se prati po šifri, a ako je nema, po nazivu. Uz pošiljku se pamte i naziv i šifra, pa veza ostaje
+  i kada artiklu promenite naziv ili šifru, ili ga obrišete. Ranije pošiljke se vezuju po nazivu.
+- Spisak artikala: brisanje više označenih odjednom i dugme „Obriši sve…“.
+
 ## 1.2.12 — 26.12.2026.
 
 - Predlozi primalaca, artikala i mesta biraju se i mišem. Pri izmeni pošiljke lista artikala se više ne otvara sama.

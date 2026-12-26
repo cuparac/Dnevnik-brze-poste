@@ -334,7 +334,9 @@
   <h3 id="artikli">List of articles</h3>
   <p><span class="meni">Lists → Articles…</span> — articles with a code, name and weight (the weight is optional), with a
      search by code and name: <em>New article…</em>, editing (double-click), <em>Delete</em> and
-     <em>Import from file…</em> (<a href="#uvoz-sifarnika">importing articles</a>). Deleting an article does not change
+     <em>Import from file…</em> (<a href="#uvoz-sifarnika">importing articles</a>). To delete several articles,
+     select them (<kbd>Ctrl</kbd>, <kbd>Shift</kbd> or <kbd>Ctrl</kbd>+<kbd>A</kbd>) and click <em>Delete</em>;
+     <em>Delete all…</em> empties the whole list, e.g. before a new import. Deleting an article does not change
      shipments already entered.</p>
 </section>
 
@@ -693,6 +695,20 @@
      postage (paid by sender), invoiced, not invoiced, COD, paid out, not paid out and return cost.</p>
   <p>A shipment belongs to a month by its ship date or, until it has one, by its entry date. The invoiced and paid out amounts
      are as of the day you make the report, so they can change later.</p>
+  <h3 id="najcesci-artikli">Most shipped articles</h3>
+  <p><span class="meni">Reports → Most shipped articles…</span> lists the articles from the most shipped one, for the chosen
+     company (or all companies) and a month, a whole year or all years: code, name, how many pieces were sent, in how many
+     shipments, and how many pieces are in returned shipments. You can search the list by code or name, print it, save it as a
+     PDF or export it to Excel.</p>
+  <ul>
+    <li><strong>Matching:</strong> an article is followed by its code or, if it has none, by its name. When you choose an
+        article from the list, both the name and the code are saved with the shipment, so it is followed even after the name or
+        code changes or the article is deleted from the list. Shipments entered before version 1.2.13 are matched by name, and
+        their code is saved before articles are first changed or deleted.</li>
+    <li><strong>Pieces:</strong> articles entered per package are counted in each package, and for types sent by the piece (e.g.
+        <em>Car tyre</em>) the number of pieces is used. Otherwise an article in a shipment is one piece.</li>
+    <li>The same article without a code, typed in different ways, counts as several articles, so choose it from the list.</li>
+  </ul>
 </section>
 
 <section id="uvoz">

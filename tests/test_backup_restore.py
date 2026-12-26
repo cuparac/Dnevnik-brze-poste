@@ -123,6 +123,7 @@ def test_restore_old_version_is_upgraded(db, tmp_path):
     con.execute("ALTER TABLE shipment DROP COLUMN package_weights")
     con.execute("ALTER TABLE shipment DROP COLUMN return_cost")  # dodato u 0012
     con.execute("ALTER TABLE shipment DROP COLUMN delivered_date")  # dodato u 0013
+    con.execute("ALTER TABLE shipment DROP COLUMN article_codes")  # dodato u 0016
     con.execute("ALTER TABLE shipment DROP COLUMN package_count")  # dodato u 0015
     con.execute("ALTER TABLE shipment DROP COLUMN package_details")
     con.execute("DROP TABLE claim_item")  # dodato u 0014

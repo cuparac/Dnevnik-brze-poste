@@ -275,10 +275,11 @@ class PackageDialog(_FormDialog):
     """Jedan paket pošiljke (1.2.12, zahtev vlasnika): težina, cena ako je nema u cenovniku i jedan ili više artikala."""
 
     def __init__(self, parent, db: Database, courier_id: int | None, number: int,
-                 package: pricing.Package | None = None):
+                 package: pricing.Package | None = None, article_codes: dict[str, str] | None = None):
         super().__init__(parent, tr("{0}. paket", number))
         self.db, self.courier_id, self.number = db, courier_id, number
         self.package = package
+        self.article_codes = {} if article_codes is None else article_codes  # naziv → šifra (deli se sa pošiljkom)
         self.articles: list[str] = list(package.articles) if package else []
         self._auto_weight_g: int | None = None  # težina koju je program sabrao iz izabranih artikala
         p = self.panel
@@ -344,6 +345,7 @@ class PackageDialog(_FormDialog):
         with self.db.session() as s:
             a = s.get(Article, article_id)
             name, weight_g = a.name, a.weight_g
+            self.article_codes[" ".join(name.split())] = a.code
         self.articles.append(name)
         self._show_articles()
         self.article.ChangeValue("")
@@ -505,6 +507,7 @@ class ShipmentDialog(_FormDialog):
         self.add_field(tr("Paketi"), box)
         self.packages: list[pricing.Package] = []
         self._next_article = ""  # izabran artikal bez težine: ide u sledeći dodati paket
+        self.article_codes: dict[str, str] = {}  # naziv → šifra, za artikle izabrane sa spiska
         self._article_auto = ""  # polje Artikal koje je program složio od artikala iz paketa
         # Ostale vrste (npr. „Putnička guma“): koliko komada; cena iz cenovnika se množi (1.2.12, zahtev vlasnika).
         self.count = self.add_field(tr("Broj paketa (komada)"), wx.TextCtrl(p, value="1"))
@@ -682,6 +685,7 @@ class ShipmentDialog(_FormDialog):
         with self.db.session() as s:
             a = s.get(Article, article_id)
             name, weight_g = a.name, a.weight_g
+            self.article_codes[" ".join(name.split())] = a.code
         if weight_g and not self.package_type() and pricing.PACKAGE in self.package_options:
             self.package.SetSelection(self.package_options.index(pricing.PACKAGE) + 1)
             self._update_weight()
@@ -808,7 +812,8 @@ class ShipmentDialog(_FormDialog):
         idx = len(self.packages) if new else self.package_list.GetSelection()
         if not new and not 0 <= idx < len(self.packages):
             idx = len(self.packages) - 1
-        with PackageDialog(self, self.db, self._courier_id(), idx + 1, None if new else self.packages[idx]) as dlg:
+        with PackageDialog(self, self.db, self._courier_id(), idx + 1, None if new else self.packages[idx],
+                           self.article_codes) as dlg:
             if dlg.ShowModal() != wx.ID_OK:
                 return False
             self.packages[idx:idx + 1] = [dlg.package]
@@ -952,6 +957,7 @@ class ShipmentDialog(_FormDialog):
             self._article_auto = pricing.article_summary(self.packages)
             self._update_packages()
         self._saved_packages = len(self.packages)
+        self.article_codes = dict(d.article_codes)
         self.count.ChangeValue(str(d.package_count or 1))
         self._apply_price(write=False)  # sačuvana poštarina ostaje; pored nje se vidi cena po cenovniku
         if self.price_suggested is not None and d.postage.strip() == format_amount(self.price_suggested):
@@ -1166,6 +1172,7 @@ class ShipmentDialog(_FormDialog):
             package_type=self.package_type(),
             **self._package_input(),
             package_count=self.package_count(),
+            article_codes=dict(self.article_codes),
             created_date=self.created.get_date() if self.created is not None else None,
             # Skriveno polje (status nije „Vraćena“) ne menja ranije upisan trošak.
             return_cost=self.return_cost.GetValue() if self.return_cost.IsShown() else self._saved_return_cost,

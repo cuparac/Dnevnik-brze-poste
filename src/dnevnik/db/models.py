@@ -230,6 +230,8 @@ class Shipment(Base):
     # paketa (JSON, vidi `pricing.Package`).
     package_count: Mapped[int | None] = mapped_column(Integer)
     package_details: Mapped[str | None] = mapped_column(Text)
+    # Od migracije 0016: šifre artikala iz pošiljke (JSON {naziv: šifra}), za izveštaj o najčešće slanim artiklima.
+    article_codes: Mapped[str | None] = mapped_column(Text)
     # Koliko je firmu koštao povrat (od migracije 0012); računa se samo dok je status „Vraćena“, prazno = nije upisano.
     return_cost: Mapped[Decimal | None] = mapped_column(Money)
     # Dan isporuke (od migracije 0013); postoji samo uz status „Isporučena“, prazno = ne zna se.

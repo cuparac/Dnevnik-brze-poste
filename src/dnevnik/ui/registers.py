@@ -21,14 +21,14 @@ class _ListDialog(wx.Dialog):
 
     columns: list[tuple[str, int]] = []
 
-    def __init__(self, parent, db: Database, title: str, size=(820, 480)):
+    def __init__(self, parent, db: Database, title: str, size=(820, 480), multiple: bool = False):
         super().__init__(parent, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         fit_to_screen(self, *size)
         self.db = db
         self.ids: list[int] = []
         self.changed = False
         self.top = wx.BoxSizer(wx.HORIZONTAL)
-        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+        self.list = wx.ListCtrl(self, style=wx.LC_REPORT | (0 if multiple else wx.LC_SINGLE_SEL))
         for i, (label, width) in enumerate(self.columns):
             self.list.InsertColumn(i, label, width=width)
         self.buttons = wx.BoxSizer(wx.VERTICAL)
@@ -263,7 +263,7 @@ class ArticlesDialog(_ListDialog):
     columns = [(tr("Šifra"), 120), (tr("Naziv"), 360), (tr("Težina (kg)"), 100)]
 
     def __init__(self, parent, db: Database):
-        super().__init__(parent, db, tr("Artikli"), size=(820, 520))
+        super().__init__(parent, db, tr("Artikli"), size=(820, 520), multiple=True)
         self.search = wx.SearchCtrl(self, size=(320, -1))
         self.search.SetDescriptiveText(tr("Pretraga: šifra ili naziv"))
         self.search.ShowCancelButton(True)
@@ -274,9 +274,11 @@ class ArticlesDialog(_ListDialog):
         self.search.Bind(wx.EVT_TEXT, lambda e: self._timer.StartOnce(250))
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda e: self.search.SetValue(""))
         self.add_button(tr("Novi artikal…"), self.on_new)
-        self.add_button(tr("Izmeni…"), self.on_edit, needs_selection=True)
+        self.edit_button = self.add_button(tr("Izmeni…"), self.on_edit, needs_selection=True)
         self.add_button(tr("Obriši"), lambda _e: self.on_delete(), needs_selection=True)
+        self.delete_all_button = self.add_button(tr("Obriši sve…"), lambda _e: self.on_delete_all())
         self.add_button(tr("Uvoz iz fajla…"), lambda _e: self.on_import())
+        self.list.Bind(wx.EVT_KEY_DOWN, self._on_key)
         self.finish()
 
     def reload(self, keep: int | None = None) -> None:
@@ -286,7 +288,8 @@ class ArticlesDialog(_ListDialog):
         with self.db.session() as s:
             found = search_articles(s, self.search.GetValue(), limit=self.LIMIT + 1)
             rows = [(a.id, [a.code, a.name, format_weight(a.weight_g)]) for a in found[: self.LIMIT]]
-            total = count_articles(s)
+            self.total = total = count_articles(s)
+        self.delete_all_button.Enable(total > 0)
         self.fill(rows, keep)
         if len(found) > self.LIMIT:
             self.info.SetLabel(tr("Prikazano prvih {0} od {1} — suzite pretragu.", self.LIMIT, total))
@@ -307,18 +310,53 @@ class ArticlesDialog(_ListDialog):
             if dlg.ShowModal() == wx.ID_OK:
                 self.reload(aid)
 
-    def on_delete(self) -> bool:
-        from dnevnik.services.articles import delete_article
+    def selected_ids(self) -> list[int]:
+        return [item_id for i, item_id in enumerate(self.ids) if self.list.IsSelected(i)]
 
-        aid = self.selected_id()
-        if aid is None:
+    def update_buttons(self) -> None:
+        super().update_buttons()
+        self.edit_button.Enable(self.list.GetSelectedItemCount() == 1)
+
+    def _on_key(self, event: wx.KeyEvent) -> None:
+        if event.GetKeyCode() == ord("A") and event.CmdDown():
+            for i in range(self.list.GetItemCount()):
+                self.list.Select(i)
+        elif event.GetKeyCode() == wx.WXK_DELETE:
+            self.on_delete()
+        else:
+            event.Skip()
+
+    def on_delete(self) -> bool:
+        """Briše označene artikle (Ctrl, Shift ili Ctrl+A za više njih)."""
+        from dnevnik.services.articles import delete_articles
+
+        ids = self.selected_ids()
+        if not ids:
             return False
-        label = self.list.GetItemText(self.list.GetFirstSelected(), 1)
-        if not confirm(self, tr("Obrisati artikal „{0}“ iz spiska artikala?\n\nVeć unete pošiljke sa tim "
-                                "artiklom ostaju iste.", label)):
+        if len(ids) == 1:
+            question = tr("Obrisati artikal „{0}“ iz spiska artikala?\n\nVeć unete pošiljke sa tim "
+                          "artiklom ostaju iste.", self.list.GetItemText(self.list.GetFirstSelected(), 1))
+        else:
+            question = tr("Obrisati označene artikle ({0}) iz spiska artikala? Brisanje ne može da se poništi.\n\n"
+                          "Već unete pošiljke ostaju iste.", len(ids))
+        if not confirm(self, question):
             return False
         with self.db.session() as s:
-            delete_article(s, aid)
+            delete_articles(s, ids)
+        self.reload()
+        return True
+
+    def on_delete_all(self) -> bool:
+        """Prazni ceo spisak, i artikle koji se zbog pretrage trenutno ne vide."""
+        from dnevnik.services.articles import delete_articles
+
+        if not self.total or not confirm(self, tr(
+                "Obrisati SVE artikle ({0}) iz spiska, i one koji trenutno nisu prikazani? Brisanje ne može da se "
+                "poništi.\n\nVeć unete pošiljke ostaju iste.", self.total)):
+            return False
+        with self.db.session() as s:
+            delete_articles(s, None)
+        self.search.ChangeValue("")
         self.reload()
         return True
 

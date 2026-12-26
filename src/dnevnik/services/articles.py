@@ -9,13 +9,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Article
 from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.i18n import tr
 from dnevnik.services import ValidationError
+from dnevnik.services.article_stats import change_code, remember_codes
 from dnevnik.services.pricing import format_weight, parse_weight
 from dnevnik.services.tables import WRITE_BATCH, ImportField, Progress, Table, no_progress, save_template
 
@@ -89,8 +90,13 @@ def update_article(session: Session, article_id: int, data: ArticleInput) -> Art
     other = _find_code(session, values["code"])
     if other is not None and other.id != article_id:
         raise ValidationError([tr("Artikal sa šifrom „{0}“ već postoji.", values['code'])])
+    old_code = article.code
+    if (old_code, article.name) != (values["code"], values["name"]):  # veza sa ranijim pošiljkama ostaje
+        remember_codes(session)
     for key, value in values.items():
         setattr(article, key, value)
+    if old_code != values["code"]:
+        change_code(session, old_code, values["code"])
     session.commit()
     return article
 
@@ -99,8 +105,22 @@ def delete_article(session: Session, article_id: int) -> None:
     """Brisanje iz spiska; pošiljke sa tim artiklom ostaju iste (naziv je u pošiljci)."""
     article = session.get(Article, article_id)
     if article is not None:
+        remember_codes(session)
         session.delete(article)
         session.commit()
+
+
+def delete_articles(session: Session, article_ids: list[int] | None) -> int:
+    """Briše izabrane artikle, ili ceo spisak (None). Pošiljke ostaju iste, a naziv i šifra
+    ostaju zapamćeni uz njih (`remember_codes`). Vraća broj obrisanih."""
+    remember_codes(session)
+    if article_ids is None:
+        deleted = session.execute(delete(Article)).rowcount
+    else:
+        deleted = sum(session.execute(delete(Article).where(Article.id.in_(article_ids[i:i + 500]))).rowcount
+                      for i in range(0, len(article_ids), 500))
+    session.commit()
+    return deleted
 
 
 def article_to_input(a: Article) -> ArticleInput:
@@ -204,6 +224,8 @@ def apply_articles(session: Session, preview: ImportPreview, progress: Progress 
     existing = {a.code.lower(): a for a in session.scalars(select(Article).order_by(Article.id.desc()))}
     new = updated = 0
     rows = preview.to_write
+    if any(item.action == ACTION_UPDATE for item in rows):  # uvoz menja nazive: prvo zapamti šifre uz pošiljke
+        remember_codes(session)
     for done, item in enumerate(rows, start=1):
         values = item.values
         clean = _values(ArticleInput(values["code"], values["name"], values.get("weight", "")))

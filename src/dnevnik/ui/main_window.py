@@ -451,6 +451,7 @@ class MainFrame(wx.Frame):
         m_rep = wx.Menu()
         self._menu(m_rep, tr("Statistika…"), self.on_statistics)
         self._menu(m_rep, tr("Mesečni izveštaj…"), lambda e: self.on_monthly_report())
+        self._menu(m_rep, tr("Najčešće slani artikli…"), lambda e: self.on_article_stats())
         m_rep.AppendSeparator()
         self._menu(m_rep, tr("PDF izveštaj…"), lambda e: self._export("pdf"))
         self._menu(m_rep, tr("Excel izvoz…"), lambda e: self._export("xlsx"))
@@ -820,6 +821,12 @@ class MainFrame(wx.Frame):
         from dnevnik.ui.monthly import MonthlyReportDialog
 
         with MonthlyReportDialog(self, self.db, self.current_company_id()) as dlg:
+            dlg.ShowModal()
+
+    def on_article_stats(self) -> None:
+        from dnevnik.ui.article_stats import ArticleStatsDialog
+
+        with ArticleStatsDialog(self, self.db, self.current_company_id()) as dlg:
             dlg.ShowModal()
 
     def reset_filters(self) -> None:

@@ -319,7 +319,8 @@
   <h3 id="artikli">Spisak artikala</h3>
   <p><span class="meni">Šifarnici → Artikli…</span> — artikli sa šifrom, nazivom i težinom (težina nije
      obavezna), sa pretragom po šifri i nazivu: <em>Novi artikal…</em>, izmena (dvoklik), <em>Obriši</em> i
-     <em>Uvoz iz fajla…</em> (<a href="#uvoz-sifarnika">uvoz artikala</a>). Brisanje artikla ne menja već unete
+     <em>Uvoz iz fajla…</em> (<a href="#uvoz-sifarnika">uvoz artikala</a>). Za brisanje više artikala označite ih (<kbd>Ctrl</kbd>, <kbd>Shift</kbd> ili <kbd>Ctrl</kbd>+<kbd>A</kbd>)
+     i kliknite <em>Obriši</em>, a <em>Obriši sve…</em> prazni ceo spisak, npr. pre novog uvoza. Brisanje artikla ne menja već unete
      pošiljke.</p>
 </section>
 
@@ -669,6 +670,19 @@
      pošiljalac), fakturisano, nefakturisano, otkup, isplaćeno, neisplaćeno i trošak povrata.</p>
   <p>Pošiljka pripada mesecu po datumu slanja, a dok ga nema — po datumu unosa. Fakturisano i isplaćeno je stanje na dan
      kada pravite izveštaj, pa se kasnije može promeniti.</p>
+  <h3 id="najcesci-artikli">Najčešće slani artikli</h3>
+  <p><span class="meni">Izveštaji → Najčešće slani artikli…</span> prikazuje listu artikala od najviše poslatog, za izabranu
+     firmu (ili sve firme) i mesec, celu godinu ili sve godine: šifra, naziv, koliko je komada poslato, u koliko pošiljaka i
+     koliko je komada u vraćenim pošiljkama. Listu možete da pretražite po šifri ili nazivu, odštampate, sačuvate kao PDF ili
+     izvezete u Excel.</p>
+  <ul>
+    <li><strong>Vezivanje:</strong> artikal se prati po šifri, a ako je nema, po nazivu. Kada artikal izaberete sa spiska,
+        uz pošiljku se pamte i naziv i šifra, pa se prati i posle promene naziva, promene šifre ili brisanja sa spiska.
+        Pošiljke unete pre verzije 1.2.13 vezuju se po nazivu, a šifra im se upiše pre prve izmene ili brisanja artikala.</li>
+    <li><strong>Komadi:</strong> artikli upisani po paketima broje se u svakom paketu, a za vrste koje se šalju po komadu (npr.
+        <em>Putnička guma</em>) uzima se broj komada. U ostalim slučajevima artikal u pošiljci je jedan komad.</li>
+    <li>Isti artikal bez šifre, upisan na više načina, računa se kao više artikala. Zato ga birajte sa spiska.</li>
+  </ul>
 </section>
 
 <section id="uvoz">

@@ -22,7 +22,7 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.12. Novo u poslednjim verzijama: cena i artikli po paketu, broj komada, očitavanje
+> **Stanje:** verzija 1.2.13. Novo u poslednjim verzijama: najčešće slani artikli (1.2.13), cena i artikli po paketu, broj komada, očitavanje
 > svih statusa odjednom i brži uvoz sa trakom (1.2.12), praćenje reklamacija kuriru
 > i njegovih odgovora (1.2.11), datum
 > isporuke, izabran ili preuzet od kurira (1.2.10), pregled i štampa svakog PDF-a u programu i poštarina
@@ -102,6 +102,7 @@ tried with a real account yet).
 **Pretraga, statistika i izveštaji**
 - Pretraga i filteri (firma, godina, kurir, statusi, otkup, datumi) i gotovi pregledi, npr. „Nisu isporučene“.
 - Mesečni izveštaj po kuriru (PDF) za izabranu firmu i mesec, sa brojem pošiljaka i paketa.
+- Najčešće slani artikli, po šifri ili nazivu: komadi, pošiljke i vraćeno, uz PDF i Excel.
 - Statistika — klik na podatak otvara filtriranu listu pošiljaka.
 - Grafikoni: poštarina i otkup po mesecima, prosečna poštarina i kašnjenje po kuriru.
 - PDF i Excel izveštaji sa izborom kolona i zbirnim finansijskim pregledom. Svaki PDF se prvo vidi u programu, pa se

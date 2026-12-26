@@ -683,6 +683,59 @@ def export_monthly_pdf(report, path: Path, pages: list | None = None) -> Path:
     return path
 
 
+def export_articles_pdf(report, path: Path, pages: list | None = None) -> Path:
+    """Najčešće slani artikli (A4 uspravno); `report` je `article_stats.ArticleReport`."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
+
+    from dnevnik.services.article_stats import COLUMNS, row_values
+    regular, bold = register_fonts()
+    generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
+    title = tr("Najčešće slani artikli — {0}", report.period)
+
+    def on_page(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(regular, 8)
+        width, _height = doc.pagesize
+        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", title, generated))
+        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm, topMargin=12 * mm,
+                            bottomMargin=15 * mm, title=title)
+    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=20)
+    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
+    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
+    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8.5, leading=10.5, splitLongWords=1)
+    data = [[label for label, _w in COLUMNS]]
+    for i, r in enumerate(report.rows, start=1):
+        values = row_values(i, r)
+        data.append([Paragraph(_escape(v), cell_style) if isinstance(v, str) else str(v) for v in values])
+    table = LongTable(data, colWidths=[w * mm for w in (12, 28, 74, 26, 20, 26)], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), regular),
+        ("FONTNAME", (0, 0), (-1, 0), bold),
+        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#B0B7C3")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F2F4F7")]),
+        ("ALIGN", (0, 0), (0, -1), "RIGHT"),
+        ("ALIGN", (3, 0), (-1, -1), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ]))
+    notes = [tr("Artikala: {0}, poslato komada: {1}, pošiljaka: {2}", len(report.rows), report.quantity, report.shipments)]
+    if report.without_article:
+        notes.append(tr("Pošiljaka bez upisanog artikla: {0}.", report.without_article))
+    story = [Paragraph(_escape(title), title_style), Spacer(1, 2 * mm), Paragraph(_escape(report.company_name), meta_bold),
+             *(Paragraph(_escape(n), meta_style) for n in notes), Spacer(1, 4 * mm), table]
+    _build(doc, story, on_page, pages)
+    return Path(path)
+
+
 def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 

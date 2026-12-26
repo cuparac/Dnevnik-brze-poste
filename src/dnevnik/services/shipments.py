@@ -63,6 +63,7 @@ class ShipmentInput:
     weights: list[str] = field(default_factory=list)  # težine paketa u kg (tekst iz forme), za „Pojedinačni paket“
     package_prices: list[str] = field(default_factory=list)  # cena upisana za paket (isti redosled kao `weights`)
     package_articles: list[list[str]] = field(default_factory=list)  # artikli u svakom paketu
+    article_codes: dict[str, str] = field(default_factory=dict)  # naziv → šifra, za artikle izabrane sa spiska
     package_count: int | None = None  # broj komada za ostale vrste (npr. guma); za pakete se računa
     created_date: date | None = None  # datum unosa; None = ne menja se
     delivery_status: DeliveryStatus = DeliveryStatus.IN_TRANSIT
@@ -295,7 +296,10 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
             session, existing, PostagePayer(data.postage_payer).value, postage, cod if cod is not None else ZERO)
     if errors:
         raise ValidationError(errors)
+    from dnevnik.services.article_stats import codes_for
+
     return dict(
+        article_codes=codes_for(session, data.article, packages, data.article_codes),
         company_id=company.id,
         courier_id=courier.id,
         sent_date=sent,
@@ -417,6 +421,8 @@ def update_shipment(session: Session, shipment_id: int, data: ShipmentInput, com
 
 
 def shipment_to_input(session: Session, shipment_id: int) -> ShipmentInput:
+    from dnevnik.services.article_stats import split_codes
+
     s = _get_active(session, shipment_id)
     packages = pricing.split_packages(s.package_weights, s.weight_g, s.package_details)
     return ShipmentInput(
@@ -436,6 +442,7 @@ def shipment_to_input(session: Session, shipment_id: int) -> ShipmentInput:
         package_prices=["" if p.price is None else format_amount(p.price) for p in packages],
         package_articles=[list(p.articles) for p in packages],
         package_count=s.package_count,
+        article_codes=split_codes(s.article_codes),
         created_date=s.created_at.date(),
         return_cost="" if s.return_cost is None else format_amount(s.return_cost),
     )
