@@ -233,12 +233,12 @@ def test_sort_is_visible_and_status_bar_can_be_switched_off(frame, db, session, 
     col = [c.key for c in COLUMNS].index("postage")
     field = lambda i: frame.status.GetStatusText(i)  # noqa: E731
     frame.sort_by_column(col)
-    assert frame.table.GetColLabelValue(col) == "▲ Poštarina" and field(4) == "Redosled: Poštarina, od manjeg ka većem"
+    assert frame.table.GetColLabelValue(col) == "▲ Poštarina" and frame.table.GetColLabelValue(0) == "Rb."
     frame.sort_by_column(col)
-    assert frame.table.GetColLabelValue(col) == "▼ Poštarina" and field(4).endswith("od većeg ka manjem")
+    assert frame.table.GetColLabelValue(col) == "▼ Poštarina"
     frame.reset_sort()
-    assert frame.table.GetColLabelValue(col) == "Poštarina" and "najnovije prvo" in field(4)
-    assert not any("Baza" in field(i) for i in range(frame.status.GetFieldsCount()))
+    assert frame.table.GetColLabelValue(col) == "Poštarina" and frame.table.GetColLabelValue(0) == "▼ Rb."
+    assert not any("Baza" in field(i) or "Redosled" in field(i) for i in range(frame.status.GetFieldsCount()))
     frame.show_status_part("iznosi", False)
     assert field(1) == "" and field(0) == "Pošiljaka: 1"
     frame.show_status_part(STATUS_ALL, False)
@@ -344,7 +344,7 @@ def test_status_bar_order_and_choice_in_settings(frame, db, session, two_compani
     from dnevnik.ui.status_bar import STATUS_ALL, STATUS_KEYS, parse_order
 
     assert parse_order("") == STATUS_KEYS
-    assert parse_order("kasni|nepoznato|kasni|broj") == ("kasni", "broj", "iznosi", "tezina", "redosled")
+    assert parse_order("kasni|nepoznato|kasni|broj") == ("kasni", "broj", "iznosi", "tezina")
     sh.create_shipment(session, _data(two_companies[0], city_express))
     frame.refresh()
     texts = lambda: [frame.status.GetStatusText(i) for i in range(len(STATUS_KEYS))]  # noqa: E731
@@ -352,13 +352,13 @@ def test_status_bar_order_and_choice_in_settings(frame, db, session, two_compani
     dlg.select_page("status")
     parts = dlg.status_parts
     assert not dlg.is_dirty() and not parts.up.IsEnabled() and parts.down.IsEnabled()
-    parts.list.SetSelection(4)
+    parts.list.SetSelection(3)
     parts.move(1)  # poslednji ne može niže
     assert parts.order == STATUS_KEYS
-    for _ in range(4):
+    for _ in range(3):
         parts.move(-1)
     parts.move(-1)
-    assert parts.order == ("redosled", "broj", "iznosi", "tezina", "kasni") and parts.list.GetSelection() == 0
+    assert parts.order == ("kasni", "broj", "iznosi", "tezina") and parts.list.GetSelection() == 0
     parts.list.Check(1, False)
     parts.list.Check(2, False)
     parts.move(1)  # kvačice putuju sa podatkom
@@ -367,14 +367,15 @@ def test_status_bar_order_and_choice_in_settings(frame, db, session, two_compani
     assert texts()[0].startswith("Pošiljaka")  # do „Sačuvaj“ se ništa ne menja
     assert dlg.save() and not dlg.is_dirty()
     dlg.Destroy()
-    assert texts()[0].startswith("Redosled:") and texts()[1:3] == ["", ""]
+    frame._set_status("Kasni — isporuka: 1", 3)
+    assert texts()[0].startswith("Kasni") and texts()[1:3] == ["", ""]
     frame._set_status("Broj pošiljke je kopiran.", 0)  # kratka poruka se vidi i kada je broj pošiljaka isključen
     assert texts()[1] == "Broj pošiljke je kopiran."
     frame.refresh()
     assert texts()[1] == ""
     frame.status_order = STATUS_KEYS
     frame._restore_settings()  # zapamćeno za sledeće pokretanje
-    assert frame.status_order[0] == "redosled" and not frame.status_items["broj"].IsChecked()
+    assert frame.status_order[0] == "kasni" and not frame.status_items["broj"].IsChecked()
 
     menu = frame.status_menu()  # desni klik na traku
     items = {i.GetItemLabelText(): i for i in menu.GetMenuItems()}
@@ -405,6 +406,7 @@ def test_status_bar_drag_and_lock(frame, db, session, two_companies, city_expres
     sh.create_shipment(session, _data(two_companies[0], city_express))
     frame.SetSize(1250, 640)
     frame.refresh()
+    frame._set_status("Ukupna težina: 2 kg", 2)
     drag, bar = frame.status_drag, frame.status
 
     def middle(key):
@@ -418,7 +420,7 @@ def test_status_bar_drag_and_lock(frame, db, session, two_companies, city_expres
         bar.ProcessEvent(event)
 
     shown = [k for i, k in enumerate(STATUS_KEYS) if bar.GetStatusText(i)]
-    assert shown[0] == "broj" and shown[-1] == "redosled" and "kasni" not in shown  # prazno polje se preskače
+    assert shown[0] == "broj" and shown[-1] == "tezina" and "kasni" not in shown  # prazno polje se preskače
     mouse(wx.wxEVT_LEFT_DOWN, middle("broj"))
     mouse(wx.wxEVT_MOTION, middle("broj") + 3)  # običan klik ništa ne pomera
     mouse(wx.wxEVT_LEFT_UP, middle("broj") + 3)
@@ -435,9 +437,9 @@ def test_status_bar_drag_and_lock(frame, db, session, two_companies, city_expres
     mouse(wx.wxEVT_LEFT_UP, x)
     with db.session() as s:
         assert get_setting(s, STATUS_ORDER_SETTING) == "|".join(moved)
-    assert drag.begin(middle("redosled"))  # skroz levo, preko svih odjednom
+    assert drag.begin(middle("tezina"))  # skroz levo, preko svih odjednom
     drag.drag(0)
-    assert frame.status_order[0] == "redosled" and bar.GetStatusText(0).startswith("Redosled")
+    assert frame.status_order[0] == "tezina" and bar.GetStatusText(0).startswith("Ukupna")
     drag.cancel()  # prekinuto povlačenje vraća kako je bilo
     assert frame.status_order == moved and bar.GetStatusText(0).startswith("Poštarina")
 
@@ -454,4 +456,36 @@ def test_status_bar_drag_and_lock(frame, db, session, two_companies, city_expres
     parts.locked.SetValue(False)
     parts._update()
     assert parts.down.IsEnabled() and dlg.is_dirty() and dlg.save() and not frame.status_locked
+    dlg.Destroy()
+
+
+def test_entry_order_arrow_on_row_number(frame, db, session, two_companies, city_express):
+    """1.2.14: redosled po unosu je strelica na „Rb.“ (klik menja smer), a u donjoj traci ga nema."""
+    from dnevnik.services.settings import set_setting
+    from dnevnik.ui.settings import SettingsDialog
+    from dnevnik.ui.shipment_table import COLUMNS
+
+    for name in ("Prvi", "Drugi", "Treći"):
+        data = _data(two_companies[0], city_express)
+        data.recipient_name = name
+        sh.create_shipment(session, data)
+    frame.refresh()
+    names = lambda: [r.recipient_name for r in frame.table.rows]  # noqa: E731
+    label = frame.table.GetColLabelValue
+    assert label(0) == "▼ Rb." and names() == ["Treći", "Drugi", "Prvi"]  # najnovije prvo
+    frame._pressed_col, frame._col_moved = 0, False
+    frame._finish_label_click()  # klik na naslov
+    assert label(0) == "▲ Rb." and names() == ["Prvi", "Drugi", "Treći"]
+    frame.sort_by_column([c.key for c in COLUMNS].index("recipient_name"))
+    assert label(0) == "Rb." and names() == ["Drugi", "Prvi", "Treći"]
+    frame.sort_by_column(0)  # povratak na redosled po unosu: opet od najnovije
+    assert label(0) == "▼ Rb." and names()[0] == "Treći"
+    # Podešavanje iz 1.2.12 / 1.2.13, dok je redosled bio u traci, ne smeta.
+    with db.session() as s:
+        set_setting(s, "donja_traka_skriveno", "redosled|tezina")
+        set_setting(s, "donja_traka_redosled", "redosled|kasni|broj|iznosi|tezina")
+    frame._restore_settings()
+    assert frame.hidden_status == {"tezina"} and frame.status_order == ("kasni", "broj", "iznosi", "tezina")
+    dlg = SettingsDialog(frame, db)
+    assert not dlg.is_dirty()
     dlg.Destroy()

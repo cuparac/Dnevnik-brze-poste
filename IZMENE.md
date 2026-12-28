@@ -5,6 +5,11 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.14 — 28.12.2026.
+
+- Redosled po unosu se bira klikom na naslov „Rb.“: strelica ▼ je od najnovije pošiljke, a ▲ od najstarije. Tekst o redosledu
+  više nije u donjoj traci.
+
 ## 1.2.13 — 26.12.2026.
 
 - *Izveštaji → Najčešće slani artikli…*: koji artikli se najviše šalju, koliko komada i u koliko pošiljaka, i koliko je

@@ -13,7 +13,7 @@ STATUS_SETTING, STATUS_ORDER_SETTING = "donja_traka_skriveno", "donja_traka_redo
 STATUS_LOCK = "donja_traka_zakljucana"  # redosled se ne menja (ni povlačenjem ni u Podešavanjima)
 STATUS_ALL = "sve"  # cela traka isključena
 STATUS_PARTS = [("broj", tr("Broj pošiljaka")), ("iznosi", tr("Poštarina i otkup")), ("tezina", tr("Ukupna težina")),
-                ("kasni", tr("Šta kasni")), ("redosled", tr("Redosled tabele"))]
+                ("kasni", tr("Šta kasni"))]
 STATUS_KEYS = tuple(key for key, _label in STATUS_PARTS)
 LABELS = dict(STATUS_PARTS)
 

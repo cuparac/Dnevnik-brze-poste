@@ -63,6 +63,7 @@ COLUMNS: list[Column] = [
 ]
 
 PICKED_UP_COL = next(i for i, c in enumerate(COLUMNS) if c.check)
+ENTRY_COL = 0  # „Rb.“: strelica i klik za redosled po unosu
 SELECT_COL = next(i for i, c in enumerate(COLUMNS) if c.select)
 
 
@@ -70,7 +71,7 @@ class ShipmentTable(gridlib.GridTableBase):
     def __init__(self):
         super().__init__()
         self.rows: list[ShipmentRow] = []
-        self.sort_col, self.sort_desc = -1, True  # kolona po kojoj je poređano (-1 = po unosu)
+        self.sort_col, self.sort_desc = ENTRY_COL, True  # kolona po kojoj je poređano
         self.offset = 0  # redni broj prvog reda (prikaz po stranama: druga strana počinje od 31, ...)
 
     def GetNumberRows(self):

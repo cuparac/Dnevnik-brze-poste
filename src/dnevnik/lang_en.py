@@ -2292,8 +2292,6 @@ EN = {
         "Checked: {0} of {1} | changed: {2} | unchanged: {3} | errors: {4} | saved: {5}",
     "Redosled po unosu (najnovije prvo)":
         "Order of entry (newest first)",
-    "Redosled tabele":
-        "Table sort order",
     "Redosled i izbor…":
         "Order and selection…",
     "Podaci u donjoj traci":
@@ -2308,8 +2306,6 @@ EN = {
         "Move down",
     "Štiklirano se vidi u traci, prvi sa spiska je skroz levo:":
         "Checked items are shown in the bar; the first in the list is on the far left:",
-    "Redosled: {0}":
-        "Sorted: {0}",
     "Sačuvaj paket":
         "Save package",
     "Težina (kg) *":
@@ -2324,26 +2320,8 @@ EN = {
         "price (RSD)",
     "kucajte šifru ili naziv, pa izaberite":
         "type a code or name, then choose",
-    "od A do Š":
-        "A to Z",
-    "od Š do A":
-        "Z to A",
-    "od manjeg ka većem":
-        "smallest to largest",
-    "od većeg ka manjem":
-        "largest to smallest",
-    "od novijih ka starijim":
-        "newest to oldest",
-    "od starijih ka novijim":
-        "oldest to newest",
-    "opadajuće":
-        "descending",
-    "rastuće":
-        "ascending",
     "po cenovniku: {0} × {1}":
         "from the price list: {0} × {1}",
-    "po unosu, najnovije prvo":
-        "by entry, newest first",
     "prazno = po cenovniku: {0}":
         "empty = from the price list: {0}",
     "zbir cena paketa ({0})":

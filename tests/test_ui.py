@@ -2012,7 +2012,7 @@ def test_column_resize_with_mouse_is_saved(frame, db):
     with db.session() as s:
         assert f"recipient_name:{width}" in (get_setting(s, "column_widths") or "")
     assert frame.column_order() == [c.ident for c in COLUMNS if not c.select]  # nije premeštena ni sortirana
-    assert frame.sort_col == -1  # promena širine ne sortira tabelu
+    assert frame.sort_col == 0  # promena širine ne sortira tabelu
 
 
 # --- pitanje za otvaranje izveštaja ----------------------------------------------------

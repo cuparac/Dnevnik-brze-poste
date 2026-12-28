@@ -74,7 +74,7 @@ from dnevnik.ui.preview import preview_and_save
 from dnevnik.ui.stats import StatisticsDialog
 from dnevnik.ui.registers import CompaniesDialog, CouriersDialog, RecipientsDialog
 from dnevnik.services.status_check import pickup_day
-from dnevnik.ui.shipment_table import COLUMNS, PICKED_UP_COL, SELECT_COL, create_shipment_grid
+from dnevnik.ui.shipment_table import COLUMNS, ENTRY_COL, PICKED_UP_COL, SELECT_COL, create_shipment_grid
 from dnevnik.ui.status_bar import (STATUS_ALL, STATUS_KEYS, STATUS_LOCK, STATUS_ORDER_SETTING, STATUS_PARTS,
                                    STATUS_SETTING, StatusDrag, parse_order)
 from dnevnik.ui.widgets import DateField, date_row, fit_to_screen, set_app_icon, window_timer
@@ -145,7 +145,7 @@ class MainFrame(wx.Frame):
         self.company_ids: list[int | None] = [None]
         self.courier_ids: list[int | None] = [None]
         self.years: list[int | None] = [None]
-        self.sort_key, self.sort_desc, self.sort_col = "id", True, -1
+        self.sort_key, self.sort_desc, self.sort_col = "id", True, ENTRY_COL  # po unosu, najnovije prvo
         self._pressed_col: int | None = None  # zaglavlje pritisnuto mišem (sortira se pri puštanju)
         self._col_moved = False
         self.all_rows: list = []  # sve pošiljke trenutnog prikaza (filteri); tabela prikazuje sve ili jednu stranu
@@ -566,12 +566,14 @@ class MainFrame(wx.Frame):
             checkboxes = get_setting(s, CHECKBOX_SETTING, "") == "1"
             paged = get_setting(s, PAGES_SETTING, "") == "1"
             widths = get_setting(s, WIDTHS_SETTING, "") or ""
-            self.hidden_status = frozenset(filter(None, (get_setting(s, STATUS_SETTING, "") or "").split("|")))
+            hidden_status = (get_setting(s, STATUS_SETTING, "") or "").split("|")
+            self.hidden_status = frozenset(k for k in hidden_status if k in (*STATUS_KEYS, STATUS_ALL))
             self.status_order = parse_order(get_setting(s, STATUS_ORDER_SETTING, ""))
             self.status_locked = get_setting(s, STATUS_LOCK, "") == "1"
         self._apply_status_parts()
         self.apply_column_order((order or "").split("|"))
         self.apply_column_widths(self.parse_widths(widths))  # pre skrivanja: širina bi skrivenu kolonu prikazala
+        self._show_sort()
         self.set_checkboxes(checkboxes, save=False)
         self.set_paged(paged, save=False, show=False)
         if active and active.isdigit() and int(active) in self.company_ids:
@@ -893,7 +895,6 @@ class MainFrame(wx.Frame):
         )
         self._set_status(weight_status(t), 2)
         self._set_status(late_status(*late), 3)  # za izabranu firmu, bez drugih filtera
-        self._set_status(tr("Redosled: {0}", self.sort_text()), 4)
 
     # --- donja traka -------------------------------------------------------------
     def _set_status(self, text: str, field: int) -> None:
@@ -982,21 +983,6 @@ class MainFrame(wx.Frame):
             self.status.Show(shown)
             self.SendSizeEvent()
         self._layout_status()
-
-    def sort_text(self) -> str:
-        """Po čemu je tabela poređana i kojim smerom, rečima."""
-        if self.sort_col < 0:
-            return tr("po unosu, najnovije prvo")
-        column = COLUMNS[self.sort_col]
-        if column.key in ("created_at", "sent_date", "delivered_date"):
-            way = tr("od novijih ka starijim") if self.sort_desc else tr("od starijih ka novijim")
-        elif column.right:
-            way = tr("od većeg ka manjem") if self.sort_desc else tr("od manjeg ka većem")
-        elif column.check or column.key.endswith("_status"):
-            way = tr("opadajuće") if self.sort_desc else tr("rastuće")
-        else:
-            way = tr("od Š do A") if self.sort_desc else tr("od A do Š")
-        return f"{column.label}, {way}"
 
     # --- prikaz po stranama ------------------------------------------------------
     def page_size(self) -> int:
@@ -1547,19 +1533,19 @@ class MainFrame(wx.Frame):
             self.sort_by_column(col)
 
     def sort_by_column(self, col: int) -> None:
-        """Klik na zaglavlje: rastuće, pa ponovni klik opadajuće."""
-        if col < 0 or not COLUMNS[col].key:
+        """Klik na zaglavlje: rastuće, pa ponovni klik opadajuće. „Rb.“ je redosled po unosu, prvo od najnovije."""
+        if col < 0 or COLUMNS[col].select:
             return
         if col == self.sort_col:
             self.sort_desc = not self.sort_desc
         else:
-            self.sort_col, self.sort_desc = col, False
-        self.sort_key = COLUMNS[col].key
+            self.sort_col, self.sort_desc = col, col == ENTRY_COL
+        self.sort_key = "id" if col == ENTRY_COL else COLUMNS[col].key
         self._show_sort()
         self.refresh()
 
     def reset_sort(self) -> None:
-        self.sort_key, self.sort_desc, self.sort_col = "id", True, -1
+        self.sort_key, self.sort_desc, self.sort_col = "id", True, ENTRY_COL
         self._show_sort()
         self.refresh()
 
