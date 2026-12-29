@@ -11,6 +11,8 @@
 ;  - Instalira se za trenutnog korisnika, bez administratorskih prava (podrazumevano
 ;    %LOCALAPPDATA%\Programs\Dnevnik brze poste); u prvom koraku se može izabrati i „za sve korisnike“.
 ;  - Prečice: meni Start i (izbor, podrazumevano uključen) radna površina.
+;    Pri ažuriranju u istom folderu postojeće prečice se ne diraju (vidi NeedsShortcut): Inno Setup bi ih obrisao i
+;    napravio ponovo, pa bi Windows ikonicu na radnoj površini premestio na prvo slobodno mesto.
 ;  - Uklanjanje: Podešavanja → Aplikacije. Baza u %APPDATA%\DnevnikBrzePoste se NE briše.
 ;  - Ažuriranje iz programa pokreće novu instalaciju sa /SILENT; posle nje se program sam pokreće.
 ;  - Ako je program otvoren, instalacija i uklanjanje čekaju da se zatvori (program se ne zatvara nasilno:
@@ -92,8 +94,8 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Check: NeedsShortcut('{autoprograms}\{#AppName}.lnk')
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon; Check: NeedsShortcut('{autodesktop}\{#AppName}.lnk')
 
 [Run]
 ; Pokretanje posle instalacije (i posle ažuriranja sa /SILENT). /BEZPOKRETANJA=1 ga preskače (provera na GitHub-u).
@@ -102,6 +104,19 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 [Code]
 const
   WaitSilentSeconds = 60;  { ažuriranje iz programa: stara verzija se upravo zatvara (rezervna kopija) }
+
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{397EBEA3-928E-4D42-BF0E-1F36890D4634}_is1';
+
+var
+  SameFolder: Boolean;  { program je već instaliran u ovom folderu: postojeće prečice vode na pravo mesto }
+
+{ Prečica se pravi pri prvoj instalaciji i kada se promeni folder. Pri ažuriranju postojeća ostaje netaknuta (i njeno
+  mesto na radnoj površini), a tiho ažuriranje iz programa ne vraća ni onu koju je korisnik obrisao ili premestio.
+  Zapis za uklanjanje se dopisuje na stari, pa uklanjanje programa i dalje briše prečice. }
+function NeedsShortcut(const Link: String): Boolean;
+begin
+  Result := not SameFolder or (not WizardSilent and not FileExists(ExpandConstant(Link)));
+end;
 
 function LaunchAfterInstall: Boolean;
 begin
@@ -166,7 +181,11 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Previous: String;
 begin
+  SameFolder := RegQueryStringValue(HKA, UninstallKey, 'Inno Setup: App Path', Previous) and
+                (CompareText(RemoveBackslashUnlessRoot(Previous), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) = 0);
   Result := '';
   if not WaitUntilClosed(ExpandConstant('{app}\{#AppExe}'), WizardSilent) then
     Result := 'Program {#AppName} je i dalje otvoren. Zatvorite ga i pokrenite instalaciju ponovo.';

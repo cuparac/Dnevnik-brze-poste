@@ -167,6 +167,7 @@ class ShipmentRow:
     delivered_date: date | None = None
     claim_status: str | None = None
     package_count: int | None = None
+    number: int = 0  # redni broj po unosu (entry_numbers): u izabranoj firmi ili kroz sve firme
 
 
 @dataclass
@@ -866,6 +867,17 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
     return stmt
 
 
+def entry_numbers(session: Session, company_id: int | None = None) -> dict[int, int]:
+    """Redni broj svake pošiljke po redu unosa, od 1: u izabranoj firmi, a za sve firme (None) kroz ceo program.
+
+    Obrisane se ne broje, pa se posle brisanja brojevi kasnije unetih pomere za jedan naniže, a vraćena pošiljka dobija
+    svoje mesto. Ne čuva se u bazi."""
+    stmt = select(Shipment.id).where(Shipment.is_deleted.is_(False)).order_by(Shipment.id)
+    if company_id is not None:
+        stmt = stmt.where(Shipment.company_id == company_id)
+    return {shipment_id: number for number, shipment_id in enumerate(session.scalars(stmt), start=1)}
+
+
 def list_rows(
     session: Session, flt: ShipmentFilter, sort_key: str = "id", descending: bool = True
 ) -> list[ShipmentRow]:
@@ -904,7 +916,8 @@ def list_rows(
     stmt = _apply_filter(stmt, flt)
     column = SORT_COLUMNS.get(sort_key, Shipment.id)
     stmt = stmt.order_by(column.desc() if descending else column.asc(), Shipment.id.desc())
-    return [ShipmentRow(*row) for row in session.execute(stmt)]
+    numbers = entry_numbers(session, flt.company_id)
+    return [ShipmentRow(*row, number=numbers[row[0]]) for row in session.execute(stmt)]
 
 
 def _sum_para(column):

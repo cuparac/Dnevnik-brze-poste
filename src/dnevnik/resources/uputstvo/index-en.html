@@ -534,6 +534,9 @@
         heading shows the column and direction (▲ smallest to largest, ▼ largest to smallest). For the order
         of entry click <em>No.</em>: ▼ starts with the newest shipment, and another click (▲) with the oldest.
         <span class="meni">View → Order of entry (newest first)</span> also brings back the original order.</li>
+    <li><strong>The number (No.)</strong> follows the order of entry: when a company is selected, its first shipment is 1, the next 2 and
+        so on, and with <em>All companies</em> the numbers run through the whole program. Other filters and sorting do not
+        change the number, so numbers may then be skipped. When you delete a shipment, only those entered after it get a number lower by 1; if you restore it, it returns to its place.</li>
     <li><strong>Column order:</strong> drag a column heading to another place. The program remembers the order (also for
         reports).</li>
     <li><strong>Column widths:</strong> drag the edge between column headings. The program remembers the width of every
@@ -565,7 +568,7 @@
         <em>‹ Previous</em>, <em>Next ›</em> and <em>Last »</em> and a label such as “Page 2 of 8 · shipments 8–14 of 50”.
         <ul>
           <li>When you resize the window, the number of shipments on a page changes too.</li>
-          <li>The row number continues from page to page.</li>
+          <li>The number is the shipment's own number by entry, the same on every page.</li>
           <li>The selection (and checkboxes) applies to the page shown; <em>All</em> selects the shipments on that page.</li>
           <li>After entering or editing, the page with that shipment is shown.</li>
           <li>The totals in the status bar, the statistics and the reports (PDF, Excel) cover all shipments in the view, not
@@ -667,7 +670,7 @@
   <p><span class="meni">Reports → PDF report…</span> and <span class="meni">Reports → Excel export…</span> make a report of
      the shipments currently shown in the table (after filtering), with a summary at the end. Before saving you choose the
      columns (by default the ones visible in the table, in the same order; the buttons <em>All</em> and <em>None</em>); the
-     row number is always first. The columns <em>Shipment type</em>, <em>Number of packages</em>, <em>Weight (kg)</em> and <em>Return cost</em> are not in the table but are
+     row number is always first and is the same as in the table. The columns <em>Shipment type</em>, <em>Number of packages</em>, <em>Weight (kg)</em> and <em>Return cost</em> are not in the table but are
      offered here (they are on in the Excel export; tick them for the PDF if you want them).</p>
   <ul>
     <li><strong>Summary</strong>: number of shipments, <strong>total weight</strong> (the program adds up the shipment
@@ -818,7 +821,7 @@
         newer one.</li>
     <li><strong>Installed version</strong> (Windows): <em>Download and install</em> downloads the installer of the new version
         (with a progress window) and checks that the file is correct (size and SHA-256 checksum); then the program closes by
-        itself — with an automatic backup — and the new version is installed and started, without further questions. The shortcuts stay the same; the
+        itself — with an automatic backup — and the new version is installed and started, without further questions. The shortcuts stay the same and the desktop icon keeps its place; the
         downloaded installer is deleted afterwards.</li>
     <li><strong>Portable</strong> program (Windows): <em>Download and run</em>:
       <ol>

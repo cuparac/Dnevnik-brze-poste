@@ -164,10 +164,18 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\DnevnikBrzePoste.exe")) { Fail "instalacija $prev nije uspela (exit $($p.ExitCode))" }
           if (Test-Path "$dir\_internal") { Fail "$prev ne bi trebalo da ima folder _internal" }
           $oldSize = (Get-Item "$dir\DnevnikBrzePoste.exe").Length
+          # prečica koju je korisnik obrisao ne sme da se vrati, a postojeća mora da ostane isti fajl (mesto ikonice)
+          $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Dnevnik brze pošte.lnk'
+          $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Dnevnik brze pošte.lnk'
+          $stamp = [datetime]'2020-01-02'
+          (Get-Item $startMenu).LastWriteTime = $stamp
+          Remove-Item $desktop
           # nova instalacija preko stare, sa opcijama kojima program pokreće ažuriranje (INSTALLER_ARGS)
           $p = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/BEZPOKRETANJA=1' -Wait -PassThru
           if ($p.ExitCode -ne 0) { Fail "ažuriranje $prev -> $env:VERSION nije uspelo (exit $($p.ExitCode))" }
           if (-not (Test-Path "$dir\_internal")) { Fail "posle ažuriranja nema foldera _internal" }
+          if (Test-Path $desktop) { Fail "ažuriranje je vratilo obrisanu prečicu na radnoj površini" }
+          if ((Get-Item $startMenu).LastWriteTime -ne $stamp) { Fail "ažuriranje je ponovo napravilo prečicu u meniju Start" }
           $reg = Get-ItemProperty $key -ErrorAction SilentlyContinue
           if (-not $reg -or $reg.DisplayVersion -ne $env:VERSION) { Fail "u Aplikacijama posle ažuriranja: $($reg.DisplayVersion)" }
           if ($reg.InstallLocation.TrimEnd('\') -ne $dir) { Fail "folder posle ažuriranja: $($reg.InstallLocation)" }
@@ -225,11 +233,16 @@ jobs:
           # ponovna instalacija preko postojeće, sa opcijama kojima 0.5.0 pokreće ažuriranje (/CLOSEAPPLICATIONS je tada bez dejstva);
           # fajl koji nova verzija nema (kao biblioteka stare verzije) mora da nestane iz _internal
           Set-Content "$dir\_internal\stari-fajl.dll" 'stara verzija'
+          # prečice moraju da ostanu isti fajlovi: nova prečica bi se na radnoj površini našla na drugom mestu
+          $stamp = [datetime]'2020-01-02'
+          foreach ($f in $startMenu, $desktop) { (Get-Item $f).LastWriteTime = $stamp }
           $p = Start-Process $setup -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/BEZPOKRETANJA=1' -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\DnevnikBrzePoste.exe")) { Fail "ponovna instalacija nije uspela (exit $($p.ExitCode))" }
           if (Test-Path "$dir\_internal\stari-fajl.dll") { Fail "ponovna instalacija nije obrisala stare fajlove iz _internal" }
           $p = Start-Process "$dir\DnevnikBrzePoste.exe" -ArgumentList '--dijagnostika', "$PWD\dijagnostika-ponovo" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Fail "dijagnostika posle ponovne instalacije nije prošla" }
+          foreach ($f in $startMenu, $desktop) { if (-not (Test-Path $f) -or (Get-Item $f).LastWriteTime -ne $stamp) { Fail "ponovna instalacija je dirala prečicu: $f" } }
+          Note "prečice posle ponovne instalacije: netaknute"
           Note "ponovna instalacija preko postojeće: u redu (isti folder, stari fajlovi iz _internal obrisani, program radi)"
           # uklanjanje (program za uklanjanje se kopira u privremeni folder i nastavlja tamo, pa se čeka rezultat)
           Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait

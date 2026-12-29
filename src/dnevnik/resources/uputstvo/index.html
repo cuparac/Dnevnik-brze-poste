@@ -515,6 +515,9 @@
         pokazuje kolonu i smer (▲ od manjeg ka većem, ▼ od većeg ka manjem). Za redosled po unosu
         kliknite na <em>Rb.</em>: ▼ je od najnovije pošiljke, a ponovni klik (▲) od najstarije. Početni redosled vraća i
         <span class="meni">Prikaz → Redosled po unosu (najnovije prvo)</span>.</li>
+    <li><strong>Redni broj (Rb.)</strong> ide po redu unosa: kada je izabrana firma, prva pošiljka te firme je 1, sledeća 2 i
+        tako redom, a kada su izabrane <em>Sve firme</em>, broji se redom kroz ceo program. Drugi filteri i sortiranje ne
+        menjaju broj, pa brojevi tada mogu da se preskaču. Kada obrišete pošiljku, samo one unete posle nje dobijaju broj manji za 1; ako je vratite, vraća se na svoje mesto.</li>
     <li><strong>Redosled kolona:</strong> prevucite naslov kolone mišem na drugo mesto. Program pamti redosled (i u
         izveštajima).</li>
     <li><strong>Širina kolona:</strong> prevucite ivicu između naslova kolona. Program pamti širinu svake kolone
@@ -545,7 +548,7 @@
         „Strana 2 od 8 · pošiljke 8–14 od 50“.
         <ul>
           <li>Kad promenite veličinu prozora, menja se i broj pošiljaka na strani.</li>
-          <li>Redni broj se nastavlja sa strane na stranu.</li>
+          <li>Redni broj je stalni broj pošiljke po unosu, isti na svakoj strani.</li>
           <li>Oznake (i kućice) važe za stranu koja je prikazana; <em>Sve</em> označava pošiljke na toj strani.</li>
           <li>Posle unosa ili izmene prikazuje se strana na kojoj je ta pošiljka.</li>
           <li>Zbirovi u statusnoj traci, statistika i izveštaji (PDF, Excel) obuhvataju sve pošiljke iz prikaza, ne
@@ -642,7 +645,7 @@
   <h2>13. Izveštaji (PDF i Excel)</h2>
   <p><span class="meni">Izveštaji → PDF izveštaj…</span> i <span class="meni">Izveštaji → Excel izvoz…</span> prave izveštaj od pošiljaka koje su trenutno prikazane u tabeli
      (posle filtera), sa zbirnim pregledom na kraju. Pre čuvanja se biraju kolone (podrazumevano one koje su
-     vidljive u tabeli, istim redosledom; dugmad <em>Sve</em> i <em>Nijedna</em>); redni broj je uvek prvi. Kolone
+     vidljive u tabeli, istim redosledom; dugmad <em>Sve</em> i <em>Nijedna</em>); redni broj je uvek prvi i isti je kao u tabeli. Kolone
      <em>Vrsta pošiljke</em>, <em>Broj paketa</em>, <em>Težina (kg)</em> i <em>Trošak povrata</em> nisu u tabeli, ali se nude ovde (u Excel izvozu su uključene, u
      PDF-u ih po želji označite).</p>
   <ul>
@@ -794,7 +797,7 @@
     <li><strong>Instalirana verzija</strong> (Windows):
         <em>Preuzmi i instaliraj</em> preuzima instalaciju nove verzije (sa prozorom napretka) i proverava da je fajl
         ispravan (veličina i SHA-256 otisak); zatim se program sam zatvori — uz automatsku rezervnu kopiju — a nova verzija se
-        instalira i pokrene, bez dodatnih pitanja. Prečice ostaju iste; preuzeta instalacija se posle briše.</li>
+        instalira i pokrene, bez dodatnih pitanja. Prečice ostaju iste, a ikonica na radnoj površini na svom mestu; preuzeta instalacija se posle briše.</li>
     <li><strong>Portable</strong> program (Windows): <em>Preuzmi i pokreni</em>:
       <ol>
         <li>preuzima program za vaš računar (sa prozorom napretka koji se može prekinuti) i proverava da je fajl

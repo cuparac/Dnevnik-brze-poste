@@ -1751,7 +1751,7 @@ def test_paged_view_pages_buttons_numbers_and_remembers(frame, db, monkeypatch):
     assert frame.page_label.GetLabel() == "Strana 1 od 3  ·  pošiljke 1–10 od 25"
     assert not frame.prev_button.IsEnabled() and frame.next_button.IsEnabled()
     frame.next_button.Command(wx.CommandEvent(wx.wxEVT_BUTTON))  # klik na „Sledeća ›“
-    assert frame.page == 1 and frame.table.GetValue(0, 0) == "11"  # redni broj se nastavlja
+    assert frame.page == 1 and frame.table.GetValue(0, 0) == "11"  # redni broj po unosu
     assert frame.table.GetValue(0, col("recipient_name")) == "Primalac 11"
     frame.last_button.Command(wx.CommandEvent(wx.wxEVT_BUTTON))
     assert frame.grid.GetNumberRows() == 5 and not frame.next_button.IsEnabled()

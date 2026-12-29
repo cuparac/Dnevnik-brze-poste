@@ -31,7 +31,7 @@ class Column:
 
 
 COLUMNS: list[Column] = [
-    Column("", tr("Rb."), 50, lambda i, r: str(i + 1), right=True),
+    Column("", tr("Rb."), 50, lambda i, r: str(r.number), right=True),
     Column("created_at", tr("Kreirano"), 90, lambda i, r: r.created_at.strftime("%d.%m.%Y.")),
     # Datum slanja = kada je kurir preuzeo; prazno dok ne preuzme.
     Column("sent_date", tr("Datum slanja"), 95, lambda i, r: r.sent_date.strftime("%d.%m.%Y.") if r.sent_date else ""),
@@ -72,7 +72,7 @@ class ShipmentTable(gridlib.GridTableBase):
         super().__init__()
         self.rows: list[ShipmentRow] = []
         self.sort_col, self.sort_desc = ENTRY_COL, True  # kolona po kojoj je poređano
-        self.offset = 0  # redni broj prvog reda (prikaz po stranama: druga strana počinje od 31, ...)
+        self.offset = 0  # mesto prvog reda u celom prikazu (prikaz po stranama)
 
     def GetNumberRows(self):
         return len(self.rows)

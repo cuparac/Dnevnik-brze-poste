@@ -5,6 +5,13 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.15 — 29.12.2026.
+
+- Redni broj ide po redu unosa: svaka firma ima svoje brojeve od 1, a kada su izabrane sve firme, broji se redom kroz ceo
+  program. Drugi filteri i sortiranje ga ne menjaju, isti je i u PDF i Excel izveštaju. Kada se pošiljka obriše, samo one
+  unete posle nje dobijaju broj manji za 1.
+- Ažuriranje na Windows-u više ne pravi prečice ponovo, pa ikonica na radnoj površini ostaje gde ste je stavili.
+
 ## 1.2.14 — 28.12.2026.
 
 - Redosled po unosu se bira klikom na naslov „Rb.“: strelica ▼ je od najnovije pošiljke, a ▲ od najstarije. Tekst o redosledu

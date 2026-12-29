@@ -318,7 +318,7 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
         topMargin=12 * mm, bottomMargin=15 * mm, title=info.title,
     )
     # Tekst svih ćelija, pa raspored: veličina slova i širine kolona prema stvarnom tekstu (pdf_layout).
-    texts = [[str(i) if c.kind == "index" else c.text(row) for c in cols] for i, row in enumerate(rows, start=1)]
+    texts = [[str(row.number) if c.kind == "index" else c.text(row) for c in cols] for row in rows]
     font_size, widths, tight = pdf_layout(cols, texts, regular, bold, PAGE_WIDTH_MM * mm)
     title_style = ParagraphStyle("t", fontName=bold, fontSize=14, leading=18)
     meta_style = ParagraphStyle("m", fontName=regular, fontSize=9, leading=12)
@@ -791,7 +791,7 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
     widths = []
     for idx, c in enumerate(cols, start=1):
         if c.kind == "index":
-            longest = len(str(len(rows)))
+            longest = len(str(max((r.number for r in rows), default=0)))
         else:
             longest = max((len(c.text(r)) for r in rows), default=0)
         widths.append(min(50, max(6, len(c.label), longest) + 2))
@@ -807,11 +807,11 @@ def export_xlsx(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path:
     ws.append([tr("Generisano: {0}", datetime.now().strftime('%d.%m.%Y. %H:%M'))])
     ws.append([])
     ws.append([cell(c.label, header=True) for c in cols])
-    for i, row in enumerate(rows, start=1):
+    for row in rows:
         line = []
         for c in cols:
             if c.kind == "index":
-                line.append(i)
+                line.append(row.number)
             elif c.kind == "date":
                 value = row.created_at.date() if c.key == "created_at" else getattr(row, c.key)
                 line.append(cell(value, fmt="DD.MM.YYYY"))
