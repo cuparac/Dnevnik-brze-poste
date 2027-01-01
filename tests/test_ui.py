@@ -1165,13 +1165,15 @@ def test_about_dialog_shows_author_rights_and_icon(frame, db):
 
     dlg = AboutDialog(frame, db)
     assert dlg.author.GetLabel() == "Autor: Milan Janković"
-    assert dlg.copyright.GetLabel() == "© 2026 Milan Janković. Sva prava zadržana."
+    assert dlg.copyright.GetLabel() == copyright_text()  # tekuća godina; tekst po godinama je proveren ispod
     assert __version__ in dlg.version.GetLabel()
     bitmap = dlg.icon.GetBitmap()
     assert bitmap.IsOk() and bitmap.GetWidth() >= 96
     links = dlg.folder_links
     assert links["db"].GetLabel() == str(db.path) and "rezervne-kopije" in links["backup"].GetLabel()
     dlg.Destroy()
+    assert copyright_text(date(2026, 12, 31)) == "© 2026 Milan Janković. Sva prava zadržana."
+    assert copyright_text(date(2027, 1, 1)) == "© 2026–2027 Milan Janković. Sva prava zadržana."
     assert copyright_text(date(2028, 1, 1)) == "© 2026–2028 Milan Janković. Sva prava zadržana."
 
 
