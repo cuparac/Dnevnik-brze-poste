@@ -171,7 +171,7 @@ def test_code_and_name_are_both_remembered(session, two_companies, city_express,
     third = _add(session, a, city_express, "Ulje 5W30")
     third.article_codes = None
     session.commit()
-    articles.delete_article(session, items["A200"])
+    articles.delete_articles(session, [items["A200"]])
     session.refresh(third)
     assert article_stats.split_codes(third.article_codes) == {"Ulje 5W30": "U-1"}
     assert _rows(session) == [("U-1", "Ulje 5W30", 3, 3, 0)]

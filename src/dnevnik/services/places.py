@@ -52,7 +52,7 @@ def used_places(session: Session, text: str, limit: int) -> list[str]:
         select(Recipient.city.label("city")).where(Recipient.city.is_not(None)),
     ).subquery()
     stmt = (select(cities.c.city, func.count().label("n"))
-            .where(sql_fold(cities.c.city).like(f"%{folded}%"))
+            .where(sql_fold(cities.c.city).contains(folded, autoescape=True))
             .group_by(cities.c.city)
             .order_by(func.count().desc(), cities.c.city)
             .limit(limit * 4))

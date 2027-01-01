@@ -16,6 +16,7 @@ from dnevnik.services import ValidationError
 from dnevnik.services import claim as claims
 from dnevnik.services.shipments import return_postage
 from dnevnik.ui import dialogs
+from dnevnik.ui.preview import ask_pdf_path, preview_and_save
 from dnevnik.ui.widgets import DateField, date_row, fit_to_screen
 
 
@@ -243,14 +244,9 @@ class ClaimsDialog(wx.Dialog):
             self.changed = self.changed or dlg.changed
         self.reload(row.id)
 
-    def ask_path(self, name: str) -> Path | None:
-        with wx.FileDialog(self, tr("Sačuvaj PDF"), defaultFile=name, wildcard="PDF (*.pdf)|*.pdf",
-                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
-            return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
+    ask_path = ask_pdf_path
 
     def on_pdf(self) -> None:
-        from dnevnik.ui.preview import preview_and_save
-
         row = self.selected()
         if row is None:
             return

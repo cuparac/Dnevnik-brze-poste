@@ -96,9 +96,6 @@ class ImportProgress:
     def text(stage: str, done: int, total: int) -> str:
         return tr("{0}: {1} od {2} ({3}%)", stage, done, total, 100 * done // max(total, 1))
 
-    def next_stage(self, stage: str) -> None:
-        self.stage = stage
-
     def __call__(self, done: int, total: int) -> None:
         now = time.monotonic()
         if now - self.started < self.DELAY or now - self.last < self.STEP:

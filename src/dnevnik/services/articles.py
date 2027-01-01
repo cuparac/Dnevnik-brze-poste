@@ -101,15 +101,6 @@ def update_article(session: Session, article_id: int, data: ArticleInput) -> Art
     return article
 
 
-def delete_article(session: Session, article_id: int) -> None:
-    """Brisanje iz spiska; pošiljke sa tim artiklom ostaju iste (naziv je u pošiljci)."""
-    article = session.get(Article, article_id)
-    if article is not None:
-        remember_codes(session)
-        session.delete(article)
-        session.commit()
-
-
 def delete_articles(session: Session, article_ids: list[int] | None) -> int:
     """Briše izabrane artikle, ili ceo spisak (None). Pošiljke ostaju iste, a naziv i šifra
     ostaju zapamćeni uz njih (`remember_codes`). Vraća broj obrisanih."""
@@ -134,9 +125,10 @@ def search_articles(session: Session, text: str = "", limit: int | None = 20) ->
     if text:
         folded = fold_text(text)
         code = func.lower(Article.code)
-        stmt = stmt.where(or_(code.like(f"%{text.lower()}%"), sql_fold(Article.name).like(f"%{folded}%")))
-        stmt = stmt.order_by((code == text.lower()).desc(), code.like(f"{text.lower()}%").desc(),
-                             sql_fold(Article.name).like(f"{folded}%").desc(), Article.code)
+        stmt = stmt.where(or_(code.contains(text.lower(), autoescape=True),
+                              sql_fold(Article.name).contains(folded, autoescape=True)))
+        stmt = stmt.order_by((code == text.lower()).desc(), code.startswith(text.lower(), autoescape=True).desc(),
+                             sql_fold(Article.name).startswith(folded, autoescape=True).desc(), Article.code)
     else:
         stmt = stmt.order_by(Article.code)
     if limit:

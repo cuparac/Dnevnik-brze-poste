@@ -2370,4 +2370,10 @@ EN = {
         "The Excel file was not created:\n{0}",
     "Excel fajl je sačuvan:":
         "The Excel file is saved:",
+    "Ovu bazu je koristila novija verzija programa, pa ova verzija ne može da je otvori. Podaci nisu oštećeni. Pokrenite noviju verziju programa.\n\nBaza: {0}":
+        "This database was used by a newer version of the program, so this version cannot open it. The data is not damaged. Run the newer version of the program.\n\nDatabase: {0}",
+    "Firma i kurir se ne mogu promeniti dok je pošiljka na dokumentu: {0}. Prvo je uklonite sa njega.":
+        "The company and courier cannot be changed while the shipment is on a document: {0}. Remove it from there first.",
+    "Red nema datum slanja, a pošiljka sa istom firmom, kurirom, primaocem i iznosima je već uneta {0} — preskače se. Ako je ovo nova pošiljka, upišite joj datum slanja.":
+        "The row has no ship date, and a shipment with the same company, courier, recipient and amounts was already entered on {0} — skipped. If this is a new shipment, enter its ship date.",
 }

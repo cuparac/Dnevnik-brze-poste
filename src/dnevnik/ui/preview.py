@@ -157,6 +157,13 @@ class PreviewDialog(wx.Dialog):
 show_modal = PreviewDialog.ShowModal  # zamenjivo u testovima
 
 
+def ask_pdf_path(parent: wx.Window, name: str) -> Path | None:
+    """Gde se čuva PDF; prozori je koriste kao svoju metodu `ask_path`."""
+    with wx.FileDialog(parent, tr("Sačuvaj PDF"), defaultFile=name, wildcard="PDF (*.pdf)|*.pdf",
+                       style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
+        return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
+
+
 def preview_and_save(parent: wx.Window, title: str, make: Callable[[Path, list[Page]], bool], name: str,
                      ask_path: Callable[[str], Path | None],
                      on_print: Callable[[], None] | None = None) -> Path | None:

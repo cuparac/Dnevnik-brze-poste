@@ -38,7 +38,7 @@ def test_article_crud_and_search(session):
     assert art.article_label(a) == "1001 — Guma 205/55 R16 (9,5 kg)"
     art.update_article(session, a.id, art.ArticleInput("1001", "Guma 205/55 R16 zimska", ""))
     assert session.get(Article, a.id).weight_g is None
-    art.delete_article(session, a.id)
+    art.delete_articles(session, [a.id])
     assert art.count_articles(session) == 2
 
 

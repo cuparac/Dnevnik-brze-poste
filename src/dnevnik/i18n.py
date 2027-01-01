@@ -46,7 +46,7 @@ def saved_language(db_path: Path) -> str:
     if not Path(db_path).is_file():
         return SERBIAN
     try:
-        con = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
+        con = sqlite3.connect(str(db_path))  # obična putanja radi i za mrežni folder
         try:
             row = con.execute("SELECT value FROM setting WHERE key = ?", (LANGUAGE_SETTING,)).fetchone()
         finally:

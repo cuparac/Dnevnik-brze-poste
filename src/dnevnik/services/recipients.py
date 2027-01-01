@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from dnevnik.db.models import DeliveryStatus, Recipient, RecipientKind, Shipment
 from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.i18n import tr
-from dnevnik.services import ValidationError
+from dnevnik.services import ValidationError, clean_text
 
 
 @dataclass
@@ -24,11 +24,6 @@ class RecipientInput:
     address: str = ""
     city: str = ""
     note: str = ""
-
-
-def _clean(value: str | None) -> str | None:
-    value = (value or "").strip()
-    return value or None
 
 
 def phone_digits(text: str | None) -> str:
@@ -56,9 +51,9 @@ def _fields(data: RecipientInput) -> dict:
     if errors:
         raise ValidationError(errors)
     return dict(
-        name=data.name.strip(), kind=RecipientKind(data.kind).value, pib=_clean(pib),
-        registration_number=_clean(mb), phone=_clean(data.phone), phone2=_clean(data.phone2),
-        address=_clean(data.address), city=_clean(data.city), note=_clean(data.note),
+        name=data.name.strip(), kind=RecipientKind(data.kind).value, pib=clean_text(pib),
+        registration_number=clean_text(mb), phone=clean_text(data.phone), phone2=clean_text(data.phone2),
+        address=clean_text(data.address), city=clean_text(data.city), note=clean_text(data.note),
     )
 
 
@@ -95,7 +90,8 @@ def search_recipients(session: Session, text: str = "", limit: int | None = 20) 
     text = (text or "").strip()
     if text:
         folded = fold_text(text)  # „sabac“ nalazi i „Šabac“, „djordje“ i „Đorđe“
-        conditions = [sql_fold(Recipient.name).like(f"%{folded}%"), Recipient.pib.ilike(f"%{text}%")]
+        conditions = [sql_fold(Recipient.name).contains(folded, autoescape=True),
+                      Recipient.pib.contains(text, autoescape=True)]
         digits = phone_digits(text)
         if len(digits) >= 3:
             conditions += [
@@ -104,7 +100,7 @@ def search_recipients(session: Session, text: str = "", limit: int | None = 20) 
             ]
         stmt = stmt.where(or_(*conditions))
         # Prvo oni čije ime počinje ukucanim tekstom.
-        stmt = stmt.order_by(sql_fold(Recipient.name).like(f"{folded}%").desc(), Recipient.name, Recipient.id)
+        stmt = stmt.order_by(sql_fold(Recipient.name).startswith(folded, autoescape=True).desc(), Recipient.name, Recipient.id)
     else:
         stmt = stmt.order_by(Recipient.name, Recipient.id)
     if limit:

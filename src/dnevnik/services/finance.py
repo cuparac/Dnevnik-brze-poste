@@ -14,11 +14,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Integer, func, select
+from sqlalchemy import Integer, func, or_, select
 from sqlalchemy.orm import Session
 
 from dnevnik.dates import format_date
 from dnevnik.db.models import (
+    Claim,
+    ClaimItem,
     CodPayout,
     CodPayoutItem,
     CodStatus,
@@ -146,9 +148,18 @@ def finance_history(session: Session, shipment_id: int) -> list[FinanceEntry]:
 
 
 def check_shipment_amounts(session: Session, shipment: Shipment, payer: str, postage: Decimal | None,
-                           cod: Decimal) -> list[str]:
-    """Izmena pošiljke ne sme da ostavi fakturisano/isplaćeno veće od iznosa pošiljke."""
+                           cod: Decimal, company_id: int, courier_id: int) -> list[str]:
+    """Izmena pošiljke ne sme da ostavi fakturisano/isplaćeno veće od iznosa pošiljke, ni da je odvoji od firme i kurira
+    dokumenta na kome je. Povratak na firmu i kurira dokumenta je dozvoljen (pošiljke izmenjene pre 1.2.16)."""
     errors = []
+    if (company_id, courier_id) != (shipment.company_id, shipment.courier_id):
+        for doc, item, name in ((Invoice, InvoiceItem, tr("Faktura")), (CodPayout, CodPayoutItem, tr("Isplata otkupa")),
+                                (Claim, ClaimItem, tr("Reklamacija"))):
+            if session.scalar(select(doc.id).join(item).where(
+                    item.shipment_id == shipment.id,
+                    or_(doc.company_id != company_id, doc.courier_id != courier_id)).limit(1)) is not None:
+                errors.append(tr("Firma i kurir se ne mogu promeniti dok je pošiljka na dokumentu: {0}. Prvo je uklonite "
+                                 "sa njega.", name))
     invoiced = invoiced_amount(session, shipment.id)
     if invoiced > ZERO:
         if payer != PostagePayer.SENDER.value:
@@ -382,7 +393,7 @@ def _delete(session: Session, kind: _Kind, doc_id: int) -> None:
     session.delete(doc)
     session.flush()
     for sid, amount in items:
-        log_change(session, sid, kind.field, f"{label}: {money_text(amount)}", "obrisano")
+        log_change(session, sid, kind.field, f"{label}: {money_text(amount)}", tr("obrisano"))
         recompute_statuses(session, session.get(Shipment, sid), kind.source)
     session.commit()
 

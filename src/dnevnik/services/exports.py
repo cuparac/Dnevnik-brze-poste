@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable
 
 # openpyxl i ReportLab se učitavaju u funkcijama, tek pri izveštaju (brže pokretanje programa, FAZA 5).
@@ -293,6 +294,47 @@ def _build(doc, story: list, on_page, pages: list | None) -> None:
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page, **extra)
 
 
+def _footer(font: str, text: str):
+    """Podnožje svake strane: tekst levo, broj strane desno."""
+    from reportlab.lib.units import mm
+
+    def on_page(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(font, 8)
+        width, _height = doc.pagesize
+        canvas.drawString(doc.leftMargin, 8 * mm, text)
+        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
+        canvas.restoreState()
+
+    return on_page
+
+
+def _styles(regular: str, bold: str, title_leading: float = 19, cell_size: float = 8) -> SimpleNamespace:
+    """Stilovi teksta zajednički za sve dokumente (osim spiska pošiljaka, koji slova prilagođava širini)."""
+    from reportlab.lib import colors
+    from reportlab.lib.styles import ParagraphStyle
+
+    head = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
+    return SimpleNamespace(
+        title=ParagraphStyle("t", fontName=bold, fontSize=15, leading=title_leading),
+        meta=ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13),
+        meta_bold=ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13),
+        cell=ParagraphStyle("c", fontName=regular, fontSize=cell_size, leading=cell_size + 2),
+        head=head, head_right=ParagraphStyle("hr", parent=head, alignment=2))
+
+
+def _head_table(pairs: list[tuple[str, str]], st: SimpleNamespace):
+    """Zaglavlje dokumenta: naziv podatka i vrednost (firma, kurir, datum…)."""
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, Table, TableStyle
+
+    table = Table([[Paragraph(_escape(a), st.meta_bold), Paragraph(_escape(b), st.meta)] for a, b in pairs],
+                  colWidths=[38 * mm, 142 * mm], hAlign="LEFT")
+    table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                               ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1)]))
+    return table
+
+
 def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: Path,
                columns: list[str] | None = None, pages: list | None = None) -> Path:
     from reportlab.lib import colors
@@ -305,14 +347,7 @@ def export_pdf(rows: list[ShipmentRow], totals: Totals, info: ReportInfo, path: 
     cols = resolve_columns(columns, DEFAULT_PDF_COLUMNS)
     generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
 
-    def on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setFont(regular, 8)
-        width, _height = doc.pagesize
-        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — {1} — generisano: {2}", info.title, info.company_label, generated))
-        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
-        canvas.restoreState()
-
+    on_page = _footer(regular, tr("{0} — {1} — generisano: {2}", info.title, info.company_label, generated))
     doc = SimpleDocTemplate(
         str(path), pagesize=landscape(A4), leftMargin=10 * mm, rightMargin=10 * mm,
         topMargin=12 * mm, bottomMargin=15 * mm, title=info.title,
@@ -392,50 +427,32 @@ def export_document_pdf(detail: DocumentDetail, path: Path, pages: list | None =
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
     regular, bold = register_fonts()
     path = Path(path)
     generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
     what = tr("Poštarina") if detail.invoice else tr("Otkup")
 
-    def on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setFont(regular, 8)
-        width, _height = doc.pagesize
-        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", detail.title, generated))
-        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
-        canvas.restoreState()
-
+    on_page = _footer(regular, tr("{0} — generisano: {1}", detail.title, generated))
     doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
                             topMargin=15 * mm, bottomMargin=15 * mm, title=detail.title)
-    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=19)
-    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
-    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
-    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8, leading=10)
-    head_style = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
-
-    def pair(label: str, value: str):
-        return [Paragraph(_escape(label), meta_bold), Paragraph(_escape(value), meta_style)]
+    st = _styles(regular, bold)
 
     head = [
-        pair(tr("Firma:"), detail.company_name),
-        *[pair("", line) for line in detail.company_details],
-        pair(tr("Kurirska služba:"), detail.courier_name),
-        pair(tr("Broj fakture:") if detail.invoice else tr("Izvod / nalog:"), detail.number or "—"),
-        pair(tr("Datum fakture:") if detail.invoice else tr("Datum isplate:"), format_date(detail.doc_date)),
+        (tr("Firma:"), detail.company_name),
+        *[("", line) for line in detail.company_details],
+        (tr("Kurirska služba:"), detail.courier_name),
+        (tr("Broj fakture:") if detail.invoice else tr("Izvod / nalog:"), detail.number or "—"),
+        (tr("Datum fakture:") if detail.invoice else tr("Datum isplate:"), format_date(detail.doc_date)),
     ]
     if detail.note:
-        head.append(pair(tr("Napomena:"), detail.note))
-    head_table = Table(head, colWidths=[38 * mm, 142 * mm], hAlign="LEFT")
-    head_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
-                                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1)]))
+        head.append((tr("Napomena:"), detail.note))
     labels = [tr("Rb."), tr("Datum slanja"), tr("Primalac"), tr("Mesto"), tr("Broj pošiljke"), tr("{0} ukupno", what),
               tr("Na ovoj fakturi") if detail.invoice else tr("Isplaćeno")]
-    data = [[Paragraph(_escape(x), head_style) for x in labels]]
+    data = [[Paragraph(_escape(x), st.head) for x in labels]]
     for i, line in enumerate(detail.lines, start=1):
-        data.append([str(i), format_date(line.sent_date), Paragraph(_escape(line.recipient_name), cell_style),
-                     Paragraph(_escape(line.city), cell_style), Paragraph(_escape(line.tracking_number), cell_style),
+        data.append([str(i), format_date(line.sent_date), Paragraph(_escape(line.recipient_name), st.cell),
+                     Paragraph(_escape(line.city), st.cell), Paragraph(_escape(line.tracking_number), st.cell),
                      format_amount(line.total), format_amount(line.amount)])
     data.append(["", "", Paragraph(tr("Ukupno"), ParagraphStyle("u", fontName=bold, fontSize=8, leading=10)),
                  "", "", "", format_amount(detail.total)])
@@ -454,11 +471,11 @@ def export_document_pdf(detail: DocumentDetail, path: Path, pages: list | None =
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
     ]))
     story = [
-        Paragraph(_escape(detail.title), title_style), Spacer(1, 4 * mm), head_table, Spacer(1, 6 * mm), table,
+        Paragraph(_escape(detail.title), st.title), Spacer(1, 4 * mm), _head_table(head, st), Spacer(1, 6 * mm), table,
         Spacer(1, 5 * mm),
         Paragraph(tr("Pošiljaka: {0} &nbsp;&nbsp; Ukupno ", len(detail.lines))
                   + (tr("na fakturi") if detail.invoice else tr("isplaćeno")) + f": <font name=\"{bold}\">{format_amount(detail.total)} RSD</font>",
-                  meta_style),
+                  st.meta),
     ]
     _build(doc, story, on_page, pages)
     return path
@@ -468,43 +485,27 @@ def export_handover_pdf(detail, path: Path, pages: list | None = None) -> Path:
     """Spisak predatih pošiljaka (A4 uspravno) sa mestom za potpis kurira; `detail` je `handover.HandoverDetail`."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
     from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     regular, bold = register_fonts()
     path = Path(path)
     generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
 
-    def on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setFont(regular, 8)
-        width, _height = doc.pagesize
-        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", detail.title, generated))
-        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
-        canvas.restoreState()
-
+    on_page = _footer(regular, tr("{0} — generisano: {1}", detail.title, generated))
     doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
                             topMargin=15 * mm, bottomMargin=15 * mm, title=detail.title)
-    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=19)
-    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
-    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
-    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8, leading=10)
-    head_style = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
-    head_right = ParagraphStyle("hr", parent=head_style, alignment=2)
+    st = _styles(regular, bold)
 
-    head = [[Paragraph(_escape(a), meta_bold), Paragraph(_escape(b), meta_style)] for a, b in (
+    head = [
         (tr("Firma:"), detail.company_name), *(("", line) for line in detail.company_details),
-        (tr("Kurirska služba:"), detail.courier_name), (tr("Datum predaje:"), format_date(detail.day)))]
-    head_table = Table(head, colWidths=[38 * mm, 142 * mm], hAlign="LEFT")
-    head_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1)]))
+        (tr("Kurirska služba:"), detail.courier_name), (tr("Datum predaje:"), format_date(detail.day))]
     labels = [(tr("Rb."), False), (tr("Broj pošiljke"), False), (tr("Primalac"), False), (tr("Adresa"), False),
               (tr("Paketa"), True), (tr("Težina (kg)"), True), (tr("Otkup"), True)]
-    data = [[Paragraph(_escape(label), head_right if right else head_style) for label, right in labels]]
+    data = [[Paragraph(_escape(label), st.head_right if right else st.head) for label, right in labels]]
     for i, line in enumerate(detail.lines, start=1):
         address = ", ".join(x for x in (line.address, line.city) if x)
-        data.append([str(i), Paragraph(_escape(line.tracking_number), cell_style),
-                     Paragraph(_escape(line.recipient_name), cell_style), Paragraph(_escape(address), cell_style),
+        data.append([str(i), Paragraph(_escape(line.tracking_number), st.cell),
+                     Paragraph(_escape(line.recipient_name), st.cell), Paragraph(_escape(address), st.cell),
                      str(line.packages or ""), _weight_text(line.weight_g),
                      format_amount(line.cod_amount) if line.cod_amount else ""])
     table = LongTable(data, colWidths=[w * mm for w in (10, 34, 41, 40, 19, 16, 20)], repeatRows=1)
@@ -532,9 +533,9 @@ def export_handover_pdf(detail, path: Path, pages: list | None = None) -> Path:
     signatures.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), regular), ("FONTSIZE", (0, 0), (-1, -1), 9.5),
                                     ("LEFTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 1), (-1, 1), "BOTTOM")]))
     story = [
-        Paragraph(_escape(detail.title), title_style), Spacer(1, 4 * mm), head_table, Spacer(1, 6 * mm), table,
+        Paragraph(_escape(detail.title), st.title), Spacer(1, 4 * mm), _head_table(head, st), Spacer(1, 6 * mm), table,
         Spacer(1, 5 * mm),
-        KeepTogether([*(Paragraph(_escape(t), meta_bold) for t in totals), Spacer(1, 10 * mm), signatures]),
+        KeepTogether([*(Paragraph(_escape(t), st.meta_bold) for t in totals), Spacer(1, 10 * mm), signatures]),
     ]
     _build(doc, story, on_page, pages)
     return path
@@ -544,44 +545,28 @@ def export_claim_pdf(detail, path: Path, pages: list | None = None) -> Path:
     """Reklamacija poštarine kuriru (A4 uspravno); `detail` je `claim.ClaimDetail`."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
     regular, bold = register_fonts()
     path = Path(path)
     generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
 
-    def on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setFont(regular, 8)
-        width, _height = doc.pagesize
-        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", detail.title, generated))
-        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
-        canvas.restoreState()
-
+    on_page = _footer(regular, tr("{0} — generisano: {1}", detail.title, generated))
     doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
                             topMargin=15 * mm, bottomMargin=15 * mm, title=detail.title)
-    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=19)
-    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
-    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
-    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8, leading=10)
-    head_style = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
-    head_right = ParagraphStyle("hr", parent=head_style, alignment=2)
+    st = _styles(regular, bold)
 
-    head = [[Paragraph(_escape(a), meta_bold), Paragraph(_escape(b), meta_style)] for a, b in (
+    head = [
         (tr("Firma:"), detail.company_name), *(("", line) for line in detail.company_details),
-        (tr("Kurirska služba:"), detail.courier_name), (tr("Datum:"), format_date(detail.day)))]
-    head_table = Table(head, colWidths=[38 * mm, 142 * mm], hAlign="LEFT")
-    head_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1)]))
+        (tr("Kurirska služba:"), detail.courier_name), (tr("Datum:"), format_date(detail.day))]
     labels = [(tr("Rb."), False), (tr("Broj pošiljke"), False), (tr("Primalac"), False), (tr("Datum slanja"), False),
               (tr("Isporuka"), False), (tr("Dana"), True), (tr("Poštarina"), True)]
-    data = [[Paragraph(_escape(label), head_right if right else head_style) for label, right in labels]]
+    data = [[Paragraph(_escape(label), st.head_right if right else st.head) for label, right in labels]]
     for i, line in enumerate(detail.lines, start=1):
         delivery = line.status + (f" {format_date(line.delivered)}" if line.delivered else "")
-        data.append([str(i), Paragraph(_escape(line.tracking_number), cell_style),
-                     Paragraph(_escape(line.recipient_name), cell_style),
-                     format_date(line.sent_date) if line.sent_date else "", Paragraph(_escape(delivery), cell_style),
+        data.append([str(i), Paragraph(_escape(line.tracking_number), st.cell),
+                     Paragraph(_escape(line.recipient_name), st.cell),
+                     format_date(line.sent_date) if line.sent_date else "", Paragraph(_escape(delivery), st.cell),
                      "" if line.days is None else str(line.days),
                      "" if line.postage is None else format_amount(line.postage)])
     table = LongTable(data, colWidths=[w * mm for w in (10, 36, 46, 22, 32, 12, 22)], repeatRows=1)
@@ -602,11 +587,11 @@ def export_claim_pdf(detail, path: Path, pages: list | None = None) -> Path:
               "fakturišete, a ako je već fakturisana, da je odobrite (umanjite).")
     signature = [tr("Za firmu (ime i potpis):"), "_" * 34]
     story = [
-        Paragraph(_escape(detail.title), title_style), Spacer(1, 4 * mm), head_table, Spacer(1, 5 * mm),
-        Paragraph(_escape(text), meta_style), Spacer(1, 5 * mm), table,
+        Paragraph(_escape(detail.title), st.title), Spacer(1, 4 * mm), _head_table(head, st), Spacer(1, 5 * mm),
+        Paragraph(_escape(text), st.meta), Spacer(1, 5 * mm), table,
         Spacer(1, 5 * mm),
-        KeepTogether([*(Paragraph(_escape(t), meta_bold) for t in totals), Spacer(1, 10 * mm),
-                      Paragraph(_escape(signature[0]), meta_style), Spacer(1, 9 * mm), Paragraph(signature[1], meta_style)]),
+        KeepTogether([*(Paragraph(_escape(t), st.meta_bold) for t in totals), Spacer(1, 10 * mm),
+                      Paragraph(_escape(signature[0]), st.meta), Spacer(1, 9 * mm), Paragraph(signature[1], st.meta)]),
     ]
     _build(doc, story, on_page, pages)
     return path
@@ -624,23 +609,11 @@ def export_monthly_pdf(report, path: Path, pages: list | None = None) -> Path:
     generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
     title = tr("Mesečni izveštaj — {0}", report.period)
 
-    def on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setFont(regular, 8)
-        width, _height = doc.pagesize
-        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", title, generated))
-        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
-        canvas.restoreState()
-
+    on_page = _footer(regular, tr("{0} — generisano: {1}", title, generated))
     doc = SimpleDocTemplate(str(path), pagesize=landscape(A4), leftMargin=10 * mm, rightMargin=10 * mm,
                             topMargin=12 * mm, bottomMargin=15 * mm, title=title)
-    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=20)
-    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
-    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
-    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8.5, leading=10.5)
-    head_style = ParagraphStyle("h", fontName=bold, fontSize=8, leading=10, textColor=colors.white)
-    head_right = ParagraphStyle("hr", parent=head_style, alignment=2)
-    total_style = ParagraphStyle("u", parent=cell_style, fontName=bold)
+    st = _styles(regular, bold, title_leading=20, cell_size=8.5)
+    total_style = ParagraphStyle("u", parent=st.cell, fontName=bold)
 
     def line(fig) -> list[str]:
         return [str(fig.count), str(fig.packages), str(fig.delivered), str(fig.returned),
@@ -651,8 +624,8 @@ def export_monthly_pdf(report, path: Path, pages: list | None = None) -> Path:
 
     labels = [tr("Pošiljaka"), tr("Paketa"), tr("Isporučeno"), tr("Vraćeno"), tr("U toku"), tr("Poštarina"), tr("Fakturisano"),
               tr("Nefakturisano"), tr("Otkup"), tr("Isplaćeno"), tr("Neisplaćeno"), tr("Trošak povrata")]
-    data = [[Paragraph(_escape(tr("Kurir")), head_style)] + [Paragraph(_escape(x), head_right) for x in labels]]
-    data += [[Paragraph(_escape(name), cell_style)] + line(fig) for name, fig in report.couriers]
+    data = [[Paragraph(_escape(tr("Kurir")), st.head)] + [Paragraph(_escape(x), st.head_right) for x in labels]]
+    data += [[Paragraph(_escape(name), st.cell)] + line(fig) for name, fig in report.couriers]
     data.append([Paragraph(_escape(tr("Ukupno")), total_style)] + line(report.total))
     table = Table(data, colWidths=[w * mm for w in (32, 19, 16, 20, 17, 16, 23, 23, 24, 23, 22, 23, 19)], repeatRows=1)
     table.setStyle(TableStyle([
@@ -674,10 +647,10 @@ def export_monthly_pdf(report, path: Path, pages: list | None = None) -> Path:
     if total.returned:
         notes.append(tr("Trošak povrata") + " — " + return_note(total.return_cost_count, total.returned) + ".")
     story = [
-        Paragraph(_escape(title), title_style), Spacer(1, 2 * mm),
-        Paragraph(_escape(report.company_name), meta_bold),
-        *(Paragraph(_escape(x), meta_style) for x in report.company_details),
-        Spacer(1, 5 * mm), table, Spacer(1, 5 * mm), *(Paragraph(_escape(n), meta_style) for n in notes),
+        Paragraph(_escape(title), st.title), Spacer(1, 2 * mm),
+        Paragraph(_escape(report.company_name), st.meta_bold),
+        *(Paragraph(_escape(x), st.meta) for x in report.company_details),
+        Spacer(1, 5 * mm), table, Spacer(1, 5 * mm), *(Paragraph(_escape(n), st.meta) for n in notes),
     ]
     _build(doc, story, on_page, pages)
     return path
@@ -687,7 +660,6 @@ def export_articles_pdf(report, path: Path, pages: list | None = None) -> Path:
     """Najčešće slani artikli (A4 uspravno); `report` je `article_stats.ArticleReport`."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
     from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
@@ -696,24 +668,14 @@ def export_articles_pdf(report, path: Path, pages: list | None = None) -> Path:
     generated = datetime.now().strftime("%d.%m.%Y. %H:%M")
     title = tr("Najčešće slani artikli — {0}", report.period)
 
-    def on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setFont(regular, 8)
-        width, _height = doc.pagesize
-        canvas.drawString(doc.leftMargin, 8 * mm, tr("{0} — generisano: {1}", title, generated))
-        canvas.drawRightString(width - doc.rightMargin, 8 * mm, tr("Strana {0}", doc.page))
-        canvas.restoreState()
-
+    on_page = _footer(regular, tr("{0} — generisano: {1}", title, generated))
     doc = SimpleDocTemplate(str(path), pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm, topMargin=12 * mm,
                             bottomMargin=15 * mm, title=title)
-    title_style = ParagraphStyle("t", fontName=bold, fontSize=15, leading=20)
-    meta_style = ParagraphStyle("m", fontName=regular, fontSize=9.5, leading=13)
-    meta_bold = ParagraphStyle("mb", fontName=bold, fontSize=9.5, leading=13)
-    cell_style = ParagraphStyle("c", fontName=regular, fontSize=8.5, leading=10.5, splitLongWords=1)
+    st = _styles(regular, bold, title_leading=20, cell_size=8.5)
     data = [[label for label, _w in COLUMNS]]
     for i, r in enumerate(report.rows, start=1):
         values = row_values(i, r)
-        data.append([Paragraph(_escape(v), cell_style) if isinstance(v, str) else str(v) for v in values])
+        data.append([Paragraph(_escape(v), st.cell) if isinstance(v, str) else str(v) for v in values])
     table = LongTable(data, colWidths=[w * mm for w in (12, 28, 74, 26, 20, 26)], repeatRows=1)
     table.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (-1, -1), regular),
@@ -730,8 +692,8 @@ def export_articles_pdf(report, path: Path, pages: list | None = None) -> Path:
     notes = [tr("Artikala: {0}, poslato komada: {1}, pošiljaka: {2}", len(report.rows), report.quantity, report.shipments)]
     if report.without_article:
         notes.append(tr("Pošiljaka bez upisanog artikla: {0}.", report.without_article))
-    story = [Paragraph(_escape(title), title_style), Spacer(1, 2 * mm), Paragraph(_escape(report.company_name), meta_bold),
-             *(Paragraph(_escape(n), meta_style) for n in notes), Spacer(1, 4 * mm), table]
+    story = [Paragraph(_escape(title), st.title), Spacer(1, 2 * mm), Paragraph(_escape(report.company_name), st.meta_bold),
+             *(Paragraph(_escape(n), st.meta) for n in notes), Spacer(1, 4 * mm), table]
     _build(doc, story, on_page, pages)
     return Path(path)
 

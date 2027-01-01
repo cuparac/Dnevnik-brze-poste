@@ -50,7 +50,7 @@ def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path
 
     db_path = db_path or database_path()
     i18n.set_language(i18n.saved_language(db_path))  # pre ostalih modula: nazivi se prave pri njihovom učitavanju
-    from dnevnik.db.session import open_database
+    from dnevnik.db.session import NewerDatabaseError, open_database
     from dnevnik.ui.main_window import MainFrame
 
     marks["kod"] = time.perf_counter() - _T0
@@ -71,6 +71,9 @@ def run_app(remove_old: Path | None = None, measure: Path | None = None, db_path
     errorlog.install(Path(db_path).parent)  # neočekivane greške → greske.log pored baze + prozor
     try:
         db = open_database(db_path)
+    except NewerDatabaseError as err:
+        wx.MessageBox(str(err), APP_NAME, wx.OK | wx.ICON_ERROR)
+        return 1
     except Exception:  # noqa: BLE001 - korisniku prikazujemo tačan uzrok
         wx.MessageBox(
             tr("Baza podataka ne može da se otvori:\n{0}\n\n{1}", db_path, traceback.format_exc(limit=3)),

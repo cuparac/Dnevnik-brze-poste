@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -33,7 +33,7 @@ from dnevnik.dates import format_date
 from dnevnik.money import ZERO, MoneyError, format_amount, from_para, parse_amount
 from dnevnik.db.session import fold_text, sql_fold
 from dnevnik.i18n import tr
-from dnevnik.services import ValidationError
+from dnevnik.services import ValidationError, clean_text
 from dnevnik.services import finance, pricing
 from dnevnik.services.settings import get_setting, set_setting
 from dnevnik.services.recipients import _sql_digits, phone_digits, resolve_recipient
@@ -245,11 +245,6 @@ def _optional_amount(text: str, label: str, errors: list[str]) -> Decimal | None
     return amount
 
 
-def _clean(value: str | None) -> str | None:
-    value = (value or "").strip()
-    return value or None
-
-
 def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) -> dict:
     errors: list[str] = []
     company = session.get(Company, data.company_id) if data.company_id else None
@@ -294,10 +289,19 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
         errors += _delivered_errors(sent, delivered)
     if existing is not None and not errors:
         errors += finance.check_shipment_amounts(
-            session, existing, PostagePayer(data.postage_payer).value, postage, cod if cod is not None else ZERO)
+            session, existing, PostagePayer(data.postage_payer).value, postage, cod if cod is not None else ZERO,
+            company.id, courier.id)
     if errors:
         raise ValidationError(errors)
-    from dnevnik.services.article_stats import codes_for
+    from dnevnik.services.article_stats import _parts, codes_for
+
+    article = clean_text(data.article)
+    if (existing is not None and len(packages) == 1 and packages[0].articles and article != existing.article
+            and pricing.join_details(packages) == existing.package_details):
+        # Promenjeno je samo polje Artikal: isti artikal ide i u paket, jer izveštaj o artiklima broji po paketima.
+        # Više artikala u tekstu izveštaj deli sam, pa paket tada ostaje bez spiska.
+        names = (article,) if article and _parts(article) == [(article, 1)] else ()
+        packages = [replace(packages[0], articles=names)]
 
     return dict(
         article_codes=codes_for(session, data.article, packages, data.article_codes),
@@ -305,22 +309,22 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
         courier_id=courier.id,
         sent_date=sent,
         recipient_name=data.recipient_name.strip(),
-        recipient_phone=_clean(data.recipient_phone),
+        recipient_phone=clean_text(data.recipient_phone),
         recipient_kind=RecipientKind(data.recipient_kind).value,
         package_type=package_type,
         weight_g=sum(p.weight_g for p in packages) or None,
         package_weights=pricing.join_weights([p.weight_g for p in packages]),
         package_details=pricing.join_details(packages),
         package_count=count,
-        address=_clean(data.address),
-        city=_clean(data.city),
-        article=_clean(data.article),
+        address=clean_text(data.address),
+        city=clean_text(data.city),
+        article=article,
         postage_payer=PostagePayer(data.postage_payer).value,
         postage=postage,
         cod_amount=cod if cod is not None else ZERO,
         return_cost=return_cost,
         tracking_number=tracking,
-        note=_clean(data.note),
+        note=clean_text(data.note),
     )
 
 
@@ -554,7 +558,8 @@ def _change_pickup(session: Session, shipment: Shipment, picked_up: bool, source
     old = PickupStatus.from_bool(bool(shipment.picked_up)).value
     shipment.picked_up = picked_up
     if set_date:
-        shipment.sent_date = (day or date.today()) if picked_up else None
+        # Naknadno označena: kurir je nije mogao preuzeti posle isporuke.
+        shipment.sent_date = min(filter(None, (day or date.today(), shipment.delivered_date))) if picked_up else None
     _record(session, shipment, StatusKind.PICKUP, old, PickupStatus.from_bool(picked_up).value, source)
     return True
 
@@ -851,15 +856,15 @@ def _apply_filter(stmt: Select, flt: ShipmentFilter) -> Select:
         stmt = stmt.where(CLAIM_STATUS == flt.claim)
     text = (flt.search or "").strip()
     if text:
-        like = f"%{fold_text(text)}%"  # bez obzira na velika slova i kvačice: „sabac“ nalazi „Šabac“
+        folded = fold_text(text)  # bez obzira na velika slova i kvačice: „sabac“ nalazi „Šabac“
         conditions = [
-            sql_fold(column).like(like)
+            sql_fold(column).contains(folded, autoescape=True)  # „%“ i „_“ su običan tekst
             for column in (Shipment.recipient_name, Shipment.recipient_phone, Shipment.article,
                            Shipment.tracking_number, Shipment.address, Shipment.city, Shipment.note)
         ]
         key = compact(text)
         if key:  # broj pošiljke bez obzira na razmake i kose crte („688001/123“ = „688 001 123“)
-            conditions.append(_sql_digits(Shipment.tracking_number).ilike(f"%{key}%"))
+            conditions.append(_sql_digits(Shipment.tracking_number).icontains(key, autoescape=True))
         digits = phone_digits(text)
         if len(digits) >= 3 and digits == key:
             conditions.append(_sql_digits(Shipment.recipient_phone).like(f"%{digits}%"))

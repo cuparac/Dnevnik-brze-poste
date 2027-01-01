@@ -22,6 +22,7 @@ from dnevnik.db.models import Courier, PriceItem
 from dnevnik.i18n import ENGLISH, both_languages, language, tr
 from dnevnik.money import MoneyError, format_amount, parse_amount
 from dnevnik.services import ValidationError
+from dnevnik.services.tables import cell_text
 
 PACKAGE = "Pojedinačni paket"  # u bazi uvek na srpskom, kao i osnovne vrste; za prikaz: display_kind
 KIND_WEIGHT = "tezina"
@@ -86,19 +87,6 @@ def format_weight(grams: int | None) -> str:
 
 
 MAX_PACKAGES = 50
-
-
-def parse_weights(texts: list[str]) -> list[int]:
-    """Težine paketa (kg, tekst) → grami; prazna polja se preskaču. Baca ValueError sa brojem paketa."""
-    grams = []
-    for number, text in enumerate([t for t in texts if str(t or "").strip()], start=1):
-        try:
-            grams.append(parse_weight(text))
-        except ValueError as err:
-            raise ValueError(tr("{0}. paket — {1}", number, err)) from err
-    if len(grams) > MAX_PACKAGES:
-        raise ValueError(tr("najviše {0} paketa u jednoj pošiljci", MAX_PACKAGES))
-    return grams
 
 
 def join_weights(grams: list[int]) -> str | None:
@@ -263,15 +251,6 @@ def price_for_packages(session: Session, courier_id: int | None, weights_g: list
     return PriceResult(total, tr("po cenovniku: zbir za {0} paketa", len(weights_g)))
 
 
-def courier_summary(session: Session) -> dict[int, tuple[int, int]]:
-    """Po kuriru: (broj cena po težini, broj posebnih stavki)."""
-    out: dict[int, list[int]] = {}
-    for item in session.scalars(select(PriceItem)):
-        counts = out.setdefault(item.courier_id, [0, 0])
-        counts[0 if item.kind == KIND_WEIGHT else 1] += 1
-    return {k: (v[0], v[1]) for k, v in out.items()}
-
-
 # --- ručni unos stavke (verzija 1.1.4) ------------------------------------------------------
 @dataclass
 class PriceItemInput:
@@ -423,21 +402,6 @@ class PriceListPreview:
         return lines
 
 
-def _cell_text(value) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    return str(value).strip()
-
-
-def _number_text(value) -> str:
-    """Broj iz Excel-a kao tekst (float se pretvara preko teksta, nikad direktno u novac)."""
-    if isinstance(value, float):
-        return str(Decimal(str(value)))
-    return _cell_text(value)
-
-
 def _fold(text: str) -> str:
     return " ".join(text.lower().split())
 
@@ -458,7 +422,7 @@ def preview_price_list(session: Session, path: Path) -> PriceListPreview:
         wb.close()
     if not rows:
         raise PriceListError(tr("Fajl je prazan."))
-    header = [_fold(_cell_text(v)) for v in rows[0]]
+    header = [_fold(cell_text(v)) for v in rows[0]]
     index = {}
     for label in _COLUMNS:  # fajl napravljen na srpskom ili engleskom
         names = both_languages([label], _fold)
@@ -475,20 +439,20 @@ def preview_price_list(session: Session, path: Path) -> PriceListPreview:
             i = index[label]
             return row[i] if i < len(row) else None
         values = [get(label) for label in _COLUMNS]
-        if all(v is None or _cell_text(v) == "" for v in values):
+        if all(v is None or cell_text(v) == "" for v in values):
             continue
         errors = []
-        courier = couriers.get(_fold(_cell_text(get("Kurir"))))
+        courier = couriers.get(_fold(cell_text(get("Kurir"))))
         if courier is None:
-            errors.append(tr("nepoznat kurir „{0}“", _cell_text(get('Kurir'))))
-        kind = kinds.get(_fold(_cell_text(get("Vrsta"))))
+            errors.append(tr("nepoznat kurir „{0}“", cell_text(get('Kurir'))))
+        kind = kinds.get(_fold(cell_text(get("Vrsta"))))
         if kind is None:
             errors.append(tr("Vrsta mora biti „Paket“ ili „Posebno“"))
-        name = stored_kind(_cell_text(get("Naziv")), any_language=True) or None
+        name = stored_kind(cell_text(get("Naziv")), any_language=True) or None
         weight_g = None
         if kind == KIND_WEIGHT:
             try:
-                weight_g = parse_weight(_number_text(get("Težina do (kg)")))
+                weight_g = parse_weight(cell_text(get("Težina do (kg)")))
             except ValueError as err:
                 errors.append(tr("Težina do (kg): {0}", err))
             name = None
@@ -496,7 +460,7 @@ def preview_price_list(session: Session, path: Path) -> PriceListPreview:
             errors.append(tr("za „Posebno“ je obavezan naziv stavke"))
         price = None
         try:
-            price = parse_amount(_number_text(get("Cena (RSD)")))
+            price = parse_amount(cell_text(get("Cena (RSD)")))
             if price < 0:
                 errors.append(tr("cena ne može biti negativna"))
         except MoneyError:

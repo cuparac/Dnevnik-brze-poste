@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, event, func, text
+from sqlalchemy import URL, Engine, create_engine, event, func, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from dnevnik.i18n import tr
@@ -73,6 +73,10 @@ def migrations_dir() -> Path:
 HEAD_REVISION = "0016"
 
 
+class NewerDatabaseError(RuntimeError):
+    """Bazu je nadogradila novija verzija programa; poruka je namenjena korisniku."""
+
+
 def current_revision(engine: Engine) -> str | None:
     """Verzija šeme upisana u bazi (tabela alembic_version) ili None za novu/praznu bazu."""
     with engine.connect() as connection:
@@ -120,11 +124,14 @@ def open_database(path: Path, safety_copy: bool = True) -> Database:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     # hide_parameters: poruke grešaka baze ne sadrže vrednosti (podatke iz pošiljaka) — važi i za dnevnik grešaka.
-    engine = create_engine(f"sqlite:///{path}", hide_parameters=True)
+    engine = create_engine(URL.create("sqlite", database=str(path)), hide_parameters=True)
     event.listen(engine, "connect", _enable_foreign_keys)
     copy = None
     try:
         revision = current_revision(engine)
+        if revision is not None and revision > HEAD_REVISION:
+            raise NewerDatabaseError(tr("Ovu bazu je koristila novija verzija programa, pa ova verzija ne može da je otvori. "
+                                        "Podaci nisu oštećeni. Pokrenite noviju verziju programa.\n\nBaza: {0}", path))
         if safety_copy and revision is not None and revision < HEAD_REVISION:
             from dnevnik.services.backup import copy_before_upgrade
 

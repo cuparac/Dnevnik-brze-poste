@@ -77,11 +77,6 @@ class DeletedShipmentsDialog(wx.Dialog):
             idx = self.list.GetNextSelected(idx)
         return out
 
-    def select_all(self) -> None:
-        for i in range(self.list.GetItemCount()):
-            self.list.Select(i)
-        self.update_buttons()
-
     def update_buttons(self) -> None:
         self.restore_button.Enable(bool(self.selected_ids()))
 

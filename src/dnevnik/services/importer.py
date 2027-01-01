@@ -19,7 +19,7 @@ from pathlib import Path
 
 # openpyxl se učitava u funkcijama, tek pri uvozu ili šablonu (brže pokretanje programa, FAZA 5).
 
-from sqlalchemy import func, select
+from sqlalchemy import Date, func, or_, select
 from sqlalchemy.orm import Session
 
 from dnevnik.dates import DateError, format_date, parse_date
@@ -332,8 +332,13 @@ def _check_row(session, r_idx, get, columns, companies, couriers, default_compan
             return row
         data = _merge(shipment_to_input(session, existing.id), data, columns)
         row.existing_id = existing.id
-    elif not tracking and _same_shipment_exists(session, data):
+    elif not tracking and (same := _same_shipment(session, data)) is not None:
         row.action = ACTION_DUPLICATE
+        if data.sent_date is None and same.sent_date is not None:
+            row.messages = [tr("Red nema datum slanja, a pošiljka sa istom firmom, kurirom, primaocem i iznosima je već uneta "
+                               "{0} — preskače se. Ako je ovo nova pošiljka, upišite joj datum slanja.",
+                               format_date(same.created_at.date()))]
+            return row
         row.messages = [tr("Pošiljka sa istim datumom, firmom, kurirom, primaocem i iznosima već postoji — preskače se.")]
         return row
     try:
@@ -356,25 +361,31 @@ def _merge(current: ShipmentInput, new: ShipmentInput, columns: dict[str, int]) 
             continue
         changes[attr] = getattr(new, attr)
     merged = replace(current, **changes)
+    if merged.recipient_name.strip().lower() != current.recipient_name.strip().lower():
+        merged.recipient_pib = ""  # PIB je pripadao ranijem primaocu, a fajl nema kolonu PIB
     merged.recipient_id = None if "recipient_name" in columns or "recipient_phone" in columns else current.recipient_id
     return merged
 
 
-def _same_shipment_exists(session: Session, data: ShipmentInput) -> bool:
+def _same_shipment(session: Session, data: ShipmentInput) -> Shipment | None:
+    """Ista pošiljka već uneta (za redove bez broja). Preuzeta bez datuma slanja pri upisu dobija datum tog dana, pa se
+    takav red poredi sa pošiljkama kojima je datum slanja isti kao dan unosa."""
     from dnevnik.money import parse_amount, MoneyError
 
     try:
         postage = parse_amount(data.postage) if data.postage.strip() else None
         cod = parse_amount(data.cod_amount) if data.cod_amount.strip() else Decimal("0.00")
     except MoneyError:
-        return False
-    stmt = select(func.count(Shipment.id)).where(
+        return None
+    sent = Shipment.sent_date == data.sent_date
+    if data.sent_date is None and data.picked_up:
+        sent = or_(sent, Shipment.sent_date == func.date(Shipment.created_at, type_=Date))
+    return session.scalars(select(Shipment).where(
         Shipment.is_deleted.is_(False), Shipment.company_id == data.company_id, Shipment.courier_id == data.courier_id,
-        Shipment.sent_date == data.sent_date, func.lower(Shipment.recipient_name) == data.recipient_name.strip().lower(),
+        sent, func.lower(Shipment.recipient_name) == data.recipient_name.strip().lower(),
         Shipment.cod_amount == cod,
         Shipment.postage.is_(None) if postage is None else Shipment.postage == postage,
-    )
-    return (session.scalar(stmt) or 0) > 0
+    ).order_by(Shipment.id.desc()).limit(1)).first()
 
 
 # --- upis -------------------------------------------------------------------------------

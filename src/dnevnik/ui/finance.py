@@ -18,7 +18,7 @@ from dnevnik.services import ValidationError
 from dnevnik.services import finance as fin
 from dnevnik.services.exports import FontNotFoundError, export_document_pdf
 from dnevnik.ui import dialogs
-from dnevnik.ui.preview import preview_and_save
+from dnevnik.ui.preview import ask_pdf_path, preview_and_save
 from dnevnik.ui.widgets import DateField, date_row, fit_to_screen
 
 ITEM_COLUMNS = [(tr("Datum slanja"), 95), (tr("Primalac"), 190), (tr("Broj pošiljke"), 140), (tr("Ukupno"), 95),
@@ -316,10 +316,7 @@ class DocumentsDialog(wx.Dialog):
             return False
         return True
 
-    def ask_path(self, name: str) -> Path | None:
-        with wx.FileDialog(self, tr("Sačuvaj PDF"), defaultFile=name, wildcard="PDF (*.pdf)|*.pdf",
-                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
-            return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
+    ask_path = ask_pdf_path
 
     def on_pdf(self) -> None:
         doc_id = self.selected_id()

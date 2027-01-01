@@ -69,8 +69,18 @@ class SecondBackupError(BackupError):
     """Automatska kopija je napravljena, ali druga (npr. na USB-u) nije."""
 
 
+def _open_readonly(path: Path) -> sqlite3.Connection:
+    """Običnom putanjom, ne kao `file:` adresa: u adresi `#` i `?` seku putanju, a mrežni folder (\\\\NAS\\...) SQLite odbija.
+    `query_only` čuva fajl od izmene, a provera postojanja od pravljenja praznog fajla."""
+    if not Path(path).is_file():
+        raise BackupError(tr("Fajl ne postoji: {0}", path))
+    con = sqlite3.connect(str(path))
+    con.execute("PRAGMA query_only=ON")
+    return con
+
+
 def integrity_ok(db_file: Path) -> bool:
-    con = sqlite3.connect(f"file:{Path(db_file).as_posix()}?mode=ro", uri=True)
+    con = _open_readonly(db_file)
     try:
         return con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     finally:
@@ -369,7 +379,7 @@ def check_backup_file(path: Path) -> str:
     if not path.is_file():
         raise BackupError(tr("Fajl ne postoji: {0}", path))
     try:
-        con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        con = _open_readonly(path)
         try:
             if con.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise BackupError(tr("Izabrani fajl je oštećen (provera integriteta nije prošla)."))
@@ -440,7 +450,7 @@ def _record_values(rec: BackupRecord) -> dict:
 
 def _copy_into(source: Path, target: Path) -> None:
     """Zamenjuje ceo sadržaj baze `target` sadržajem `source` (SQLite backup API, fajl ostaje isti)."""
-    src = sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)
+    src = _open_readonly(source)
     dst = sqlite3.connect(str(target))
     try:
         src.backup(dst)

@@ -371,7 +371,8 @@
     <li><span class="meni">Shipments → Picked up</span> / <span class="meni">Waiting for courier</span> — for all selected
         shipments.</li>
     <li>When a shipment is marked as <em>Picked up</em> (with the tick, from the menu, with <em>Change status…</em> or in
-        the courier status check), the ship date becomes today's date; going back to <em>Waiting for courier</em> clears
+        the courier status check), the ship date becomes today's date (if the shipment was
+        already delivered earlier, the delivery date is used); going back to <em>Waiting for courier</em> clears
         the ship date. You can always correct the date in the shipment window.</li>
     <li id="datum-isporuke"><strong>Delivery date:</strong> when you choose <em>Delivered</em>, you also choose the date next to the
         status. If you do not, today's date is saved. Correct it in the shipment window (<em>Edit</em>) or, for several shipments
@@ -588,6 +589,8 @@
         amount means partly invoiced.</li>
   </ol>
   <p>Only shipments whose postage is paid by the sender, and which have a postage amount, can be on an invoice.</p>
+  <p>While a shipment is on an invoice, a COD payout or a claim, its company and courier cannot be changed. Remove it from that
+     document first.</p>
   <h3 id="snosi-kurir">When the courier covers the postage</h3>
   <p>If the courier delivers late or makes a mistake and does not charge the postage, select those shipments and choose
      <span class="meni">Shipments → Courier covers the postage…</span> (also on right-click). You do not have to delete the
@@ -728,6 +731,9 @@
     <li><em>Import</em> — the data is written only after you confirm, and it is all or nothing.</li>
   </ol>
   <p>Existing shipments (same courier and tracking number) are changed only if “Update existing shipments” is ticked.</p>
+  <p>A shipment without a tracking number is a duplicate if the same one already exists: same ship date, company, courier,
+     recipient and amounts. If the row has no ship date but is marked as picked up, it is compared with shipments entered and
+     picked up on the same day. If it really is a new shipment, enter its ship date in the file.</p>
   <h3 id="uvoz-sifarnika">Importing recipients (partners) and articles</h3>
   <p><span class="meni">File → Import recipients (partners)…</span> and
      <span class="meni">File → Import articles…</span> (also the <em>Import from file…</em> button in the recipients and
@@ -773,7 +779,7 @@
         backup (<code>dnevnik_pre_nadogradnje_…</code>) in the <code>rezervne-kopije</code> folder next to the database.
         If the upgrade fails, the database is restored from that backup. The last 3 such backups are kept.</li>
     <li><strong>Second backup</strong> (optional, off at first): in <a href="#podesavanja">Settings</a> turn on
-        <em>Also make a second backup in another place</em> and choose a folder, e.g. on a USB drive. It is made together
+        <em>Also make a second backup in another place</em> and choose a folder, e.g. on a USB drive or on the network. It is made together
         with the automatic backup and the same number of backups is kept. If the USB drive is not connected when you close
         the program, it tells you: connect it and close again, or close without the second backup.</li>
     <li><em>Back up now…</em> — a manual backup to a folder you choose (e.g. a USB drive). Every backup is checked.</li>

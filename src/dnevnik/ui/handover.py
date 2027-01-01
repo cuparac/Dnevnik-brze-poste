@@ -19,7 +19,7 @@ from dnevnik.services.exports import FontNotFoundError, export_handover_pdf
 from dnevnik.services.handover import HandoverLine, hand_over, handover_detail, waiting_counts, waiting_lines
 from dnevnik.services.pricing import format_weight
 from dnevnik.ui import dialogs
-from dnevnik.ui.preview import preview_and_save
+from dnevnik.ui.preview import ask_pdf_path, preview_and_save
 from dnevnik.ui.widgets import fit_to_screen
 
 COLUMNS = [(tr("Primalac"), 210), (tr("Mesto"), 150), (tr("Broj pošiljke"), 160), (tr("Težina (kg)"), 90),
@@ -192,10 +192,7 @@ class HandoverDialog(wx.Dialog):
             return False
         return True
 
-    def ask_path(self, name: str) -> Path | None:
-        with wx.FileDialog(self, tr("Sačuvaj PDF"), defaultFile=name, wildcard="PDF (*.pdf)|*.pdf",
-                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
-            return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
+    ask_path = ask_pdf_path
 
     def on_pdf(self, ids: list[int]) -> bool:
         if not ids:

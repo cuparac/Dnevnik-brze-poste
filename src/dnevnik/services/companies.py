@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Company
 from dnevnik.i18n import tr
-from dnevnik.services import ValidationError
+from dnevnik.services import ValidationError, clean_text
 
 
 @dataclass
@@ -22,11 +22,6 @@ class CompanyInput:
     phone: str = ""
     email: str = ""
     note: str = ""
-
-
-def _clean(value: str) -> str | None:
-    value = (value or "").strip()
-    return value or None
 
 
 def validate_company(data: CompanyInput) -> list[str]:
@@ -51,13 +46,13 @@ def _fields(data: CompanyInput) -> dict:
         raise ValidationError(errors)
     return dict(
         name=data.name.strip(),
-        pib=_clean(data.pib),
-        registration_number=_clean(data.registration_number),
-        address=_clean(data.address),
-        city=_clean(data.city),
-        phone=_clean(data.phone),
-        email=_clean(data.email),
-        note=_clean(data.note),
+        pib=clean_text(data.pib),
+        registration_number=clean_text(data.registration_number),
+        address=clean_text(data.address),
+        city=clean_text(data.city),
+        phone=clean_text(data.phone),
+        email=clean_text(data.email),
+        note=clean_text(data.note),
     )
 
 

@@ -354,7 +354,8 @@
     <li><span class="meni">Pošiljke → Kurir preuzeo</span> / <span class="meni">Čeka kurira</span> — za sve označene
         pošiljke.</li>
     <li>Kad se pošiljka označi kao <em>Kurir preuzeo</em> (kvačicom, iz menija, preko <em>Promeni status…</em> ili u
-        proveri statusa kod kurira), datum slanja postaje današnji; vraćanje na <em>Čeka kurira</em> briše datum
+        proveri statusa kod kurira), datum slanja postaje današnji (ako je
+        pošiljka već isporučena ranije, upisuje se datum isporuke); vraćanje na <em>Čeka kurira</em> briše datum
         slanja. Datum se uvek može ispraviti u prozoru pošiljke.</li>
     <li id="datum-isporuke"><strong>Datum isporuke:</strong> kada izaberete <em>Isporučena</em>, pored statusa birate i datum. Ako ga ne
         izaberete, upisuje se današnji. Ispravlja se u prozoru pošiljke (<em>Izmeni</em>), a za više pošiljaka odjednom u
@@ -568,6 +569,8 @@
         delimično fakturisano.</li>
   </ol>
   <p>Na fakturu mogu samo pošiljke kod kojih poštarinu plaća pošiljalac i koje imaju poštarinu.</p>
+  <p>Dok je pošiljka na fakturi, isplati otkupa ili reklamaciji, ne mogu joj se promeniti firma i kurir. Prvo je uklonite sa
+     tog dokumenta.</p>
   <h3 id="snosi-kurir">Kada poštarinu snosi kurir</h3>
   <p>Ako kurir kasni sa isporukom ili pogreši, pa poštarinu ne naplaćuje, označite te pošiljke i izaberite
      <span class="meni">Pošiljke → Poštarinu snosi kurir…</span> (ima i na desni klik). Iznos ne morate da brišete:</p>
@@ -704,6 +707,9 @@
   </ol>
   <p>Postojeće pošiljke (isti kurir i broj pošiljke) se menjaju samo ako je označeno
      „Izmeni postojeće pošiljke“.</p>
+  <p>Pošiljka bez broja je duplikat ako već postoji ista: isti datum slanja, firma, kurir, primalac i iznosi. Ako red nema
+     datum slanja, a označen je kao preuzet, poredi se sa pošiljkama koje su unete i preuzete istog dana. Ako je to ipak nova
+     pošiljka, upišite joj datum slanja u fajl.</p>
   <h3 id="uvoz-sifarnika">Uvoz primalaca (partnera) i artikala</h3>
   <p><span class="meni">Datoteka → Uvoz primalaca (partnera)…</span> i
      <span class="meni">Datoteka → Uvoz artikala…</span> (isto i dugmetom <em>Uvoz iz fajla…</em> u prozorima primalaca i artikala):</p>
@@ -749,7 +755,7 @@
         ne uspe, baza se vraća iz te kopije. Čuvaju se poslednje 3 takve kopije.</li>
     <li><strong>Druga kopija</strong> (po želji, na početku isključena): u
         <a href="#podesavanja">Podešavanjima</a> uključite <em>Napravi i drugu kopiju na drugom mestu</em> i izaberite
-        folder, npr. na USB-u. Pravi se zajedno sa automatskom i čuva se isti broj kopija. Ako USB nije priključen pri
+        folder, npr. na USB-u ili u mreži. Pravi se zajedno sa automatskom i čuva se isti broj kopija. Ako USB nije priključen pri
         zatvaranju, program to javi: priključite ga i zatvorite ponovo, ili zatvorite bez druge kopije.</li>
     <li><em>Napravi kopiju sada…</em> — ručna kopija u izabrani folder (npr. USB). Svaka kopija se proverava.</li>
     <li><em>Vrati bazu iz kopije…</em> — zamenjuje sve trenutne podatke podacima iz kopije. Pre zamene program sam

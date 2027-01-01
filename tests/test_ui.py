@@ -1717,9 +1717,26 @@ def test_checkbox_column_stays_first_and_out_of_saved_settings(frame, db):
     assert "oznaka" not in frame.column_order() and "oznaka" not in frame.visible_column_keys()
     frame.set_column_visible(col("city"), False)
     with db.session() as s:
-        assert get_setting(s, "hidden_columns", "") == "Mesto"  # kućice se ne pamte kao sakrivena kolona
+        assert get_setting(s, "hidden_columns", "") == "city"  # kućice se ne pamte kao sakrivena kolona
     frame.reset_column_order()
     assert frame.grid.GetColAt(0) == SELECT_COL and frame.column_order()[0] == "rb"
+
+
+@pytest.mark.parametrize("saved", ["city|note", "Mesto|Napomena", "City|Note"])  # do 1.2.15: naziv na tadašnjem jeziku
+def test_hidden_columns_survive_language_change(frame, db, saved):
+    from dnevnik.services.settings import set_setting
+
+    with db.session() as s:
+        set_setting(s, "hidden_columns", saved)
+        s.commit()
+    other = main_window.MainFrame(db)
+    try:
+        assert not other.grid.IsColShown(col("city")) and not other.grid.IsColShown(col("note"))
+        other.set_column_visible(col("note"), True)
+        with db.session() as s:
+            assert get_setting(s, "hidden_columns", "") == "city"
+    finally:
+        other.Destroy()
 
 
 # --- prikaz po stranama (Prikaz → Prikaz po stranama) --------------------------------------

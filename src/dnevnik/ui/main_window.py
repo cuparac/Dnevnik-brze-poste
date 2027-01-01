@@ -578,8 +578,9 @@ class MainFrame(wx.Frame):
         self.set_paged(paged, save=False, show=False)
         if active and active.isdigit() and int(active) in self.company_ids:
             self.company_choice.SetSelection(self.company_ids.index(int(active)))
-        for label in filter(None, (hidden or "").split("|")):
-            idx = next((i for i, c in enumerate(COLUMNS) if c.label == label and not c.select), None)
+        for key in filter(None, (hidden or "").split("|")):  # do 1.2.15 se pamtio naziv, na jeziku tog trenutka
+            idx = next((i for i, c in enumerate(COLUMNS)
+                        if (c.ident == key or c.label in i18n.both_languages([key], str)) and not c.select), None)
             if idx is not None:
                 self.grid.HideCol(idx)
 
@@ -1583,7 +1584,7 @@ class MainFrame(wx.Frame):
             self.grid.ShowCol(idx)
         else:
             self.grid.HideCol(idx)
-        hidden = [c.label for i, c in enumerate(COLUMNS) if not self.grid.IsColShown(i) and i != SELECT_COL]
+        hidden = [c.ident for i, c in enumerate(COLUMNS) if not self.grid.IsColShown(i) and i != SELECT_COL]
         self._save_setting("hidden_columns", "|".join(hidden))
 
     def _on_cell_click(self, event: gridlib.GridEvent) -> None:

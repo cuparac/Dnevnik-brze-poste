@@ -5,6 +5,19 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.16 — 02.01.2027.
+
+- Rezervne kopije rade i u mrežnom folderu i u folderu sa znakom `#` u nazivu. Ranije se takva kopija nije pravila ili nije
+  bila dobro proverena.
+- Pošiljci koja je na fakturi, isplati otkupa ili reklamaciji ne mogu se promeniti firma i kurir dok se ne ukloni sa dokumenta.
+- Uvoz cenovnika: cena sa tri decimale (npr. 412,125 iz formule) više se ne čita kao 412.125 dinara.
+- Uvoz pošiljaka: novi primalac ne dobija PIB ranijeg, a ponovljen uvoz istog fajla ne pravi duple pošiljke kada su
+  označene kao preuzete bez datuma slanja.
+- Kada se već isporučena pošiljka naknadno označi kao preuzeta, datum slanja nije posle datuma isporuke.
+- Promena artikla u pošiljci sa jednim paketom vidi se i u izveštaju *Najčešće slani artikli*.
+- Skrivene kolone ostaju skrivene i posle promene jezika. Pretraga traži i znakove `%` i `_`.
+- Kada starija verzija programa pokuša da otvori noviju bazu, piše jasna poruka umesto tehničke greške.
+
 ## 1.2.15 — 29.12.2026.
 
 - Redni broj ide po redu unosa: svaka firma ima svoje brojeve od 1, a kada su izabrane sve firme, broji se redom kroz ceo

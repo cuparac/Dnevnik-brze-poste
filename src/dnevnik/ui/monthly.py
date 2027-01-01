@@ -16,7 +16,7 @@ from dnevnik.services.monthly import MonthlyReport, month_filter, monthly_report
 from dnevnik.services.shipments import years_with_data
 from dnevnik.services.stats import MONTHS, summary
 from dnevnik.ui import dialogs
-from dnevnik.ui.preview import preview_and_save
+from dnevnik.ui.preview import ask_pdf_path, preview_and_save
 
 
 class MonthlyReportDialog(wx.Dialog):
@@ -102,10 +102,7 @@ class MonthlyReportDialog(wx.Dialog):
             return False
         return True
 
-    def ask_path(self, name: str) -> Path | None:
-        with wx.FileDialog(self, tr("Sačuvaj PDF"), defaultFile=name, wildcard="PDF (*.pdf)|*.pdf",
-                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dlg:
-            return Path(dlg.GetPath()) if dlg.ShowModal() == wx.ID_OK else None
+    ask_path = ask_pdf_path
 
     def on_pdf(self) -> bool:
         path = preview_and_save(self, self.GetTitle(), self.write_pdf, self.default_pdf_name(), self.ask_path)

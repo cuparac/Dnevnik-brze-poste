@@ -61,7 +61,7 @@ def test_import_and_price_lookup(session, city_express, tmp_path):
     assert over.price is None and "preko 5 kg" in over.message
     assert p("Putnička guma", None) == Decimal("900.00")
     assert pricing.price_for(session, city_express.id, pricing.PACKAGE, None).price is None
-    assert pricing.courier_summary(session)[city_express.id] == (3, 1)
+    assert [i.kind for i in pricing.list_items(session, city_express.id)] == [pricing.KIND_WEIGHT] * 3 + [pricing.KIND_SPECIAL]
 
     # Ponovni uvoz menja ceo cenovnik tog kurira
     _import(session, _write(tmp_path / "d.xlsx", [["City Express", "Paket", None, 10, 700]]))
