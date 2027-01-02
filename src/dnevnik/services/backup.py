@@ -242,7 +242,10 @@ def prune_auto_backups(folder: Path, keep: int) -> list[Path]:
     for old in files:
         if old in kept:
             continue
-        old.unlink(missing_ok=True)
+        try:
+            old.unlink(missing_ok=True)
+        except OSError:  # drži ga drugi program (antivirus, OneDrive): briše se sledeći put, a zatvaranje ne sme da stane
+            continue
         removed.append(old)
     return removed
 

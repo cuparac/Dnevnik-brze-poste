@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from dnevnik.db.models import (Claim, ClaimItem, ClaimStatus, Company, Courier, DeliveryStatus, PostagePayer,
                                Shipment)
+from dnevnik.db.session import id_in
 from dnevnik.dates import format_date
 from dnevnik.i18n import tr
 from dnevnik.money import ZERO, MoneyError, parse_amount
@@ -66,7 +67,7 @@ def _line(shipment: Shipment, postage: Decimal | None, day: date) -> ClaimLine:
 def claim_detail(session: Session, shipment_ids: list[int]) -> ClaimDetail:
     """Podaci za reklamaciju: sve pošiljke iste firme i kurira, a poštarinu snosi kurir."""
     shipments = session.scalars(select(Shipment).where(
-        Shipment.id.in_(shipment_ids), Shipment.is_deleted.is_(False)).order_by(Shipment.sent_date, Shipment.id)).all()
+        id_in(Shipment.id, shipment_ids), Shipment.is_deleted.is_(False)).order_by(Shipment.sent_date, Shipment.id)).all()
     if not shipments:
         raise ValidationError([tr("Označite bar jednu pošiljku.")])
     if len({(s.company_id, s.courier_id) for s in shipments}) != 1:
@@ -98,13 +99,13 @@ def _label(claim: Claim) -> str:
 
 def already_claimed(session: Session, shipment_ids: list[int]) -> list[str]:
     """Pošiljke koje su već u nekoj reklamaciji: „Primalac: br. 1/2026 od … (Priznata)“."""
-    items = session.scalars(select(ClaimItem).where(ClaimItem.shipment_id.in_(shipment_ids)).order_by(ClaimItem.id))
+    items = session.scalars(select(ClaimItem).where(id_in(ClaimItem.shipment_id, shipment_ids)).order_by(ClaimItem.id))
     return [f"{i.shipment.recipient_name}: {_label(i.claim)} ({ClaimStatus(i.status).label})" for i in items]
 
 
 def create_claim(session: Session, shipment_ids: list[int], detail: ClaimDetail) -> Claim:
     """Pamti reklamaciju; sve pošiljke čekaju odgovor kurira."""
-    shipments = session.scalars(select(Shipment).where(Shipment.id.in_(shipment_ids)).order_by(
+    shipments = session.scalars(select(Shipment).where(id_in(Shipment.id, shipment_ids)).order_by(
         Shipment.sent_date, Shipment.id)).all()
     claim = Claim(company_id=shipments[0].company_id, courier_id=shipments[0].courier_id, number=detail.number,
                   claim_date=detail.day, created_at=datetime.now(),
@@ -240,7 +241,7 @@ def save_answer(session: Session, claim_id: int, shipment_ids: Iterable[int], st
 def courier_paid(session: Session, shipment_ids: list[int]) -> list[int]:
     """Od datih pošiljaka one čiju poštarinu i dalje snosi kurir (i nisu obrisane)."""
     return list(session.scalars(select(Shipment.id).where(
-        Shipment.id.in_(shipment_ids), Shipment.is_deleted.is_(False),
+        id_in(Shipment.id, shipment_ids), Shipment.is_deleted.is_(False),
         Shipment.postage_payer == PostagePayer.COURIER.value)))
 
 

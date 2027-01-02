@@ -31,7 +31,7 @@ from dnevnik.db.models import (
 )
 from dnevnik.dates import format_date
 from dnevnik.money import ZERO, MoneyError, format_amount, from_para, parse_amount
-from dnevnik.db.session import fold_text, sql_fold
+from dnevnik.db.session import fold_text, id_in, sql_fold
 from dnevnik.i18n import tr
 from dnevnik.services import ValidationError, clean_text
 from dnevnik.services import finance, pricing
@@ -286,6 +286,8 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     sent = data.sent_date or (sent_on_pickup(delivered) if data.picked_up else None)
     # Ranije sačuvani datumi se ne proveravaju ponovo, da ne bi smetali izmeni ostalih podataka.
     if existing is None or (sent, delivered) != (existing.sent_date, existing.delivered_date):
+        if sent is not None and sent > date.today():
+            errors.append(tr("Datum slanja ne može biti u budućnosti."))
         errors += _delivered_errors(sent, delivered)
     if existing is not None and not errors:
         errors += finance.check_shipment_amounts(
@@ -486,7 +488,7 @@ def delete_shipments(session: Session, shipment_ids: list[int]) -> int:
             [tr("Ove pošiljke su na fakturi ili isplati otkupa i ne mogu se obrisati: ") + ", ".join(blocked) + ".",
              tr("Prvo ih uklonite sa fakture / isplate (Finansije).")])
     claimed = [s.recipient_name for s in session.scalars(select(Shipment).where(
-        Shipment.id.in_(shipment_ids), Shipment.is_deleted.is_(False), CLAIM_STATUS.is_not(None)))]
+        id_in(Shipment.id, shipment_ids), Shipment.is_deleted.is_(False), CLAIM_STATUS.is_not(None)))]
     if claimed:
         raise ValidationError([tr("Ove pošiljke su u reklamaciji i ne mogu se obrisati: ") + ", ".join(claimed) + ".",
                                tr("Prvo obrišite reklamaciju (Finansije → Reklamacije…).")])

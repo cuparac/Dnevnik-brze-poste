@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from dnevnik.db.models import Courier, DeliveryStatus, Shipment
+from dnevnik.db.session import id_in
 from dnevnik.i18n import tr
 from dnevnik.services.shipments import check_delivered_day, set_delivery_status, set_picked_up
 from dnevnik.services.tracking import compact
@@ -73,7 +74,7 @@ def check_items(session: Session, shipment_ids: list[int]) -> list[CheckItem]:
     rows = session.execute(
         select(Shipment, Courier)
         .join(Courier, Shipment.courier_id == Courier.id)
-        .where(Shipment.id.in_(shipment_ids), Shipment.is_deleted.is_(False))
+        .where(id_in(Shipment.id, shipment_ids), Shipment.is_deleted.is_(False))
     ).all()
     by_id = {
         s.id: CheckItem(s.id, s.sent_date, s.recipient_name, c.name, s.tracking_number, c.tracking_url,

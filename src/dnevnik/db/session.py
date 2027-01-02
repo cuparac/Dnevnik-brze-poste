@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import URL, Engine, create_engine, event, func, text
+from sqlalchemy import URL, Engine, create_engine, event, func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from dnevnik.i18n import tr
@@ -52,6 +53,11 @@ def fold_text(value):
 def sql_fold(expression):
     """SQL izraz za `fold_text` (funkcija se registruje pri svakom otvaranju veze)."""
     return func.dnevnik_fold(expression)
+
+
+def id_in(column, ids):
+    """Kao `column.in_(ids)`, ali za neograničen broj: SQLite prima najviše 32.766 vrednosti u jednom upitu."""
+    return column.in_(select(func.json_each(json.dumps(list(ids))).table_valued("value").c.value))
 
 
 def _enable_foreign_keys(dbapi_connection, _record) -> None:

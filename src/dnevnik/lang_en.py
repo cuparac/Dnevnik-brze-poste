@@ -2137,6 +2137,8 @@ EN = {
     # 1.2.10: datum isporuke
     "Datum isporuke":
         "Delivery date",
+    "Datum slanja ne može biti u budućnosti.":
+        "The ship date cannot be in the future.",
     "Datum isporuke ne može biti u budućnosti.":
         "The delivery date cannot be in the future.",
     "Datum isporuke ({0}) je pre datuma slanja ({1}).":

@@ -5,6 +5,14 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.18 — 02.01.2027.
+
+- Program se zatvara i kada staru rezervnu kopiju ne može da obriše (npr. drži je antivirus ili OneDrive). Ranije je prozor ostajao
+  otvoren, a druga kopija se nije pravila.
+- Datum slanja ne može da bude u budućnosti, ni pri unosu ni pri uvozu. Ranije unete pošiljke ostaju kakve jesu.
+- Brisanje, provera statusa i reklamacija rade i kada je označeno više od 32.766 pošiljaka.
+- Predugačak iznos (preko 999.999.999,99) prijavljuje se kao neispravan, umesto neočekivane greške.
+
 ## 1.2.17 — 02.01.2027.
 
 - *Najčešće slani artikli*: kada se u pošiljci promeni spisak artikala (npr. „Lopta, Mreža“ ili „Lopta × 2“), svaki artikal se

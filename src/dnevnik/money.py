@@ -9,6 +9,7 @@ from dnevnik.i18n import tr
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
+MAX_INPUT = Decimal("999999999.99")  # samo za unos (npr. broj pošiljke u pogrešnom polju); zbirovi smeju da budu veći
 
 _THOUSANDS_DOT = re.compile(r"^\d{1,3}(\.\d{3})+$")
 
@@ -44,7 +45,7 @@ def parse_amount(value: object) -> Decimal:
             raise MoneyError(tr("Neispravan iznos: {0!r}", value)) from exc
     else:
         raise MoneyError(tr("Nepodržan tip iznosa: {0}", type(value).__name__))
-    if not result.is_finite():
+    if not result.is_finite() or (isinstance(value, str) and abs(result) > MAX_INPUT):
         raise MoneyError(tr("Neispravan iznos."))
     return result.quantize(CENT, rounding=ROUND_HALF_UP)
 
