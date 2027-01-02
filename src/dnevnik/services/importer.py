@@ -330,7 +330,13 @@ def _check_row(session, r_idx, get, columns, companies, couriers, default_compan
             row.messages = [tr("Pošiljka {0} ({1}) već postoji — preskače se.", tracking, courier.name)]
             row.existing_id = existing.id
             return row
-        data = _merge(shipment_to_input(session, existing.id), data, columns)
+        current = shipment_to_input(session, existing.id)
+        data = _merge(current, data, columns)
+        kept = [label for field, label in ((c.field, c.label) for c in IMPORT_COLUMNS)
+                if field in ("recipient_phone", "address", "city") and field not in columns and getattr(current, field)]
+        if kept and _other_recipient(current, data):
+            row.messages = [tr("Primalac je promenjen, a iz fajla se ne uvozi: {0}. Ostaje podatak ranijeg primaoca — proverite.",
+                               ", ".join(kept))]
         row.existing_id = existing.id
     elif not tracking and (same := _same_shipment(session, data)) is not None:
         row.action = ACTION_DUPLICATE
@@ -351,6 +357,10 @@ def _check_row(session, r_idx, get, columns, companies, couriers, default_compan
     return row
 
 
+def _other_recipient(current: ShipmentInput, new: ShipmentInput) -> bool:
+    return new.recipient_name.strip().lower() != current.recipient_name.strip().lower()
+
+
 def _merge(current: ShipmentInput, new: ShipmentInput, columns: dict[str, int]) -> ShipmentInput:
     """Izmena postojeće pošiljke: menjaju se samo kolone koje postoje u fajlu."""
     mapping = {"company": "company_id", "courier": "courier_id"}
@@ -361,15 +371,15 @@ def _merge(current: ShipmentInput, new: ShipmentInput, columns: dict[str, int]) 
             continue
         changes[attr] = getattr(new, attr)
     merged = replace(current, **changes)
-    if merged.recipient_name.strip().lower() != current.recipient_name.strip().lower():
+    if _other_recipient(current, merged):
         merged.recipient_pib = ""  # PIB je pripadao ranijem primaocu, a fajl nema kolonu PIB
     merged.recipient_id = None if "recipient_name" in columns or "recipient_phone" in columns else current.recipient_id
     return merged
 
 
 def _same_shipment(session: Session, data: ShipmentInput) -> Shipment | None:
-    """Ista pošiljka već uneta (za redove bez broja). Preuzeta bez datuma slanja pri upisu dobija datum tog dana, pa se
-    takav red poredi sa pošiljkama kojima je datum slanja isti kao dan unosa."""
+    """Ista pošiljka već uneta (za redove bez broja). Preuzeta bez datuma slanja pri upisu dobija datum tog dana ili raniji
+    datum isporuke (`sent_on_pickup`), pa se takav red poredi sa pošiljkama kojima je datum slanja tako nastao."""
     from dnevnik.money import parse_amount, MoneyError
 
     try:
@@ -379,7 +389,8 @@ def _same_shipment(session: Session, data: ShipmentInput) -> Shipment | None:
         return None
     sent = Shipment.sent_date == data.sent_date
     if data.sent_date is None and data.picked_up:
-        sent = or_(sent, Shipment.sent_date == func.date(Shipment.created_at, type_=Date))
+        created = func.date(Shipment.created_at, type_=Date)
+        sent = or_(sent, Shipment.sent_date == func.min(created, func.coalesce(Shipment.delivered_date, created), type_=Date))
     return session.scalars(select(Shipment).where(
         Shipment.is_deleted.is_(False), Shipment.company_id == data.company_id, Shipment.courier_id == data.courier_id,
         sent, func.lower(Shipment.recipient_name) == data.recipient_name.strip().lower(),

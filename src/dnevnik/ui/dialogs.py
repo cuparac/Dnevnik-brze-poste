@@ -33,7 +33,7 @@ from dnevnik.services.recipients import (
 )
 from dnevnik.services.places import suggest_places
 from dnevnik.services.settings import get_setting, set_setting
-from dnevnik.services.shipments import ShipmentInput, create_shipment, update_shipment
+from dnevnik.services.shipments import ShipmentInput, create_shipment, sent_on_pickup, update_shipment
 from dnevnik.services.tracking import compact, format_digit_count, recognize_courier
 from dnevnik.ui.appearance import error_text
 from dnevnik.ui.widgets import DateField, SuggestionPopup, date_row, screen_area
@@ -556,6 +556,7 @@ class ShipmentDialog(_FormDialog):
         # Trošak povrata se vidi samo za „Vraćena“ (1.2.3, zahtev vlasnika).
         self.return_cost = self.add_field(tr("Trošak povrata (RSD)"), wx.TextCtrl(p))
         self._saved_return_cost = ""
+        self._auto_sent: date | None = None  # datum slanja koji je upisao program
         self.return_cost.SetHint(tr("koliko vas je povrat koštao (može i kasnije)"))
         # Datum isporuke se vidi samo za „Isporučena“ (1.2.10, zahtev vlasnika): ponuđen je današnji.
         self.delivered = DateField(p, allow_empty=True)
@@ -931,7 +932,12 @@ class ShipmentDialog(_FormDialog):
 
     def _on_picked_up(self, _event=None) -> None:
         """„Kurir preuzeo“ upisuje današnji datum slanja (može se izmeniti); poništavanje ga briše."""
-        self.sent.set_date(date.today() if self.picked_up.GetValue() else None)
+        try:
+            delivered = self._delivered_date()
+        except DateError:  # datum isporuke još nije ceo upisan
+            delivered = None
+        self._auto_sent = sent_on_pickup(delivered) if self.picked_up.GetValue() else None
+        self.sent.set_date(self._auto_sent)
 
     # --- popunjavanje ----------------------------------------------------------
     def _fill(self, d: ShipmentInput) -> None:
@@ -1148,6 +1154,8 @@ class ShipmentDialog(_FormDialog):
     # --- čuvanje ---------------------------------------------------------------
     def build_input(self) -> ShipmentInput:
         sent = self.sent.get_date()  # DateError ako datum nije ispravan
+        if sent == self._auto_sent:  # nije menjan: servis ga računa prema konačnom datumu isporuke
+            sent = None
         company_idx, courier_idx = self.company.GetSelection(), self.courier.GetSelection()
         return ShipmentInput(
             company_id=self.companies[company_idx][0] if company_idx >= 0 else None,

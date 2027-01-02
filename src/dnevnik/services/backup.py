@@ -371,9 +371,8 @@ def compact_database(db, safety_dir: Path | None = None) -> CompactResult:
 def check_backup_file(path: Path) -> str:
     """Proverava da je fajl ispravna baza ovog programa; vraća verziju šeme (Alembic) ili baca BackupError."""
     from alembic.script import ScriptDirectory
-    from alembic.config import Config
 
-    from dnevnik.db.session import migrations_dir
+    from dnevnik.db.session import alembic_config
 
     path = Path(path)
     if not path.is_file():
@@ -393,9 +392,7 @@ def check_backup_file(path: Path) -> str:
         raise BackupError(tr("Izabrani fajl nije SQLite baza: {0}", err)) from err
     if not version:
         raise BackupError(tr("U izabranom fajlu nije upisana verzija baze."))
-    cfg = Config()
-    cfg.set_main_option("script_location", str(migrations_dir()))
-    known = {rev.revision for rev in ScriptDirectory.from_config(cfg).walk_revisions()}
+    known = {rev.revision for rev in ScriptDirectory.from_config(alembic_config()).walk_revisions()}
     if version[0] not in known:
         raise BackupError(tr("Kopija je napravljena novijom verzijom programa; prvo instalirajte noviju verziju."))
     return version[0]

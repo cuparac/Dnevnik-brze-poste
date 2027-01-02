@@ -5,6 +5,15 @@ novo“) i u opisu izdanja na GitHub-u.
 Za svaku novu verziju dodajte odeljak na vrh, u obliku `## X.Y.Z — dd.mm.gggg.`, sa stavkama koje počinju sa `- `.
 Izdanje se ne pravi ako za verziju nema odeljka.
 
+## 1.2.17 — 02.01.2027.
+
+- *Najčešće slani artikli*: kada se u pošiljci promeni spisak artikala (npr. „Lopta, Mreža“ ili „Lopta × 2“), svaki artikal se
+  broji posebno, i ako nije na spisku artikala. U verziji 1.2.16 takav spisak se brojao kao jedan artikal.
+- Pošiljka koja je isporučena ranije, a tek sada se označava kao preuzeta, dobija datum isporuke kao datum slanja i pri uvozu i u
+  prozoru pošiljke. Ranije se prijavljivala greška.
+- Uvoz uz „Izmeni postojeće pošiljke“ upozorava kada se menja primalac, a telefon, adresa ili mesto ostaju od ranijeg.
+- Program radi i iz foldera sa znakom `%` u nazivu.
+
 ## 1.2.16 — 02.01.2027.
 
 - Rezervne kopije rade i u mrežnom folderu i u folderu sa znakom `#` u nazivu. Ranije se takva kopija nije pravila ili nije

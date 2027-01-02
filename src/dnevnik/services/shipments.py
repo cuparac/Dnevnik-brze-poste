@@ -282,8 +282,8 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
     return_cost = _optional_amount(data.return_cost, tr("Trošak povrata"), errors)
     tracking, tracking_errors = normalize_tracking(courier, data.tracking_number)
     errors += tracking_errors
-    # Označeno „Kurir preuzeo“ bez datuma: datum slanja je današnji.
-    sent, delivered = data.sent_date or (date.today() if data.picked_up else None), _input_delivered(data)
+    delivered = _input_delivered(data)
+    sent = data.sent_date or (sent_on_pickup(delivered) if data.picked_up else None)
     # Ranije sačuvani datumi se ne proveravaju ponovo, da ne bi smetali izmeni ostalih podataka.
     if existing is None or (sent, delivered) != (existing.sent_date, existing.delivered_date):
         errors += _delivered_errors(sent, delivered)
@@ -293,15 +293,13 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
             company.id, courier.id)
     if errors:
         raise ValidationError(errors)
-    from dnevnik.services.article_stats import _parts, codes_for
+    from dnevnik.services.article_stats import codes_for, package_articles
 
     article = clean_text(data.article)
     if (existing is not None and len(packages) == 1 and packages[0].articles and article != existing.article
             and pricing.join_details(packages) == existing.package_details):
-        # Promenjeno je samo polje Artikal: isti artikal ide i u paket, jer izveštaj o artiklima broji po paketima.
-        # Više artikala u tekstu izveštaj deli sam, pa paket tada ostaje bez spiska.
-        names = (article,) if article and _parts(article) == [(article, 1)] else ()
-        packages = [replace(packages[0], articles=names)]
+        # Promenjeno je samo polje Artikal: isti artikli idu i u paket, jer izveštaj o artiklima broji po paketima.
+        packages = [replace(packages[0], articles=package_articles(article, packages[0].articles))]
 
     return dict(
         article_codes=codes_for(session, data.article, packages, data.article_codes),
@@ -330,6 +328,11 @@ def _validate(session: Session, data: ShipmentInput, existing: Shipment | None) 
 
 def _input_delivered(data: ShipmentInput) -> date | None:
     return data.delivered_date if DeliveryStatus(data.delivery_status) == DeliveryStatus.DELIVERED else None
+
+
+def sent_on_pickup(delivered: date | None, day: date | None = None) -> date:
+    """Datum slanja uz „Kurir preuzeo“: izabrani ili današnji dan, a najviše dan isporuke (kad se označi naknadno)."""
+    return min(filter(None, (day or date.today(), delivered)))
 
 
 def _delivered_errors(sent: date | None, delivered: date | None) -> list[str]:
@@ -558,8 +561,7 @@ def _change_pickup(session: Session, shipment: Shipment, picked_up: bool, source
     old = PickupStatus.from_bool(bool(shipment.picked_up)).value
     shipment.picked_up = picked_up
     if set_date:
-        # Naknadno označena: kurir je nije mogao preuzeti posle isporuke.
-        shipment.sent_date = min(filter(None, (day or date.today(), shipment.delivered_date))) if picked_up else None
+        shipment.sent_date = sent_on_pickup(shipment.delivered_date, day) if picked_up else None
     _record(session, shipment, StatusKind.PICKUP, old, PickupStatus.from_bool(picked_up).value, source)
     return True
 

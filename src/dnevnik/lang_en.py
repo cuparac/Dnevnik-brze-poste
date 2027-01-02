@@ -2376,4 +2376,6 @@ EN = {
         "The company and courier cannot be changed while the shipment is on a document: {0}. Remove it from there first.",
     "Red nema datum slanja, a pošiljka sa istom firmom, kurirom, primaocem i iznosima je već uneta {0} — preskače se. Ako je ovo nova pošiljka, upišite joj datum slanja.":
         "The row has no ship date, and a shipment with the same company, courier, recipient and amounts was already entered on {0} — skipped. If this is a new shipment, enter its ship date.",
+    "Primalac je promenjen, a iz fajla se ne uvozi: {0}. Ostaje podatak ranijeg primaoca — proverite.":
+        "The recipient has changed, but the file does not import: {0}. The previous recipient's details stay — please check.",
 }

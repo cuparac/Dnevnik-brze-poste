@@ -730,10 +730,12 @@
     <li>The program shows <strong>every row</strong> before writing: new, change, duplicate or error with a message.</li>
     <li><em>Import</em> — the data is written only after you confirm, and it is all or nothing.</li>
   </ol>
-  <p>Existing shipments (same courier and tracking number) are changed only if “Update existing shipments” is ticked.</p>
+  <p>Existing shipments (same courier and tracking number) are changed only if “Update existing shipments” is ticked.
+     Only the data whose columns are in the file is changed: if you change the recipient and the file has no phone, address or
+     city, the previous recipient's details stay and the program warns you in the preview.</p>
   <p>A shipment without a tracking number is a duplicate if the same one already exists: same ship date, company, courier,
      recipient and amounts. If the row has no ship date but is marked as picked up, it is compared with shipments entered and
-     picked up on the same day. If it really is a new shipment, enter its ship date in the file.</p>
+     picked up on the same day or delivered before they were entered. If it really is a new shipment, enter its ship date in the file.</p>
   <h3 id="uvoz-sifarnika">Importing recipients (partners) and articles</h3>
   <p><span class="meni">File → Import recipients (partners)…</span> and
      <span class="meni">File → Import articles…</span> (also the <em>Import from file…</em> button in the recipients and

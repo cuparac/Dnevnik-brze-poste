@@ -214,6 +214,92 @@ def test_changed_article_reaches_report(session, two_companies):
     assert _report(session) == [("Kasika", 1)] and sh.shipment_to_input(session, s.id).package_articles == [[]]
 
 
+@pytest.mark.parametrize(("old", "text", "expected"), [
+    (["Lopta", "Reket"], "Lopta, Mreža", [("Lopta", 1), ("Mreža", 1)]),
+    (["Lopta"], "Lopta × 2", [("Lopta", 2)]),
+    (["Lopta", "Lopta"], "Lopta", [("Lopta", 1)]),
+    (["Guma R16, zimska", "Reket"], "Guma R16, zimska × 4, Mreža", [("Guma R16, zimska", 4), ("Mreža", 1)]),
+    (["Lopta"], "Guma R16, zimska", [("Guma R16, zimska", 1)]),  # zarez u nazivu: nije spisak
+    (["Lopta"], "", []),
+])
+def test_changed_list_of_unlisted_articles(session, two_companies, old, text, expected):
+    a, _ = two_companies
+    s = _add(session, a, package_type=pricing.PACKAGE, weights=["2"], package_articles=[old],
+             article=pricing.article_summary([pricing.Package(1, None, tuple(old))]))
+    data = sh.shipment_to_input(session, s.id)
+    data.article = text
+    sh.update_shipment(session, s.id, data)
+    assert _report(session) == expected
+
+
+def test_import_of_earlier_delivery_without_sent_date(tmp_path, session, two_companies):
+    a, _ = two_companies
+    delivered = TODAY - timedelta(days=5)
+    path = _xlsx(tmp_path / "i.xlsx", ["Kurir", "Primalac", "Poštarina", "Preuzeto", "Isporuka", "Datum isporuke"],
+                 ["BEX", "Una", 300, "Da", "Isporučena", delivered])
+    importer.run_import(session, importer.preview_import(session, path, a.id))
+    s = session.query(Shipment).one()
+    assert (s.sent_date, s.delivered_date) == (delivered, delivered)
+    assert importer.preview_import(session, path, a.id).rows[0].action == importer.ACTION_DUPLICATE
+
+
+@pytest.mark.parametrize("pickup_first", [True, False])
+def test_dialog_pickup_of_earlier_delivery(wx_app, db, session, two_companies, pickup_first):
+    from dnevnik.ui.dialogs import ShipmentDialog
+
+    a, _ = two_companies
+    delivered = TODAY - timedelta(days=5)
+    s = _add(session, a, sent_date=None)
+    dlg = ShipmentDialog(None, db, a.id, shipment_id=s.id, initial=sh.shipment_to_input(session, s.id))
+
+    def pickup():
+        dlg.picked_up.SetValue(True)
+        dlg._on_picked_up()
+
+    try:
+        if pickup_first:
+            pickup()
+            assert dlg.sent.get_date() == TODAY
+        dlg.delivery.SetSelection(list(DeliveryStatus).index(DeliveryStatus.DELIVERED))
+        dlg._on_delivery()
+        dlg.delivered.set_date(delivered)
+        if not pickup_first:
+            pickup()
+            assert dlg.sent.get_date() == delivered
+        assert dlg.save()
+    finally:
+        dlg.Destroy()
+    session.refresh(s)
+    assert (s.sent_date, s.delivered_date, s.picked_up) == (delivered, delivered, True)
+
+
+def test_import_warns_about_data_of_previous_recipient(tmp_path, session, two_companies):
+    a, _ = two_companies
+    _add(session, a, recipient_name="Firma Y", recipient_phone="060 111 222", tracking_number="12345678",
+         courier_id=_courier(session, "Ostalo"))
+
+    def messages(header, *row):
+        path = _xlsx(tmp_path / "v.xlsx", ["Kurir", "Broj pošiljke", *header], ["Ostalo", "12345678", *row])
+        row = importer.preview_import(session, path, a.id, update_existing=True).rows[0]
+        assert row.action == importer.ACTION_UPDATE
+        return row.messages
+
+    assert "ne uvozi: Telefon." in messages(["Primalac"], "Firma Z")[0]
+    assert messages(["Primalac"], "firma y") == messages(["Primalac", "Telefon"], "Firma Z", "061 1") == []
+
+
+def test_percent_in_program_folder(tmp_path, monkeypatch):
+    import shutil
+
+    from dnevnik.db import session as db_session
+
+    folder = tmp_path / "50% x" / "migrations"
+    shutil.copytree(db_session.migrations_dir(), folder)
+    monkeypatch.setattr(db_session, "migrations_dir", lambda: folder)
+    open_database(tmp_path / "baza.sqlite3").close()
+    assert backup.check_backup_file(tmp_path / "baza.sqlite3") == db_session.HEAD_REVISION
+
+
 # --- pretraga -------------------------------------------------------------------------------------
 def test_search_treats_wildcards_as_text(session, two_companies):
     a, _ = two_companies

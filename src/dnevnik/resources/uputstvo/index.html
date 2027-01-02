@@ -706,9 +706,10 @@
     <li><em>Uvezi</em> — upisuje se tek posle potvrde, i to sve ili ništa.</li>
   </ol>
   <p>Postojeće pošiljke (isti kurir i broj pošiljke) se menjaju samo ako je označeno
-     „Izmeni postojeće pošiljke“.</p>
+     „Izmeni postojeće pošiljke“. Menjaju se samo podaci čije su kolone u fajlu: ako promenite primaoca, a fajl nema telefon,
+     adresu ili mesto, ostaju podaci ranijeg primaoca i program vas na to upozori u pregledu.</p>
   <p>Pošiljka bez broja je duplikat ako već postoji ista: isti datum slanja, firma, kurir, primalac i iznosi. Ako red nema
-     datum slanja, a označen je kao preuzet, poredi se sa pošiljkama koje su unete i preuzete istog dana. Ako je to ipak nova
+     datum slanja, a označen je kao preuzet, poredi se sa pošiljkama koje su unete i preuzete istog dana ili isporučene pre unosa. Ako je to ipak nova
      pošiljka, upišite joj datum slanja u fajl.</p>
   <h3 id="uvoz-sifarnika">Uvoz primalaca (partnera) i artikala</h3>
   <p><span class="meni">Datoteka → Uvoz primalaca (partnera)…</span> i

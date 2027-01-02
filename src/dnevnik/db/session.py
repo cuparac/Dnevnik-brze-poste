@@ -88,6 +88,14 @@ def current_revision(engine: Engine) -> str | None:
         return row[0] if row else None
 
 
+def alembic_config():
+    from alembic.config import Config
+
+    cfg = Config()
+    cfg.set_main_option("script_location", str(migrations_dir()).replace("%", "%%"))  # „%“ je za Alembic poseban znak
+    return cfg
+
+
 def upgrade_to_head(engine: Engine) -> None:
     """Nadogradnja baze. Migracija koja menja kolonu u SQLite-u pravi tabelu iznova (npr. 0008 za pošiljke), a
     brisanje stare tabele ne prolazi dok druge tabele (istorija, fakture) pokazuju na nju — zato se strani ključevi
@@ -96,10 +104,8 @@ def upgrade_to_head(engine: Engine) -> None:
     if current_revision(engine) == HEAD_REVISION:
         return
     from alembic import command  # učitava se samo kad baza zaista treba nadogradnju
-    from alembic.config import Config
 
-    cfg = Config()
-    cfg.set_main_option("script_location", str(migrations_dir()))
+    cfg = alembic_config()
     with engine.connect() as connection:
         connection.exec_driver_sql("PRAGMA foreign_keys=OFF")  # radi samo van transakcije
         connection.commit()

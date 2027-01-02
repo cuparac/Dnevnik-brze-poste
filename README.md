@@ -22,7 +22,7 @@ preko kurirskih službi (City Express, BEX, Post Express, D Express, AKS, X Expr
 Speedy Express, Pakster i drugih): ko je primalac, šta je poslato, poštarina i otkup, da li je kurir preuzeo pošiljku i da li je
 isporučena, šta je fakturisano i šta je isplaćeno. Nema naloga, prijave ni servera — **svi podaci ostaju na vašem računaru**.
 
-> **Stanje:** verzija 1.2.16. Novo u poslednjim verzijama: ispravke rezervnih kopija, uvoza i izmene fakturisanih pošiljaka (1.2.16), stalni redni broj pošiljke (1.2.15), najčešće slani artikli (1.2.13), cena i artikli po paketu, broj komada, očitavanje
+> **Stanje:** verzija 1.2.17. Novo u poslednjim verzijama: ispravke rezervnih kopija, uvoza i izmene fakturisanih pošiljaka (1.2.16 i 1.2.17), stalni redni broj pošiljke (1.2.15), najčešće slani artikli (1.2.13), cena i artikli po paketu, broj komada, očitavanje
 > svih statusa odjednom i brži uvoz sa trakom (1.2.12), praćenje reklamacija kuriru
 > i njegovih odgovora (1.2.11), datum
 > isporuke, izabran ili preuzet od kurira (1.2.10), pregled i štampa svakog PDF-a u programu i poštarina

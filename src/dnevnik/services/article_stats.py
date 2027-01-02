@@ -39,6 +39,23 @@ def _parts(text: str) -> list[tuple[str, int]]:
     return [(name, n) for name, n in out if name]
 
 
+def package_articles(text: str | None, old: tuple[str, ...]) -> tuple[str, ...]:
+    """Artikli jedinog paketa kada se promeni samo polje Artikal. Deli se samo spisak koji je očigledan (paket je već imao
+    više artikala ili piše „× 2“), jer zarez može da bude deo naziva; raniji nazivi sa zarezom ostaju celi. Kada nije
+    jasno, paket ostaje bez artikala, a izveštaj tada čita samo polje (`article_lines`)."""
+    if not text:
+        return ()
+    marked, commas = text, [name for name in dict.fromkeys(old) if ", " in name]
+    for i, name in enumerate(commas):
+        marked = marked.replace(name, f"\0{i}\0")
+    parts = _parts(marked)
+    for i, name in enumerate(commas):
+        parts = [(part.replace(f"\0{i}\0", name), n) for part, n in parts]
+    if len(old) > 1 or len(parts) == 1 or any(n > 1 for _name, n in parts):
+        return tuple(name for name, n in parts for _ in range(n))
+    return ()
+
+
 def article_lines(text: str | None, packages: list[pricing.Package], count: int | None,
                   known: Callable[[str], bool]) -> dict[str, int]:
     """Artikli pošiljke i broj komada. Tekst sa više artikala se deli samo ako su svi delovi poznati artikli: zarez
